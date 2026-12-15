@@ -1,4 +1,4 @@
-import {StrictMode, useEffect, useState} from 'react';
+import {StrictMode, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/500.css';
@@ -12,6 +12,7 @@ import {Home} from './screens/Home';
 import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
+import {migrateDecks, watchDecks, type Deck} from './data/decks';
 import type {User} from 'firebase/auth';
 
 const MONTH = 30 * 86400000;
@@ -21,14 +22,25 @@ function Workspace({user}: {user: User}) {
   const [cards, setCards] = useState<Card[]>([]);
   const [reviews, setReviews] = useState<ReviewLog[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [decks, setDecks] = useState<Deck[] | null>(null);
+  const migrated = useRef('');
 
   useEffect(() => {
-    const stops = [watchCards(setCards), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
+    const stops = [watchCards(setCards), watchDecks(setDecks), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
     return () => stops.forEach(stop => stop());
   }, []);
 
   // Corrige o agendamento se outro aparelho respondeu depois (uma vez por mudança de revisões).
   useEffect(() => { if (cards.length && reviews.length) repairConflicts(cards, reviews).catch(() => {}); }, [reviews]); // eslint-disable-line
+
+  // Liga cards sem baralho ao baralho da sua nota (idempotente; ids determinísticos servem a todos os aparelhos).
+  useEffect(() => {
+    if (!decks) return;
+    const pending = cards.filter(c => !c.deleted && !c.deckId).map(c => c.id).sort().join(',');
+    if (!pending || migrated.current === pending) return;
+    migrated.current = pending;
+    migrateDecks(cards, decks).catch(() => { migrated.current = ''; });
+  }, [cards, decks]);
 
   useEffect(() => {
     if (settings.theme === 'system') document.documentElement.removeAttribute('data-theme');

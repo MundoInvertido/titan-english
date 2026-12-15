@@ -17,6 +17,7 @@ export interface Card {
   ipa: string;
   notes: string;
   source: string;
+  deckId?: string;
   audio: boolean;
   srs?: Record<string, unknown>;
   deleted?: boolean;

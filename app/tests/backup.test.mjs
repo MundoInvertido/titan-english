@@ -36,3 +36,10 @@ test('arquivo de importação mantém o modo; sem modo é restauração', () => 
   assert.equal(parseBackup(buildBackupJson(data, 1, 'import')).mode, 'import');
   assert.equal(parseBackup(buildBackupJson(data)).mode, 'restore');
 });
+
+test('backup antigo sem decks continua válido e traz decks vazios; backup novo preserva decks', () => {
+  const old = JSON.stringify({format: 'titan-english-backup@1', createdAt: 1, cards: [], reviews: [], audio: []});
+  assert.deepEqual(parseBackup(old).decks, []);
+  const withDecks = parseBackup(buildBackupJson({cards: [], reviews: [], audio: [], decks: [{id: 'note-1', title: 'A'}]}));
+  assert.equal(withDecks.decks[0].id, 'note-1');
+});
