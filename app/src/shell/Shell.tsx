@@ -4,19 +4,22 @@ import {BookOpen, ChevronRight, Cloud, Home, Layers, Library, LogOut, Menu, Moon
 export const ROUTES = ['inicio', 'estudar', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
 export type Route = (typeof ROUTES)[number];
 
-export function currentRoute(hash: string): Route {
-  const name = hash.replace(/^#\/?/, '') as Route;
-  return (ROUTES as readonly string[]).includes(name) ? name : 'inicio';
+/** `#/revisar/<baralho>` → rota "revisar" com parâmetro "<baralho>". */
+export function parseRoute(hash: string): {route: Route; param?: string} {
+  const [name, param] = hash.replace(/^#\/?/, '').split('/') as [Route, string | undefined];
+  return {route: (ROUTES as readonly string[]).includes(name) ? name : 'inicio', param: param ? decodeURIComponent(param) : undefined};
 }
 
-export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => currentRoute(location.hash));
+export const currentRoute = (hash: string): Route => parseRoute(hash).route;
+
+export function useRoute(): {route: Route; param?: string} {
+  const [state, setState] = useState(() => parseRoute(location.hash));
   useEffect(() => {
-    const on = () => setRoute(currentRoute(location.hash));
+    const on = () => setState(parseRoute(location.hash));
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
-  return route;
+  return state;
 }
 
 interface Item {route: Route; label: string; Icon: LucideIcon}

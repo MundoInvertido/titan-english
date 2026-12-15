@@ -146,3 +146,24 @@ progress { width: 100%; accent-color: var(--accent); }
 }
 @media (prefers-reduced-motion: no-preference) { .btn { transition: background-color .12s; } }
 @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
+/* Tabela de baralhos */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.deck-head { justify-content: space-between; margin-bottom: 14px; }
+.deck-table-wrap { overflow-x: auto; }
+.deck-table { width: 100%; border-collapse: collapse; }
+.deck-table th { white-space: nowrap; text-align: right; font-weight: 500; font-size: .8rem; color: var(--muted); padding: 8px 12px; }
+.deck-table th:first-child { text-align: left; }
+.deck-table td { text-align: right; padding: 12px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.deck-table td.deck-title { text-align: left; font-weight: 500; }
+.deck-table .deck-available { font-weight: 600; color: var(--accent); }
+.quiet-link { text-decoration: none; }
+@media (max-width: 700px) {
+  .deck-table thead { display: none; }
+  .deck-table, .deck-table tbody, .deck-table tr, .deck-table td { display: block; }
+  .deck-table tr { border-top: 1px solid var(--line); padding: 12px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 8px; }
+  .deck-table td { border: 0; padding: 2px 0; text-align: left; font-size: .85rem; }
+  .deck-table td.deck-title { grid-column: 1 / -1; font-size: 1rem; padding-bottom: 4px; }
+  .deck-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .72rem; }
+  .deck-table td:last-child { grid-column: 1 / -1; padding-top: 8px; }
+}

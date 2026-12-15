@@ -9,6 +9,7 @@ import {SyncBadge} from './shell/SyncBadge';
 import {AuthGate, confirmSignOut} from './auth/AuthGate';
 import {DEFAULT_SETTINGS, repairConflicts, saveSettings, watchCards, watchRecentReviews, watchSettings, type Card, type ReviewLog, type Settings} from './data/cards';
 import {Home} from './screens/Home';
+import {Decks} from './screens/Decks';
 import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
@@ -18,7 +19,7 @@ import type {User} from 'firebase/auth';
 const MONTH = 30 * 86400000;
 
 function Workspace({user}: {user: User}) {
-  const route = useRoute();
+  const {route, param} = useRoute();
   const [cards, setCards] = useState<Card[]>([]);
   const [reviews, setReviews] = useState<ReviewLog[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -58,7 +59,8 @@ function Workspace({user}: {user: User}) {
       {route === 'estudar' && <section className="card page-card"><Soon /></section>}
       {route === 'preparar' && <section className="card page-card"><Soon /></section>}
       {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
-      {route === 'revisar' && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} /></section>}
+      {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
+      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}
     </Shell>

@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {answerCard, loadAudio, prefetchAudio, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
-import {buildQueue} from '../domain/queue.mjs';
+import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
+import type {Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
@@ -30,7 +31,8 @@ function speak(card: Card) {
   speechSynthesis.speak(u);
 }
 
-export function Review({cards, reviews, settings}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings}) {
+export function Review({cards, reviews, settings, decks, deckId}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null}) {
+  const deckTitle = deckId === null ? 'Todos os baralhos' : deckId === NO_DECK ? NO_DECK_TITLE : decks.find(d => d.id === deckId && !d.deleted)?.title;
   const [now, setNow] = useState(Date.now());
   const [shownId, setShownId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -39,7 +41,7 @@ export function Review({cards, reviews, settings}: {cards: Card[]; reviews: Revi
   const options = useMemo(() => ({newLimit: settings.newLimit, reviewLimit: settings.reviewLimit}), [settings.newLimit, settings.reviewLimit]);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
-  const queue: Card[] = useMemo(() => buildQueue(cards, reviews, options, now), [cards, reviews, options, now]);
+  const queue: Card[] = useMemo(() => deckQueue(cards, deckId, decks, reviews, options, now), [cards, deckId, decks, reviews, options, now]);
   const card = queue.find(c => c.id === shownId) ?? queue[0];
   // Guarda no aparelho os áudios dos próximos 30 cards com áudio, para revisar sem internet.
   const nextAudioIds = queue.filter(c => c.audio).slice(0, 30).map(c => c.id).join(',');
@@ -73,6 +75,7 @@ export function Review({cards, reviews, settings}: {cards: Card[]; reviews: Revi
     const upcoming = cards.filter(c => !c.deleted && c.srs).map(c => Date.parse(String(c.srs!.due))).filter(t => t > now).sort((a, b) => a - b)[0];
     return (
       <>
+        <p className="muted"><a className="quiet-link" href="#/revisar">← Baralhos</a>{deckTitle ? ` · ${deckTitle}` : ''}</p>
         <h2>Nada para revisar agora</h2>
         <p className="muted">{upcoming ? `A próxima revisão é ${new Date(upcoming).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}.` : 'Importe seus cards em Ajustes ou grife algo na etapa Estudar.'}</p>
       </>
@@ -82,7 +85,7 @@ export function Review({cards, reviews, settings}: {cards: Card[]; reviews: Revi
   return (
     <>
       <div className="row" style={{justifyContent: 'space-between', marginBottom: 24}}>
-        <span className="muted">{queue.length} para hoje</span>
+        <span className="muted"><a className="quiet-link" href="#/revisar">← Baralhos</a>{deckTitle ? ` · ${deckTitle}` : ''} · {queue.length} para hoje</span>
         <label className="row muted" style={{gap: 6}}>
           <input type="checkbox" checked={settings.onlyListen} onChange={e => saveSettings({onlyListen: e.target.checked})} /> Só ouvir
         </label>
