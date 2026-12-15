@@ -43,3 +43,12 @@ test('backup antigo sem decks continua válido e traz decks vazios; backup novo 
   const withDecks = parseBackup(buildBackupJson({cards: [], reviews: [], audio: [], decks: [{id: 'note-1', title: 'A'}]}));
   assert.equal(withDecks.decks[0].id, 'note-1');
 });
+
+test('backup antigo sem texts/highlights traz listas vazias; novo preserva', () => {
+  const old = JSON.stringify({format: 'titan-english-backup@1', createdAt: 1, cards: [], reviews: [], audio: []});
+  const o = parseBackup(old);
+  assert.deepEqual([o.texts, o.highlights], [[], []]);
+  const n = parseBackup(buildBackupJson({cards: [], reviews: [], audio: [], texts: [{id: 't', title: 'T', parts: [['a']]}], highlights: [{id: 'h', text: 'x'}]}));
+  assert.equal(n.texts[0].parts[0][0], 'a');
+  assert.equal(n.highlights[0].id, 'h');
+});

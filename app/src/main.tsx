@@ -14,6 +14,7 @@ import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
 import {migrateDecks, watchDecks, type Deck} from './data/decks';
+import {watchTexts, watchHighlights, type TextDoc, type Highlight} from './data/texts';
 import type {User} from 'firebase/auth';
 
 const MONTH = 30 * 86400000;
@@ -24,10 +25,12 @@ function Workspace({user}: {user: User}) {
   const [reviews, setReviews] = useState<ReviewLog[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [decks, setDecks] = useState<Deck[] | null>(null);
+  const [texts, setTexts] = useState<TextDoc[]>([]);
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
   const migrated = useRef('');
 
   useEffect(() => {
-    const stops = [watchCards(setCards), watchDecks(setDecks), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
+    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
     return () => stops.forEach(stop => stop());
   }, []);
 
