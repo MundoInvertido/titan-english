@@ -167,3 +167,7 @@ progress { width: 100%; accent-color: var(--accent); }
   .deck-table td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .72rem; }
   .deck-table td:last-child { grid-column: 1 / -1; padding-top: 8px; }
 }
+.deck-actions { white-space: nowrap; }
+.deck-actions .icon { display: inline-grid; vertical-align: middle; color: var(--muted); }
+.deck-move { display: block; margin: 8px 0 0; font-size: .85rem; }
+.deck-move select { margin-left: 6px; padding: 4px 8px; border: 0; border-radius: var(--control-radius); background: var(--surface-raised); max-width: 60%; }

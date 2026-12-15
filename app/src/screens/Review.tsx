@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {answerCard, loadAudio, prefetchAudio, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
-import type {Deck} from '../data/decks';
+import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
@@ -107,6 +107,12 @@ export function Review({cards, reviews, settings, decks, deckId}: {cards: Card[]
           {card.ipa && <p className="muted">{card.ipa}</p>}
           {card.notes && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.notes} /></p>}
           {card.source && <p className="muted">Origem: {card.source}</p>}
+          <label className="muted deck-move">Baralho{' '}
+            <select value={decks.some(d => d.id === card.deckId && !d.deleted) ? card.deckId : NO_DECK} onChange={e => moveCard(card.id, e.target.value).catch(err => setError((err as Error).message))}>
+              {decks.filter(d => !d.deleted).map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
+              <option value={NO_DECK}>{NO_DECK_TITLE}</option>
+            </select>
+          </label>
           <div className="answers" role="group" aria-label="Como foi?">
             {previews.map((p, i) => (
               <button key={p.key} className="btn" onClick={() => answer(p.key)} title={`Atalho ${i + 1}`}>

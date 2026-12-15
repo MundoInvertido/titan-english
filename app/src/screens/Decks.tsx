@@ -1,8 +1,19 @@
 import {useMemo} from 'react';
-import {Layers, Play} from 'lucide-react';
-import {deckRows} from '../domain/decks.mjs';
+import {Layers, Pencil, Play, Trash2} from 'lucide-react';
+import {deckRows, NO_DECK} from '../domain/decks.mjs';
 import type {Card, ReviewLog, Settings} from '../data/cards';
-import type {Deck} from '../data/decks';
+import {deleteDeck, renameDeck, type Deck} from '../data/decks';
+
+async function rename(deck: Deck) {
+  const title = prompt('Novo nome do baralho:', deck.title);
+  if (title === null || title.trim() === deck.title) return;
+  try { await renameDeck(deck.id, title); } catch (e) { alert((e as Error).message); }
+}
+
+async function remove(deck: Deck, total: number) {
+  if (!confirm(`Apagar o baralho "${deck.title}"? Os ${total} cards continuam existindo e vão para "Sem baralho".`)) return;
+  try { await deleteDeck(deck.id); } catch (e) { alert((e as Error).message); }
+}
 
 export function Decks({decks, cards, reviews, settings}: {decks: Deck[]; cards: Card[]; reviews: ReviewLog[]; settings: Settings}) {
   const rows = useMemo(() => deckRows(decks, cards, reviews, settings, Date.now()), [decks, cards, reviews, settings]);
@@ -27,7 +38,13 @@ export function Decks({decks, cards, reviews, settings}: {decks: Deck[]; cards: 
                 <td data-label="A revisar">{reviewCount}</td>
                 <td data-label="Disponíveis" className="deck-available">{avail}</td>
                 <td data-label="Total">{total}</td>
-                <td><a className={'btn' + (avail ? '' : ' quiet')} href={`#/revisar/${encodeURIComponent(deck.id)}`}><Play size={14} aria-hidden="true" />Estudar</a></td>
+                <td className="deck-actions">
+                  <a className={'btn' + (avail ? '' : ' quiet')} href={`#/revisar/${encodeURIComponent(deck.id)}`}><Play size={14} aria-hidden="true" />Estudar</a>
+                  {deck.id !== NO_DECK && <>
+                    <button className="icon" aria-label={`Renomear ${deck.title}`} title="Renomear baralho" onClick={() => rename(deck)}><Pencil size={16} /></button>
+                    <button className="icon" aria-label={`Apagar ${deck.title}`} title="Apagar baralho" onClick={() => remove(deck, total)}><Trash2 size={16} /></button>
+                  </>}
+                </td>
               </tr>
             ))}
           </tbody>
