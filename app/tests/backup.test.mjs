@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildBackupJson, parseBackup} from '../src/data/backup-format.mjs';
+
+const data = {
+  cards: [{id: 'c1', front: 'a **b**', back: 'x', srs: {due: '2026-01-01T00:00:00.000Z'}}],
+  reviews: [{id: 'r1', cardId: 'c1', reviewedAt: '2026-12-15T10:00:00.000Z'}],
+  audio: [{id: 'c1', mp3: 'AAEC'}]
+};
+
+test('ida e volta preserva cards, revisões e áudio', () => {
+  const back = parseBackup(buildBackupJson(data, 123));
+  assert.deepEqual(back.cards, data.cards);
+  assert.deepEqual(back.reviews, data.reviews);
+  assert.deepEqual(back.audio, data.audio);
+  assert.equal(back.createdAt, 123);
+});
+
+test('arquivo com formato desconhecido é recusado com mensagem', () => {
+  assert.throws(() => parseBackup('{"format":"outro"}'), /Formato de backup desconhecido/);
+  assert.throws(() => parseBackup('isso não é json'), /não é um backup/);
+});
+
+test('backup incompleto ou com card inválido é recusado', () => {
+  assert.throws(() => parseBackup(JSON.stringify({format: 'titan-english-backup@1', cards: [], reviews: []})), /incompleto/);
+  assert.throws(() => parseBackup(buildBackupJson({...data, cards: [{id: 1}]})), /card inválido/);
+});
+
+test('restaurar usa os mesmos ids, então não duplica', () => {
+  const a = parseBackup(buildBackupJson(data));
+  const b = parseBackup(buildBackupJson(data));
+  assert.deepEqual(a.cards.map(c => c.id), b.cards.map(c => c.id));
+});
+
+test('arquivo de importação mantém o modo; sem modo é restauração', () => {
+  assert.equal(parseBackup(buildBackupJson(data, 1, 'import')).mode, 'import');
+  assert.equal(parseBackup(buildBackupJson(data)).mode, 'restore');
+});

@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'OWNER_EMAIL_PLACEHOLDER';
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // Respostas são imutáveis: só criar e ler.
+      match /reviews/{reviewId} {
+        allow read, create: if isOwner(uid);
+        allow update, delete: if false;
+      }
+
+      match /{collection}/{docId=**} {
+        allow read, write: if isOwner(uid) && collection != 'reviews';
+      }
+    }
+  }
+}

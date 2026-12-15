@@ -1,0 +1,15 @@
+// Formato do backup: JSON com cards, revisões e áudios (base64). Funções puras.
+export const FORMAT = 'titan-english-backup@1';
+
+export function buildBackupJson({cards, reviews, audio}, now = Date.now(), mode = 'restore') {
+  return JSON.stringify({format: FORMAT, mode, createdAt: now, cards, reviews, audio});
+}
+
+export function parseBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('Este arquivo não é um backup do Titan English.'); }
+  if (!data || data.format !== FORMAT) throw new Error('Formato de backup desconhecido. Use um arquivo gerado pelo botão "Baixar backup".');
+  for (const key of ['cards', 'reviews', 'audio']) if (!Array.isArray(data[key])) throw new Error(`O backup está incompleto (faltam ${key}).`);
+  for (const c of data.cards) if (!c || typeof c.id !== 'string' || typeof c.front !== 'string') throw new Error('O backup contém um card inválido.');
+  return {cards: data.cards, reviews: data.reviews, audio: data.audio, createdAt: data.createdAt, mode: data.mode === 'import' ? 'import' : 'restore'};
+}

@@ -1,0 +1,61 @@
+:root {
+  --bg: #FFFFFF; --ink: #17201C; --muted: #6B756F; --line: #E6E9E7; --mark: #FAC775;
+  --serif: 'Literata', Georgia, serif; --sans: 'Instrument Sans', system-ui, sans-serif;
+  color-scheme: light dark;
+}
+:root[data-theme='dark'] { --bg: #141816; --ink: #ECEFED; --muted: #98A29C; --line: #2A312D; --mark: #7A6420; color-scheme: dark; }
+:root[data-theme='light'] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --bg: #141816; --ink: #ECEFED; --muted: #98A29C; --line: #2A312D; --mark: #7A6420; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.55; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.brand { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; text-decoration: none; }
+.stages { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.stages a { display: inline-block; padding: 6px 14px; text-decoration: none; color: var(--muted); border-radius: 2px; }
+.stages a[aria-current='page'] { background: var(--mark); color: var(--ink); }
+.stages .n { color: inherit; opacity: .7; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.side { display: flex; gap: 16px; align-items: center; }
+.side a { color: var(--muted); text-decoration: none; }
+.side a[aria-current='page'] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--mark); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+
+main { width: 100%; max-width: 65ch; margin: 0 auto; padding: 48px 24px 96px; flex: 1; }
+h1 { font-family: var(--serif); font-weight: 600; font-size: 1.7rem; line-height: 1.25; margin: 0 0 24px; }
+h2 { font-size: 1.05rem; margin: 32px 0 8px; }
+p { margin: 0 0 16px; }
+.muted { color: var(--muted); }
+.en { font-family: var(--serif); font-size: 1.3rem; line-height: 1.6; }
+.en strong { background: var(--mark); font-weight: 600; padding: 0 2px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.btn { border: 1px solid var(--ink); background: transparent; padding: 10px 18px; border-radius: 2px; cursor: pointer; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn.mark { background: var(--mark); border-color: var(--mark); color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.quiet { border-color: var(--line); color: var(--muted); }
+.answers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 24px; }
+.answers .btn { padding: 12px 4px; display: flex; flex-direction: column; gap: 2px; align-items: center; font-size: .9rem; }
+.answers small { color: var(--muted); font-size: .75rem; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.field { display: block; margin: 12px 0; }
+.field input, .field select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); border-radius: 2px; }
+.stat { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.notice { border-left: 3px solid var(--mark); padding: 4px 0 4px 14px; margin: 16px 0; }
+.sync { font-size: .85rem; color: var(--muted); }
+.sync[data-state='pending'] { color: var(--ink); }
+progress { width: 100%; accent-color: var(--ink); }
+
+@media (max-width: 639px) {
+  .topbar { padding: 14px 16px; }
+  .stages { position: fixed; inset: auto 0 0 0; z-index: 5; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 8px max(8px, env(safe-area-inset-bottom)); justify-content: space-around; }
+  .stages a { padding: 8px 10px; }
+  main { padding: 32px 16px 120px; }
+  .answers { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .answers .btn { font-size: .78rem; padding: 10px 2px; }
+}
+@media (prefers-reduced-motion: no-preference) { .btn { transition: background-color .12s; } }

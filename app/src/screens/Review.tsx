@@ -1,0 +1,119 @@
+import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {answerCard, loadAudio, prefetchAudio, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
+import {buildQueue} from '../domain/queue.mjs';
+import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
+
+interface Preview {key: AnswerKey; label: string; intervalMs: number}
+
+/** Converte **negrito** e _itálico_ em elementos, sem HTML bruto. */
+export function Marked({text}: {text: string}): ReactNode {
+  return text.split(/(\*\*[^*]+\*\*|(?<![\w])_[^_\n]+_(?![\w]))/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong>
+      : part.length > 2 && part.startsWith('_') && part.endsWith('_') ? <em key={i}>{part.slice(1, -1)}</em> : part);
+}
+
+const plain = (text: string) => text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+
+let current: HTMLAudioElement | null = null;
+export async function playCard(card: Card): Promise<void> {
+  current?.pause();
+  speechSynthesis.cancel();
+  if (card.audio) {
+    const mp3 = await loadAudio(card.id).catch(() => null);
+    if (mp3) { current = new Audio(`data:audio/mpeg;base64,${mp3}`); await current.play().catch(() => speak(card)); return; }
+  }
+  speak(card);
+}
+function speak(card: Card) {
+  const u = new SpeechSynthesisUtterance(plain(card.front));
+  u.lang = 'en-US'; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
+export function Review({cards, reviews, settings}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings}) {
+  const [now, setNow] = useState(Date.now());
+  const [shownId, setShownId] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [error, setError] = useState('');
+  const busy = useRef(false);
+  const options = useMemo(() => ({newLimit: settings.newLimit, reviewLimit: settings.reviewLimit}), [settings.newLimit, settings.reviewLimit]);
+
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const queue: Card[] = useMemo(() => buildQueue(cards, reviews, options, now), [cards, reviews, options, now]);
+  const card = queue.find(c => c.id === shownId) ?? queue[0];
+  // Guarda no aparelho os áudios dos próximos 30 cards com áudio, para revisar sem internet.
+  const nextAudioIds = queue.filter(c => c.audio).slice(0, 30).map(c => c.id).join(',');
+  useEffect(() => { if (nextAudioIds) void prefetchAudio(nextAudioIds.split(',')); }, [nextAudioIds]);
+
+  useEffect(() => { if (card && card.id !== shownId) { setShownId(card.id); setRevealed(false); } }, [card, shownId]);
+  useEffect(() => { if (card && settings.onlyListen && !revealed) playCard(card); }, [card?.id, settings.onlyListen]); // eslint-disable-line
+
+  const previews: Preview[] = useMemo(() => (card ? reviewPreviews(card, options, now) as unknown as Preview[] : []), [card, options, now]);
+
+  async function answer(key: AnswerKey) {
+    if (!card || busy.current) return;
+    busy.current = true; setError('');
+    try { await answerCard(card, key, options); setRevealed(false); setShownId(null); }
+    catch (e) { setError((e as Error).message); }
+    finally { busy.current = false; }
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest('input, textarea, select')) return;
+      if (e.key === ' ' && card && !revealed) { e.preventDefault(); setRevealed(true); return; }
+      const index = '12345'.indexOf(e.key);
+      if (revealed && index >= 0) answer(previews[index].key);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+
+  if (!card) {
+    const upcoming = cards.filter(c => !c.deleted && c.srs).map(c => Date.parse(String(c.srs!.due))).filter(t => t > now).sort((a, b) => a - b)[0];
+    return (
+      <>
+        <h1>Nada para revisar agora</h1>
+        <p className="muted">{upcoming ? `A próxima revisão é ${new Date(upcoming).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}.` : 'Importe seus cards em Ajustes ou grife algo na etapa Estudar.'}</p>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="row" style={{justifyContent: 'space-between', marginBottom: 24}}>
+        <span className="muted">{queue.length} para hoje</span>
+        <label className="row muted" style={{gap: 6}}>
+          <input type="checkbox" checked={settings.onlyListen} onChange={e => saveSettings({onlyListen: e.target.checked})} /> Só ouvir
+        </label>
+      </div>
+
+      {settings.onlyListen && !revealed
+        ? <p className="muted">Ouça e tente entender a frase.</p>
+        : <p className="en"><Marked text={card.front} /></p>}
+      <div className="row"><button className="btn quiet" onClick={() => playCard(card)}>Ouvir</button></div>
+
+      {!revealed ? (
+        <div style={{marginTop: 32}}><button className="btn primary" onClick={() => setRevealed(true)}>Mostrar resposta</button></div>
+      ) : (
+        <>
+          <hr />
+          {settings.onlyListen && <p className="en"><Marked text={card.front} /></p>}
+          <p><Marked text={card.back} /></p>
+          {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
+          {card.ipa && <p className="muted">{card.ipa}</p>}
+          {card.notes && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.notes} /></p>}
+          {card.source && <p className="muted">Origem: {card.source}</p>}
+          <div className="answers" role="group" aria-label="Como foi?">
+            {previews.map((p, i) => (
+              <button key={p.key} className="btn" onClick={() => answer(p.key)} title={`Atalho ${i + 1}`}>
+                {p.label}<small>{intervalLabel(p.intervalMs)}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {error && <p className="notice" role="alert">{error}</p>}
+    </>
+  );
+}
