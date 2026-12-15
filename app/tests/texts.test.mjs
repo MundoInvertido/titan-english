@@ -40,7 +40,7 @@ test('normalizeSelection apara espaços e pontuação e recusa vazio', () => {
   const sel = normalizeSelection(para, start, end);
   assert.equal(sel.text, 'put on an act');
   assert.equal(para.slice(sel.start, sel.end), 'put on an act');
-  assert.equal(normalizeSelection(para, 4, 6), null);
+  assert.equal(normalizeSelection(para, 7, 9), null);
   assert.equal(normalizeSelection(para, 5, 5), null);
 });
 
