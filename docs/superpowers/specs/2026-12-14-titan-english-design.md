@@ -187,7 +187,7 @@ Os números do Google mudam; serão conferidos no console ao criar o projeto.
 | Etapa | Entrega | Pronta quando |
 | --- | --- | --- |
 | 1. Teste das incertezas | Página de teste: frases, voz e legenda por link | Você ouvir a voz, conferir a legenda de um vídeo seu e soubermos as cotas |
-| 2. Base, cards e sincronização | Login, visual, etapa Revisar, revisão, importação, backup | Os 299 agendamentos entrarem e uma revisão feita no celular sem internet aparecer no PC |
+| 2. Base, cards e sincronização | Login, visual, etapa Revisar, revisão, importação, backup | Os 299 agendamentos entrarem e uma revisão feita no celular sem internet aparecer no PC. **Status (15/12/2026): quase pronta.** Entraram 446 cards (297 com agendamento), no ar em Firebase Hosting e GitHub Pages; falta confirmar o teste sem internet e com duas abas. Visual do Titan Study (menus, dashboard, só cores novas) fica para uma passada própria. |
 | 3. Textos | Leitor, grifo e etapa Preparar | Grifar no PC e no celular e preparar um card com áudio |
 | 4. Vídeos | Player, legenda, card com minuto | Estudar um vídeo do John Piper do começo ao fim |
 

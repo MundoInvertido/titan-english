@@ -55,3 +55,11 @@ Pendente (usuário): criar repositório público no GitHub, push, ativar Pages c
 GitHub: repositório público MundoInvertido/titan-english, push da main feito. Pages com fonte "GitHub Actions" (usuário trocou; a primeira ativação foi "Deploy from a branch" e dava 404). Workflow reexecutado: verde. Site: https://mundoinvertido.github.io/titan-english/ (200, tela de login ok; erro de registro do service worker só no painel do app, sw.js e manifest servidos 200).
 Console Firebase (autorizado pelo usuário): domínio mundoinvertido.github.io adicionado em Authentication > Domínios autorizados (tipo Custom).
 Pendente: usuário testar login no endereço do Pages (possível erro de App Check: domínio na chave reCAPTCHA). Dois endereços = dois caches/logins; escolher um para o celular.
+
+Ensaio no Pages: usuário confirmou "Funcionou" (login e Revisar em mundoinvertido.github.io/titan-english). Ensaio no Hosting também "Funcionou".
+Final review: self-review (no subagents; usuário não pediu) — lido: answerCard (batch card+revisão), repairConflicts, watchRecentReviews, prefetch, importação por arquivo, regras. Sem finding crítico/importante.
+Final: minor (deferred): janela de 14 dias de revisões — aparelho offline por mais de 14 dias pode não reconciliar revisões antigas.
+Final: minor (deferred): teste offline/duas abas não executado pelo usuário (pulado); testes de regras só rodam com Java 21+ (máquina tem 1.8).
+Final: minor (deferred): visual do Titan Study (menus/dashboard, cores novas) ainda não replicado; pedido do usuário para depois do backend.
+Final: minor (deferred): dois endereços publicados (Hosting e Pages) com cache/login separados.
+Final: minor (deferred): botão "Adicionar cards de teste" só existe em desenvolvimento (import.meta.env.DEV); build de produção não o contém (conferido).
