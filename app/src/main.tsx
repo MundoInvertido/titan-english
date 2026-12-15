@@ -10,6 +10,8 @@ import {AuthGate, confirmSignOut} from './auth/AuthGate';
 import {DEFAULT_SETTINGS, repairConflicts, saveSettings, watchCards, watchRecentReviews, watchSettings, type Card, type ReviewLog, type Settings} from './data/cards';
 import {Home} from './screens/Home';
 import {Decks} from './screens/Decks';
+import {Study} from './screens/Study';
+import {Reader} from './screens/Reader';
 import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
@@ -59,7 +61,11 @@ function Workspace({user}: {user: User}) {
     <Shell route={route} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
       {needsBackup && route !== 'ajustes' && <p className="notice">Faça um backup. <a href="#/ajustes">Abrir Ajustes</a></p>}
       {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'estudar' && <section className="card page-card"><Soon /></section>}
+      {route === 'estudar' && !param && <Study texts={texts} highlights={highlights} />}
+      {route === 'estudar' && param && (() => {
+        const text = texts.find(t => t.id === param);
+        return text ? <Reader key={text.id} text={text} highlights={highlights} /> : <section className="card page-card"><p className="muted">Texto não encontrado. <a href="#/estudar">Voltar aos textos</a></p></section>;
+      })()}
       {route === 'preparar' && <section className="card page-card"><Soon /></section>}
       {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
