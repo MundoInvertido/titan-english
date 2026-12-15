@@ -39,7 +39,8 @@ export async function createDeck(title: string, kind: Deck['kind'] = 'manual'): 
   if (!clean) throw new Error('Dê um nome ao baralho.');
   const id = kind === 'note' ? await noteDeckId(clean) : doc(decksCol()).id;
   const now = Date.now();
-  await setDoc(deckDoc(id), {title: clean, kind, parentId: null, createdAt: now, updatedAt: now, deleted: false});
+  const write = setDoc(deckDoc(id), {title: clean, kind, parentId: null, createdAt: now, updatedAt: now, deleted: false});
+  if (navigator.onLine) await write; else write.catch(() => {}); // offline: vale a gravação local
   return id;
 }
 

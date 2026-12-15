@@ -16,6 +16,13 @@ export interface Highlight {
   createdAt: number; updatedAt: number; deleted: boolean;
 }
 
+/** Offline o Firestore só confirma a gravação ao reconectar; a gravação local já vale, então não esperamos. */
+export const acked = <T,>(p: Promise<T>): Promise<T | void> => {
+  if (navigator.onLine) return p;
+  p.catch(() => {});
+  return Promise.resolve();
+};
+
 const base = () => `users/${currentUid()}`;
 export const textsCol = () => collection(db, `${base()}/texts`);
 export const textDoc = (id: string) => doc(db, `${base()}/texts`, id);
@@ -44,11 +51,11 @@ export async function createText(title: string, raw: string): Promise<string> {
   const deckId = await createDeck(cleanTitle, 'text');
   const id = doc(textsCol()).id;
   const now = Date.now();
-  await setDoc(textDoc(id), {title: cleanTitle, deckId, partCount: parts.length, readPos: {part: 0, para: 0}, createdAt: now, updatedAt: now, deleted: false});
+  await acked(setDoc(textDoc(id), {title: cleanTitle, deckId, partCount: parts.length, readPos: {part: 0, para: 0}, createdAt: now, updatedAt: now, deleted: false}));
   for (let i = 0; i < parts.length; i += 5) {
     const batch = writeBatch(db);
     parts.slice(i, i + 5).forEach((paragraphs, k) => batch.set(doc(partsCol(id), String(i + k)), {n: i + k, paragraphs}));
-    await batch.commit();
+    await acked(batch.commit());
   }
   return id;
 }
@@ -67,10 +74,10 @@ export async function addHighlightTo(
   }
   const id = doc(highlightsCol()).id;
   const now = Date.now();
-  await setDoc(highlightDoc(id), {
+  await acked(setDoc(highlightDoc(id), {
     textId, part, para, start: sel.start, end: sel.end, text: sel.text, context: paragraph.slice(0, 600),
     status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
-  });
+  }));
   void translateInto(id, sel.text, paragraph);
   return id;
 }
