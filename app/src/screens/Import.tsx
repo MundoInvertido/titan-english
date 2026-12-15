@@ -28,7 +28,6 @@ export function ImportScreen({cards}: {cards: Card[]}) {
 
   return (
     <>
-      <h1>Importar do Obsidian</h1>
       <p className="muted">Os arquivos são apenas lidos. Importar de novo não duplica nada.</p>
 
       <label className="field">Pasta das notas

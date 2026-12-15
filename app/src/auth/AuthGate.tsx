@@ -20,12 +20,14 @@ export function AuthGate({children}: {children: (user: User) => ReactNode}) {
   if (user === undefined) return <main><p className="muted">Carregando…</p></main>;
   if (!user) {
     return (
-      <main>
-        <h1>Titan English</h1>
-        <p>Entre com a sua conta Google para estudar.</p>
-        <button className="btn primary" onClick={() => signIn().catch(e => setError(e.message))}>Entrar com Google</button>
-        {error && <p className="notice" role="alert">{error}</p>}
-      </main>
+      <div className="auth-shell">
+        <main className="card">
+          <h1>Titan English</h1>
+          <p className="muted">Entre com a sua conta Google para estudar.</p>
+          <button className="btn primary" onClick={() => signIn().catch(e => setError(e.message))}>Entrar com Google</button>
+          {error && <p className="notice" role="alert">{error}</p>}
+        </main>
+      </div>
     );
   }
   return <>{children(user)}</>;

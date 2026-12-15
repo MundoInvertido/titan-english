@@ -1,11 +1,12 @@
 import {useEffect, useState, type ReactNode} from 'react';
+import {BookOpen, ChevronRight, Cloud, Home, Layers, Library, LogOut, Menu, Moon, PenLine, RefreshCw, Settings as Gear, Sun, type LucideIcon} from 'lucide-react';
 
-export const ROUTES = ['estudar', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
+export const ROUTES = ['inicio', 'estudar', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
 export type Route = (typeof ROUTES)[number];
 
 export function currentRoute(hash: string): Route {
   const name = hash.replace(/^#\/?/, '') as Route;
-  return (ROUTES as readonly string[]).includes(name) ? name : 'revisar';
+  return (ROUTES as readonly string[]).includes(name) ? name : 'inicio';
 }
 
 export function useRoute(): Route {
@@ -18,39 +19,86 @@ export function useRoute(): Route {
   return route;
 }
 
-const STAGES: {route: Route; n: number; label: string}[] = [
-  {route: 'estudar', n: 1, label: 'Estudar'},
-  {route: 'preparar', n: 2, label: 'Preparar'},
-  {route: 'revisar', n: 3, label: 'Revisar'}
+interface Item {route: Route; label: string; Icon: LucideIcon}
+const HOME: Item = {route: 'inicio', label: 'Início', Icon: Home};
+const STAGES: Item[] = [
+  {route: 'estudar', label: 'Estudar', Icon: BookOpen},
+  {route: 'preparar', label: 'Preparar', Icon: PenLine},
+  {route: 'revisar', label: 'Revisar', Icon: RefreshCw}
+];
+const OTHERS: Item[] = [
+  {route: 'biblioteca', label: 'Biblioteca', Icon: Library},
+  {route: 'ajustes', label: 'Ajustes', Icon: Gear}
 ];
 
-export function Shell({route, status, children}: {route: Route; status?: ReactNode; children: ReactNode}) {
+const HEADINGS: Record<Route, [string, string]> = {
+  inicio: ['Seu inglês, em perspectiva.', 'Cada card conta. Veja o caminho percorrido e escolha o próximo passo.'],
+  estudar: ['Estudar', 'Leia e assista, grifando o que você ainda não domina.'],
+  preparar: ['Preparar', 'Transforme o que você grifou em cards com frase e áudio.'],
+  revisar: ['Revisar', 'Responda cada card pelo esforço que precisou para lembrar.'],
+  biblioteca: ['Biblioteca', 'Seus textos, vídeos e cards, em um só lugar.'],
+  ajustes: ['Ajustes', 'Conta, limites de estudo, voz e backup.'],
+  importar: ['Importar do Obsidian', 'Traga seus cards e áudios sem duplicar nada.']
+};
+
+const navRoute = (route: Route): Route => (route === 'importar' ? 'ajustes' : route);
+
+export function Shell(props: {
+  route: Route; email: string; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
+  status: ReactNode; children: ReactNode;
+}) {
+  const {route, email, dark, onToggleTheme, onSignOut, status, children} = props;
+  const [open, setOpen] = useState(false);
+  const [title, subtitle] = HEADINGS[route];
+  const here = navRoute(route);
+  useEffect(() => setOpen(false), [route]);
+
+  const link = ({route: to, label, Icon}: Item) => (
+    <a key={to} href={`#/${to}`} aria-current={here === to ? 'page' : undefined} className={here === to ? 'selected' : undefined}>
+      <Icon size={19} aria-hidden="true" />{label}
+    </a>
+  );
+
   return (
-    <div className="app">
-      <header className="topbar">
-        <a className="brand" href="#/revisar">Titan English</a>
-        <nav aria-label="Etapas">
-          <ol className="stages">
-            {STAGES.map(s => (
-              <li key={s.route}>
-                <a href={`#/${s.route}`} aria-current={route === s.route ? 'page' : undefined}>
-                  <span className="n">{s.n}</span>{s.label}
-                </a>
-              </li>
-            ))}
-          </ol>
+    <div className={'app' + (open ? ' menu-open' : '')}>
+      <aside className="sidebar" id="navegacao">
+        <a className="brand" href="#/inicio" aria-label="Titan English">
+          <span className="brand-mark"><BookOpen size={25} aria-hidden="true" /></span>
+          <span className="wordmark"><span>Titan</span><span>English</span></span>
+        </a>
+        <nav aria-label="Navegação principal">
+          {link(HOME)}
+          <p className="nav-label"><Layers size={13} aria-hidden="true" /><span>Etapas</span></p>
+          {STAGES.map(link)}
+          <p className="nav-label"><span>Mais</span></p>
+          {OTHERS.map(link)}
         </nav>
-        <div className="side">
-          {status}
-          <a href="#/biblioteca" aria-current={route === 'biblioteca' ? 'page' : undefined}>Biblioteca</a>
-          <a href="#/ajustes" aria-current={route === 'ajustes' || route === 'importar' ? 'page' : undefined}>Ajustes</a>
+        <div className="side-bottom">
+          <Cloud size={20} aria-hidden="true" />
+          <div><strong>Seus estudos na nuvem</strong>{status}</div>
         </div>
-      </header>
-      <main>{children}</main>
+      </aside>
+      {open && <button className="backdrop" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
+      <div className="workspace">
+        <header>
+          <button className="icon" aria-controls="navegacao" aria-expanded={open} aria-label={open ? 'Recolher menu' : 'Abrir menu'} onClick={() => setOpen(!open)}><Menu size={20} /></button>
+          <div className="crumb">Meu espaço <ChevronRight size={14} aria-hidden="true" /> {here === 'inicio' ? 'Início' : HEADINGS[here][0]}</div>
+          <div className="account">
+            <button className="icon" aria-label={dark ? 'Mudar para tema claro' : 'Mudar para tema escuro'} title={dark ? 'Tema claro' : 'Tema escuro'} onClick={onToggleTheme}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+            <span className="avatar" aria-hidden="true">{(email || 'T')[0].toUpperCase()}</span>
+            <span className="account-email">{email}</span>
+            <button className="icon" aria-label="Sair" onClick={onSignOut}><LogOut size={18} /></button>
+          </div>
+        </header>
+        <main data-page={route}>
+          <div className="page-heading"><h1>{title}</h1><p>{subtitle}</p></div>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
 
-export function Soon({title}: {title: string}) {
-  return (<><h1>{title}</h1><p className="muted">Chega na etapa 3.</p></>);
+export function Soon() {
+  return <p className="muted">Chega na etapa 3.</p>;
 }

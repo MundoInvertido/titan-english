@@ -1,14 +1,14 @@
 import {StrictMode, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import '@fontsource/literata/400.css';
-import '@fontsource/literata/600.css';
-import '@fontsource/instrument-sans/400.css';
-import '@fontsource/instrument-sans/600.css';
+import '@fontsource/outfit/400.css';
+import '@fontsource/outfit/500.css';
+import '@fontsource/outfit/600.css';
 import './styles.css';
 import {Shell, Soon, useRoute} from './shell/Shell';
 import {SyncBadge} from './shell/SyncBadge';
-import {AuthGate} from './auth/AuthGate';
-import {DEFAULT_SETTINGS, repairConflicts, watchCards, watchRecentReviews, watchSettings, type Card, type ReviewLog, type Settings} from './data/cards';
+import {AuthGate, confirmSignOut} from './auth/AuthGate';
+import {DEFAULT_SETTINGS, repairConflicts, saveSettings, watchCards, watchRecentReviews, watchSettings, type Card, type ReviewLog, type Settings} from './data/cards';
+import {Home} from './screens/Home';
 import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
@@ -35,17 +35,20 @@ function Workspace({user}: {user: User}) {
     else document.documentElement.dataset.theme = settings.theme;
   }, [settings.theme]);
 
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const toggleTheme = () => saveSettings({theme: dark ? 'light' : 'dark'});
   const needsBackup = cards.length > 0 && Date.now() - settings.lastBackupAt > MONTH;
 
   return (
-    <Shell route={route} status={<SyncBadge />}>
+    <Shell route={route} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
       {needsBackup && route !== 'ajustes' && <p className="notice">Faça um backup. <a href="#/ajustes">Abrir Ajustes</a></p>}
-      {route === 'estudar' && <Soon title="Estudar" />}
-      {route === 'preparar' && <Soon title="Preparar" />}
-      {route === 'biblioteca' && <Soon title="Biblioteca" />}
-      {route === 'revisar' && <Review cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'ajustes' && <SettingsScreen user={user} settings={settings} cards={cards} />}
-      {route === 'importar' && <ImportScreen cards={cards} />}
+      {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} />}
+      {route === 'estudar' && <section className="card page-card"><Soon /></section>}
+      {route === 'preparar' && <section className="card page-card"><Soon /></section>}
+      {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
+      {route === 'revisar' && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} /></section>}
+      {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
+      {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}
     </Shell>
   );
 }

@@ -73,7 +73,7 @@ export function Review({cards, reviews, settings}: {cards: Card[]; reviews: Revi
     const upcoming = cards.filter(c => !c.deleted && c.srs).map(c => Date.parse(String(c.srs!.due))).filter(t => t > now).sort((a, b) => a - b)[0];
     return (
       <>
-        <h1>Nada para revisar agora</h1>
+        <h2>Nada para revisar agora</h2>
         <p className="muted">{upcoming ? `A próxima revisão é ${new Date(upcoming).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}.` : 'Importe seus cards em Ajustes ou grife algo na etapa Estudar.'}</p>
       </>
     );

@@ -29,7 +29,6 @@ export function SettingsScreen({user, settings, cards}: {user: User; settings: S
 
   return (
     <>
-      <h1>Ajustes</h1>
 
       <h2>Conta</h2>
       <div className="stat"><span>Conectado como</span><span>{user.displayName ?? user.email}</span></div>
