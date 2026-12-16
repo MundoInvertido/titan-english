@@ -11,11 +11,13 @@ import {DEFAULT_SETTINGS, repairConflicts, saveSettings, watchCards, watchRecent
 import {Home} from './screens/Home';
 import {Decks} from './screens/Decks';
 import {Study} from './screens/Study';
+import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
 import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
 import {migrateDecks, watchDecks, type Deck} from './data/decks';
+import {watchProviders, DEFAULT_PROVIDERS, type ProvidersDoc} from './data/providers';
 import {watchTexts, watchHighlights, type TextDoc, type Highlight} from './data/texts';
 import type {User} from 'firebase/auth';
 
@@ -29,10 +31,11 @@ function Workspace({user}: {user: User}) {
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [texts, setTexts] = useState<TextDoc[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
   const migrated = useRef('');
 
   useEffect(() => {
-    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
+    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
     return () => stops.forEach(stop => stop());
   }, []);
 
@@ -64,13 +67,14 @@ function Workspace({user}: {user: User}) {
       {route === 'estudar' && !param && <Study texts={texts} highlights={highlights} />}
       {route === 'estudar' && param && (() => {
         const text = texts.find(t => t.id === param);
-        return text ? <Reader key={text.id} text={text} highlights={highlights} /> : <section className="card page-card"><p className="muted">Texto não encontrado. <a href="#/estudar">Voltar aos textos</a></p></section>;
+        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Texto não encontrado. <a href="#/estudar">Voltar aos textos</a></p></section>;
       })()}
       {route === 'preparar' && <section className="card page-card"><Soon /></section>}
       {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
       {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
+      {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}
     </Shell>
   );

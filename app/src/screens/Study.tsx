@@ -39,7 +39,7 @@ export function Study({texts, highlights}: {texts: TextDoc[]; highlights: Highli
           <label>Texto em inglês
             <textarea rows={10} value={raw} onChange={e => setRaw(e.target.value)} placeholder="Cole o texto aqui. Linhas em branco separam os parágrafos." />
           </label>
-          <p className="muted hint">Ao grifar, o trecho e a frase em volta são enviados ao Gemini gratuito, e o Google pode usá-los para melhorar os produtos dele. Não use textos pessoais ou sigilosos.</p>
+          <p className="muted hint">O que você selecionar vai para o Google Tradutor (ou MyMemory), e o que grifar vai para o provedor de IA escolhido em Ajustes. Não use textos pessoais ou sigilosos.</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">
             <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : 'Salvar texto'}</button>

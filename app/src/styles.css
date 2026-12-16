@@ -191,7 +191,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .hl-links { flex-wrap: wrap; }
 .hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
-.grifar-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; max-width: min(92vw, 560px); padding: 10px 14px; border-radius: 999px; background: var(--card); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.grifar-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; width: max-content; max-width: min(92vw, 640px); padding: 10px 14px; border-radius: var(--radius); background: var(--card); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
 .grifar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
 @media (max-width: 900px) {
   .reader { grid-template-columns: 1fr; }
@@ -199,3 +199,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .text-list li { flex-wrap: wrap; }
   .text-list .text-title { flex: 1 1 100%; }
 }
+.new-text select { font: inherit; padding: 10px 12px; border: 0; border-radius: var(--control-radius); background: var(--surface-raised); color: inherit; }
+.quick { display: grid; gap: 2px; min-width: 0; max-width: 360px; }
+.quick-translation { font-weight: 600; max-height: 30vh; overflow: auto; }
+.quick .grifar-text { color: var(--muted); font-size: .85rem; }

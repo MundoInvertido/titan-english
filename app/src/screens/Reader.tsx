@@ -1,9 +1,14 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ExternalLink, Highlighter, RefreshCw, Trash2} from 'lucide-react';
+import {Copy, ExternalLink, Highlighter, Lock, LockOpen, RefreshCw, Trash2} from 'lucide-react';
 import {addHighlightTo, loadParts, removeHighlight, retranslate, saveReadPos, type Highlight, type TextDoc} from '../data/texts';
 import {segmentsOf, normalizeSelection} from '../domain/texts.mjs';
+import {quickTranslate} from '../domain/quick-translate.mjs';
+import type {ProvidersDoc} from '../data/providers';
 
 interface Pending {para: number; start: number; end: number; text: string}
+interface Quick {text: string; translation: string; source: string; error: string}
+
+const quickCache = new Map<string, {translation: string; source: string}>();
 
 const googleUrl = (t: string) => `https://translate.google.com/?sl=en&tl=pt&op=translate&text=${encodeURIComponent(t)}`;
 const reversoUrl = (t: string) => `https://context.reverso.net/translation/english-portuguese/${encodeURIComponent(t)}`;
@@ -27,13 +32,15 @@ function readSelection(root: HTMLElement): {pending?: Pending; crossed?: boolean
   return norm ? {pending: {para: Number(a.dataset.para), start: norm.start, end: norm.end, text: norm.text}} : {};
 }
 
-export function Reader({text, highlights, load = loadParts}: {text: TextDoc; highlights: Highlight[]; load?: (textId: string) => Promise<string[][]>}) {
+export function Reader({text, highlights, providers, load = loadParts}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; load?: (textId: string) => Promise<string[][]>}) {
   const [parts, setParts] = useState<string[][] | null>(null);
   const [part, setPart] = useState(text.readPos?.part ?? 0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [crossed, setCrossed] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const [quick, setQuick] = useState<Quick | null>(null);
+  const [locked, setLocked] = useState<Quick | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
   const lastPos = useRef('');
@@ -61,6 +68,22 @@ export function Reader({text, highlights, load = loadParts}: {text: TextDoc; hig
     return () => document.removeEventListener('selectionchange', on);
   }, []);
 
+  // Tradução rápida da seleção: espera a seleção parar; resposta de seleção antiga é descartada.
+  const selected = pending?.text ?? '';
+  useEffect(() => {
+    if (!selected) { setQuick(null); return; }
+    const hit = quickCache.get(selected);
+    if (hit) { setQuick({text: selected, error: '', ...hit}); return; }
+    let alive = true;
+    setQuick({text: selected, translation: '', source: '', error: ''});
+    const timer = setTimeout(() => {
+      quickTranslate(selected)
+        .then(r => { quickCache.set(selected, r); if (alive) setQuick({text: selected, error: '', ...r}); })
+        .catch(e => { if (alive) setQuick({text: selected, translation: '', source: '', error: (e as Error).message}); });
+    }, 600);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [selected]);
+
   // Posição de leitura: o primeiro parágrafo visível, salvo a cada 1,5 s no máximo.
   useEffect(() => {
     let timer: number | undefined;
@@ -84,13 +107,15 @@ export function Reader({text, highlights, load = loadParts}: {text: TextDoc; hig
     if (!pending || !parts) return;
     setMessage('');
     try {
-      const id = await addHighlightTo(text.id, part, pending.para, pending.start, pending.end, parts[part][pending.para], highlights);
+      const id = await addHighlightTo(text.id, part, pending.para, pending.start, pending.end, parts[part][pending.para], highlights,
+        providers, quick?.text === pending.text ? quick.translation : '');
       getSelection()?.removeAllRanges();
       setPending(null); setOpenId(id);
     } catch (e) { setMessage((e as Error).message); }
   }
 
   const open = mine.find(h => h.id === openId);
+  const shown = locked ?? quick;
   const paragraphs = parts?.[part] ?? [];
 
   return (
@@ -117,11 +142,12 @@ export function Reader({text, highlights, load = loadParts}: {text: TextDoc; hig
         {open ? (
           <div className="card hl-panel">
             <h2>{open.text}</h2>
-            {open.status === 'pending' && <p className="muted">Traduzindo…</p>}
+            {open.status !== 'done' && open.quick && <p className="hl-translation">{open.quick}</p>}
+            {open.status === 'pending' && <p className="muted">Buscando o sentido e os exemplos…</p>}
             {open.status === 'error' && (
               <>
                 <p className="error" role="alert">{open.error || 'Não consegui traduzir.'}</p>
-                <button className="btn" onClick={() => void retranslate(open)}><RefreshCw size={14} aria-hidden="true" />Traduzir de novo</button>
+                <button className="btn" onClick={() => void retranslate(open, providers)}><RefreshCw size={14} aria-hidden="true" />Traduzir de novo</button>
               </>
             )}
             {open.status === 'done' && (
@@ -149,9 +175,24 @@ export function Reader({text, highlights, load = loadParts}: {text: TextDoc; hig
         </div>
       </aside>
 
-      {(pending || crossed || message) && (
-        <div className="grifar-bar" role="status">
-          {pending && <><span className="grifar-text">“{pending.text}”</span><button className="btn primary" onMouseDown={e => e.preventDefault()} onClick={() => void mark()}><Highlighter size={16} aria-hidden="true" />Grifar</button></>}
+      {(pending || locked || crossed || message) && (
+        <div className="grifar-bar" role="status" onMouseDown={e => e.preventDefault()}>
+          {shown && (
+            <div className="quick">
+              <span className="grifar-text">“{shown.text}”</span>
+              <span className={shown.error ? 'error' : 'quick-translation'}>{shown.error || shown.translation || 'Traduzindo…'}</span>
+              {shown.source && <span className="muted hint">{shown.source === 'google' ? 'Google Tradutor' : 'MyMemory'}</span>}
+            </div>
+          )}
+          <div className="row">
+            {shown?.translation && (
+              <>
+                <button className="icon" aria-pressed={!!locked} title={locked ? 'Soltar tradução' : 'Fixar tradução'} aria-label={locked ? 'Soltar tradução' : 'Fixar tradução'} onClick={() => setLocked(locked ? null : shown)}>{locked ? <Lock size={16} /> : <LockOpen size={16} />}</button>
+                <button className="icon" title="Copiar tradução" aria-label="Copiar tradução" onClick={() => void navigator.clipboard.writeText(shown.translation).catch(() => setMessage('Não consegui copiar.'))}><Copy size={16} /></button>
+              </>
+            )}
+            {pending && <button className="btn primary" onClick={() => void mark()}><Highlighter size={16} aria-hidden="true" />Grifar</button>}
+          </div>
           {!pending && crossed && <span>Selecione dentro de um único parágrafo.</span>}
           {message && <span className="error">{message}</span>}
         </div>

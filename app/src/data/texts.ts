@@ -1,7 +1,9 @@
 import {collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch, type Unsubscribe} from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {createDeck} from './decks';
-import {translateHighlight, type Translation} from './gemini';
+import type {Translation} from './gemini';
+import {translateWithLlm} from './llm';
+import type {ProvidersDoc} from './providers';
 import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight} from '../domain/texts.mjs';
 
 export interface TextDoc {
@@ -12,7 +14,7 @@ export interface TextDoc {
 export interface Highlight {
   id: string; textId: string; part: number; para: number; start: number; end: number;
   text: string; context: string; status: 'pending' | 'done' | 'error';
-  translation: string; examples: Translation['examples']; error?: string;
+  translation: string; examples: Translation['examples']; error?: string; quick?: string;
   createdAt: number; updatedAt: number; deleted: boolean;
 }
 
@@ -65,7 +67,8 @@ export const saveReadPos = (textId: string, readPos: {part: number; para: number
 
 /** Grava o grifo como "pending" e depois pede a tradução (uma tentativa). Devolve o id do grifo. */
 export async function addHighlightTo(
-  textId: string, part: number, para: number, start: number, end: number, paragraph: string, existing: Highlight[]
+  textId: string, part: number, para: number, start: number, end: number, paragraph: string, existing: Highlight[],
+  providers: ProvidersDoc, quick = ''
 ): Promise<string> {
   const sel = normalizeSelection(paragraph, start, end);
   if (!sel) throw new Error('Selecione uma palavra ou expressão.');
@@ -75,25 +78,25 @@ export async function addHighlightTo(
   const id = doc(highlightsCol()).id;
   const now = Date.now();
   await acked(setDoc(highlightDoc(id), {
-    textId, part, para, start: sel.start, end: sel.end, text: sel.text, context: paragraph.slice(0, 600),
+    textId, part, para, start: sel.start, end: sel.end, text: sel.text, context: paragraph.slice(0, 600), quick,
     status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
   }));
-  void translateInto(id, sel.text, paragraph);
+  void translateInto(id, sel.text, paragraph, providers);
   return id;
 }
 
-async function translateInto(id: string, expression: string, context: string): Promise<void> {
+async function translateInto(id: string, expression: string, context: string, providers: ProvidersDoc): Promise<void> {
   try {
-    const t = await translateHighlight(expression, context.slice(0, 600));
+    const t = await translateWithLlm(expression, context.slice(0, 600), providers);
     await updateDoc(highlightDoc(id), {status: 'done', translation: t.translation, examples: t.examples, error: '', updatedAt: Date.now()});
   } catch (e) {
     await updateDoc(highlightDoc(id), {status: 'error', error: (e as Error).message, updatedAt: Date.now()});
   }
 }
 
-export async function retranslate(h: Highlight): Promise<void> {
+export async function retranslate(h: Highlight, providers: ProvidersDoc): Promise<void> {
   await updateDoc(highlightDoc(h.id), {status: 'pending', error: '', updatedAt: Date.now()});
-  await translateInto(h.id, h.text, h.context);
+  await translateInto(h.id, h.text, h.context, providers);
 }
 
 export const removeHighlight = (id: string) => updateDoc(highlightDoc(id), {deleted: true, updatedAt: Date.now()});
