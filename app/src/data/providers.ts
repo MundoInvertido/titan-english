@@ -14,10 +14,10 @@ const providersDoc = () => doc(db, `users/${currentUid()}/settings`, 'providers'
 export const watchProviders = (cb: (p: ProvidersDoc) => void): Unsubscribe =>
   onSnapshot(providersDoc(), snap => cb({...DEFAULT_PROVIDERS, ...(snap.data() as Partial<ProvidersDoc> | undefined)}));
 
-/** Grava a configuração de um provedor e o escolhe para a IA. */
-export function saveProvider(current: ProvidersDoc, id: string, config: ProviderConfig): Promise<void | void> {
-  const configs = {...current.configs, [id]: {key: config.key?.trim() ?? '', baseUrl: config.baseUrl?.trim() ?? '', model: config.model?.trim() ?? ''}};
-  return acked(setDoc(providersDoc(), {llm: id, configs, updatedAt: Date.now()}));
+/** Grava a lista em ordem e os campos dos provedores de texto; o primeiro vira o `llm` (leitura antiga). */
+export function saveProviders(order: string[], configs: Record<string, ProviderConfig>): Promise<void | void> {
+  const clean = Object.fromEntries(Object.entries(configs).map(([id, c]) => [id, {key: c.key?.trim() ?? '', baseUrl: c.baseUrl?.trim() ?? '', model: c.model?.trim() ?? ''}]));
+  return acked(setDoc(providersDoc(), {llm: order[0] ?? 'firebase', order, configs: clean, updatedAt: Date.now()}, {merge: true}));
 }
 
 export const clearKeys = (): Promise<void | void> => acked(setDoc(providersDoc(), {...DEFAULT_PROVIDERS, updatedAt: Date.now()}));
