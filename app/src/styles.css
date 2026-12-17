@@ -203,3 +203,19 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .quick { display: grid; gap: 2px; min-width: 0; max-width: 360px; }
 .quick-translation { font-weight: 600; max-height: 30vh; overflow: auto; }
 .quick .grifar-text { color: var(--muted); font-size: .85rem; }
+
+/* Preparar */
+.prep-group { margin-top: 24px; }
+.prep-group h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.prep-item { border-top: 1px solid var(--line); padding: 16px 0; display: grid; gap: 12px; }
+.prep-head { justify-content: space-between; }
+.prep-head h3 { margin: 0; flex: 1; font-size: 1.05rem; }
+.prep-pron { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.prep-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.prep-rows li { display: flex; gap: 8px; align-items: flex-start; opacity: .6; }
+.prep-rows li.on { opacity: 1; }
+.prep-check { padding-top: 10px; }
+.prep-fields { flex: 1; display: grid; gap: 4px; }
+.prep-fields input { padding: 9px 12px; border: 1px solid transparent; background: var(--surface-raised); border-radius: var(--control-radius); width: 100%; }
+.prep-fields input:focus-visible { border-color: var(--accent); outline: none; }
+@media (max-width: 640px) { .prep-pron { grid-template-columns: 1fr; } }

@@ -15,6 +15,7 @@ export interface Highlight {
   id: string; textId: string; part: number; para: number; start: number; end: number;
   text: string; context: string; status: 'pending' | 'done' | 'error';
   translation: string; examples: Translation['examples']; error?: string; quick?: string;
+  pronunciation?: string; ipa?: string; prepared?: string[]; dismissed?: boolean;
   createdAt: number; updatedAt: number; deleted: boolean;
 }
 
@@ -88,7 +89,7 @@ export async function addHighlightTo(
 async function translateInto(id: string, expression: string, context: string, providers: ProvidersDoc): Promise<void> {
   try {
     const t = await translateWithLlm(expression, context.slice(0, 600), providers);
-    await updateDoc(highlightDoc(id), {status: 'done', translation: t.translation, examples: t.examples, error: '', updatedAt: Date.now()});
+    await updateDoc(highlightDoc(id), {status: 'done', translation: t.translation, examples: t.examples, pronunciation: t.pronunciation, ipa: t.ipa, error: '', updatedAt: Date.now()});
   } catch (e) {
     await updateDoc(highlightDoc(id), {status: 'error', error: (e as Error).message, updatedAt: Date.now()});
   }

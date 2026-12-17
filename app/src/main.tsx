@@ -11,6 +11,7 @@ import {DEFAULT_SETTINGS, repairConflicts, saveSettings, watchCards, watchRecent
 import {Home} from './screens/Home';
 import {Decks} from './screens/Decks';
 import {Study} from './screens/Study';
+import {Prepare} from './screens/Prepare';
 import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
 import {Review} from './screens/Review';
@@ -69,7 +70,7 @@ function Workspace({user}: {user: User}) {
         const text = texts.find(t => t.id === param);
         return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Texto não encontrado. <a href="#/estudar">Voltar aos textos</a></p></section>;
       })()}
-      {route === 'preparar' && <section className="card page-card"><Soon /></section>}
+      {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} />}
       {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
       {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} /></section>}
