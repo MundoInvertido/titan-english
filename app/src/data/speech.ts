@@ -1,0 +1,198 @@
+// Falar a frase do card: microfone, reconhecimento do navegador, explicação da IA e histórico das notas.
+import {addDoc, collection, onSnapshot, query, where, type Unsubscribe} from 'firebase/firestore';
+import {getAI, getGenerativeModel, GoogleAIBackend} from 'firebase/ai';
+import {app, db, currentUid} from '../firebase';
+import {GEMINI_MODEL} from './gemini';
+import {acked} from './texts';
+import type {ProvidersDoc} from './providers';
+import {buildFeedbackPrompt, encodeWav, geminiAudioRequest, parseFeedback} from '../domain/speech.mjs';
+import {fail, initialOrder, runChain} from '../domain/providers.mjs';
+import {today} from '../domain/voice.mjs';
+
+// O TypeScript não traz os tipos do reconhecimento de voz; só o que usamos.
+interface RecognitionAlternative {transcript: string}
+interface RecognitionEvent {results: ArrayLike<ArrayLike<RecognitionAlternative>>}
+interface Recognition {
+  lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean;
+  onresult: ((e: RecognitionEvent) => void) | null; onerror: ((e: {error: string}) => void) | null; onend: (() => void) | null;
+  start(): void; stop(): void; abort(): void;
+}
+type RecognitionCtor = new () => Recognition;
+const recognitionCtor = (): RecognitionCtor | undefined =>
+  (globalThis as unknown as {SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor}).SpeechRecognition
+  ?? (globalThis as unknown as {webkitSpeechRecognition?: RecognitionCtor}).webkitSpeechRecognition;
+
+export function speechSupport(): {recognition: boolean; recording: boolean} {
+  return {recognition: !!recognitionCtor(), recording: typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia};
+}
+
+export interface Heard {alternatives: string[]; blob: Blob | null}
+
+const ERRORS: Record<string, string> = {
+  'not-allowed': 'O navegador não deixou usar o microfone. Libere o microfone para este site e tente de novo.',
+  'service-not-allowed': 'O navegador não deixou usar o reconhecimento de voz.',
+  'no-speech': 'Não ouvi nada. Toque em Falar e leia a frase em voz alta.',
+  'audio-capture': 'Não encontrei o microfone.',
+  network: 'O reconhecimento de voz precisa de internet.'
+};
+const message = (code: string) => ERRORS[code] ?? 'O reconhecimento de voz falhou. Tente de novo.';
+
+/** Abre o microfone, grava e reconhece uma fala. Fecha o microfone sempre. */
+export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void}, maxMs = 15000): {stop: () => void} {
+  const Ctor = recognitionCtor();
+  let stopped = false, finished = false;
+  let stream: MediaStream | null = null;
+  let recorder: MediaRecorder | null = null;
+  let rec: Recognition | null = null;
+  let recDone = !Ctor, recorderDone = true, retried = false;
+  let alternatives: string[] = [];
+  let error = '';
+  const chunks: Blob[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const closeMic = () => stream?.getTracks().forEach(t => t.stop());
+  const stopRecorder = () => { if (recorder && recorder.state !== 'inactive') recorder.stop(); };
+  const finish = () => {
+    if (finished || !recDone || !recorderDone) return;
+    finished = true;
+    clearTimeout(timer);
+    closeMic();
+    const blob = chunks.length ? new Blob(chunks, {type: recorder?.mimeType || chunks[0].type}) : null;
+    if (Ctor && !alternatives.length) return cb.onError(error || message('no-speech'));
+    if (!Ctor && !blob) return cb.onError(message('no-speech'));
+    cb.onDone({alternatives, blob});
+  };
+
+  const startRecognition = () => {
+    rec = new Ctor!();
+    rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
+    rec.onresult = e => { const first = e.results[0]; if (first) alternatives = Array.from(first, a => a.transcript.trim()).filter(Boolean); };
+    rec.onerror = e => {
+      // Android: o microfone pode não ser dividido com o gravador. Tenta de novo só com o reconhecimento.
+      if (e.error === 'audio-capture' && recorder && !retried) {
+        retried = true;
+        chunks.length = 0;
+        if (recorder.state !== 'inactive') { recorder.onstop = null; recorder.stop(); }
+        recorder = null; recorderDone = true; closeMic();
+        rec!.onend = null;
+        startRecognition();
+        return;
+      }
+      error = message(e.error);
+    };
+    rec.onend = () => { recDone = true; stopRecorder(); finish(); };
+    try { rec.start(); } catch { error = message(''); recDone = true; stopRecorder(); finish(); }
+  };
+
+  void (async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    } catch {
+      finished = true;
+      cb.onError(message('not-allowed'));
+      return;
+    }
+    if (stopped) { closeMic(); return; }
+    try {
+      recorder = new MediaRecorder(stream);
+      recorderDone = false;
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => { recorderDone = true; finish(); };
+      recorder.start();
+    } catch {
+      recorder = null; recorderDone = true; closeMic();
+    }
+    if (Ctor) startRecognition();
+    else if (!recorder) { finished = true; cb.onError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }
+    timer = setTimeout(stop, maxMs);
+  })();
+
+  function stop() {
+    stopped = true;
+    clearTimeout(timer);
+    if (rec) rec.stop();
+    else stopRecorder();
+  }
+  return {stop};
+}
+
+/** Converte a gravação para WAV 16 kHz mono, em base64 (o formato que o Gemini aceita em qualquer aparelho). */
+export async function toWav(blob: Blob): Promise<string> {
+  const ctx = new AudioContext();
+  let decoded: AudioBuffer;
+  try { decoded = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { void ctx.close(); }
+  const rate = 16000;
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start();
+  const floats = (await off.startRendering()).getChannelData(0);
+  const samples = new Int16Array(floats.length);
+  for (let i = 0; i < floats.length; i++) samples[i] = Math.max(-1, Math.min(1, floats[i])) * 0x7fff;
+  const wav = encodeWav(samples, rate);
+  let s = '';
+  for (let i = 0; i < wav.length; i += 0x8000) s += String.fromCharCode(...wav.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export interface Feedback {score: number; words: {word: string; ok: boolean; heard: string; tip: string}[]; summary: string}
+
+async function viaFirebase(prompt: string, wav: string): Promise<string> {
+  if (!navigator.onLine) throw fail('other', 'Sem internet. Tente de novo quando voltar.');
+  try {
+    const model = getGenerativeModel(getAI(app, {backend: new GoogleAIBackend()}), {model: GEMINI_MODEL, generationConfig: {responseMimeType: 'application/json'}});
+    const result = await model.generateContent([{type: 'text', text: prompt}, {type: 'inlineData', inlineData: {mimeType: 'audio/wav', data: wav}}]);
+    return result.response.text();
+  } catch (e) {
+    const msg = String((e as Error).message ?? e);
+    if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) throw fail('quota', 'A cota gratuita do Gemini acabou por agora. Tente mais tarde.');
+    throw fail('other', 'Não consegui falar com o Gemini pelo Firebase.');
+  }
+}
+
+async function viaKey(config: {key?: string; model?: string}, prompt: string, wav: string): Promise<string> {
+  const {url, init} = geminiAudioRequest(config, prompt, wav);
+  let res: Response;
+  try { res = await fetch(url, init); } catch { throw fail('other', 'Não consegui falar com o Google Gemini. Confira a internet.'); }
+  if (res.status === 401 || res.status === 403) throw fail('key', 'O Google Gemini recusou a chave. Confira se ela está certa e ativa.');
+  if (res.status === 429) throw fail('quota', 'Google Gemini: limite ou cota atingida. Tente mais tarde.');
+  if (!res.ok) throw fail('other', `O Google Gemini respondeu com erro ${res.status}.`);
+  let text: unknown;
+  try {
+    const parts = (await res.json())?.candidates?.[0]?.content?.parts;
+    text = Array.isArray(parts) ? parts.map((p: {text?: string}) => p.text ?? '').join('') : undefined;
+  } catch { text = undefined; }
+  if (typeof text !== 'string' || !text) throw fail('other', 'O Google Gemini respondeu em um formato inesperado.');
+  return text;
+}
+
+const state = {exhausted: new Map<string, string>(), notices: [] as string[]};
+
+/** Explicação da IA sobre a fala. Só o Gemini (Firebase e chave do usuário) recebe áudio. */
+export async function askFeedback(providers: ProvidersDoc, wav: string, card: {front: string; ipa: string; pronunciation: string}): Promise<Feedback> {
+  const prompt = buildFeedbackPrompt({sentence: card.front, ipa: card.ipa, pron: card.pronunciation});
+  const order = initialOrder(providers).filter((id: string) => id === 'firebase' || id === 'gemini');
+  const {value} = await runChain(order.length ? order : ['firebase'], providers.configs, async (id: string) => {
+    const text = id === 'firebase' ? await viaFirebase(prompt, wav) : await viaKey(providers.configs.gemini ?? {}, prompt, wav);
+    const parsed = parseFeedback(text);
+    if (!parsed) throw fail('other', 'A IA respondeu em um formato inesperado. Tente de novo.');
+    return parsed;
+  }, state, today(Date.now()));
+  return value as Feedback;
+}
+
+// Histórico: uma nota por tentativa. Sem orderBy, para não exigir índice composto.
+export interface Attempt {cardId: string; score: number; method: 'browser' | 'ai'; at: number}
+const speechCol = () => collection(db, `users/${currentUid()}/speech`);
+
+export function saveAttempt(cardId: string, score: number, method: Attempt['method']): void {
+  acked(addDoc(speechCol(), {cardId, score, method, at: Date.now()})).catch(() => {});
+}
+
+export const watchAttempts = (cardId: string, cb: (a: Attempt[]) => void): Unsubscribe =>
+  onSnapshot(query(speechCol(), where('cardId', '==', cardId)), snap => cb(snap.docs.map(d => d.data() as Attempt)), () => cb([]));
+
+const NOTICE_KEY = 'titan.speechNoticeSeen';
+export const speechNoticeSeen = (): boolean => localStorage.getItem(NOTICE_KEY) === '1';
+export const markSpeechNoticeSeen = (): void => localStorage.setItem(NOTICE_KEY, '1');
