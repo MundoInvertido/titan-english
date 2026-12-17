@@ -4,7 +4,7 @@ import {acked} from './texts';
 
 export interface ProviderConfig {key?: string; baseUrl?: string; model?: string}
 export interface VoiceSettings {order: string[]; configs: Record<string, {key?: string; baseUrl?: string; model?: string; voice?: string}>}
-export interface ProvidersDoc {llm: string; configs: Record<string, ProviderConfig>; voice?: VoiceSettings; updatedAt: number}
+export interface ProvidersDoc {llm: string; order?: string[]; configs: Record<string, ProviderConfig>; voice?: VoiceSettings; updatedAt: number}
 export const DEFAULT_VOICE: VoiceSettings = {order: ['firebase'], configs: {}};
 export const DEFAULT_PROVIDERS: ProvidersDoc = {llm: 'firebase', configs: {}, updatedAt: 0};
 

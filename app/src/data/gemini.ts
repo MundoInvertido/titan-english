@@ -1,6 +1,7 @@
 import {getAI, getGenerativeModel, GoogleAIBackend} from 'firebase/ai';
 import {app} from '../firebase';
 import {buildTranslationPrompt, parseTranslation} from '../domain/gemini-format.mjs';
+import {fail} from '../domain/providers.mjs';
 
 // Nome do modelo citado na documentação do SDK instalado; conferir no teste real (cota gratuita).
 export const GEMINI_MODEL = 'gemini-3.6-flash';
@@ -14,14 +15,14 @@ const model = () => getGenerativeModel(getAI(app, {backend: new GoogleAIBackend(
 
 /** Envia um pedido que deve responder em JSON e devolve o texto. Uma tentativa só, sem repetição. */
 export async function askGemini(prompt: string): Promise<string> {
-  if (!navigator.onLine) throw new Error('Sem internet. Tente de novo quando voltar.');
+  if (!navigator.onLine) throw fail('other', 'Sem internet. Tente de novo quando voltar.');
   try {
     const result = await model().generateContent(prompt);
     return result.response.text();
   } catch (e) {
     const msg = String((e as Error).message ?? e);
-    if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) throw new Error('A cota gratuita do Gemini acabou por agora. Tente mais tarde.');
-    throw new Error('Não consegui falar com o Gemini. Confira se o AI Logic está ativado e tente de novo.');
+    if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) throw fail('quota', 'A cota gratuita do Gemini acabou por agora. Tente mais tarde.');
+    throw fail('other', 'Não consegui falar com o Gemini. Confira se o AI Logic está ativado e tente de novo.');
   }
 }
 
