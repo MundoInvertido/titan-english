@@ -1,6 +1,6 @@
 import {askGemini, translateHighlight, type Translation} from './gemini';
 import {
-  buildTranslationPrompt, parseTranslation, buildMoreExamplesPrompt, parseExamples, buildAnnotatePrompt, parseAnnotations
+  buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate
 } from '../domain/gemini-format.mjs';
 import {chatComplete} from '../domain/providers.mjs';
 import type {ProvidersDoc} from './providers';
@@ -16,16 +16,11 @@ export async function translateWithLlm(expression: string, context: string, prov
   return parsed;
 }
 
-/** Até 5 frases novas com a mesma expressão, evitando as já existentes. */
-export async function moreExamplesWithLlm(expression: string, context: string, existing: string[], providers: ProvidersDoc): Promise<{en: string; pt: string; pron: string; ipa: string}[]> {
-  const parsed = parseExamples(await ask(buildMoreExamplesPrompt(expression, context.slice(0, 600), existing.slice(0, 12)), providers));
-  if (!parsed) throw new Error('A IA respondeu em um formato inesperado. Tente de novo.');
-  return parsed;
-}
+export interface Generated { items: {pt: string; pron: string; ipa: string}[]; examples: {en: string; pt: string; pron: string; ipa: string}[] }
 
-/** Tradução (com a expressão marcada), IPA e pronúncia da frase inteira, para cada frase, na mesma ordem. */
-export async function annotateWithLlm(expression: string, sentences: string[], providers: ProvidersDoc): Promise<{pt: string; pron: string; ipa: string}[]> {
-  const parsed = parseAnnotations(await ask(buildAnnotatePrompt(expression, sentences), providers), sentences.length);
-  if (!parsed) throw new Error('A IA respondeu em um formato inesperado. Tente de novo.');
+/** Um pedido: completa as frases dadas e cria `newCount` frases novas (até 5), cada uma com tradução marcada, IPA e pronúncia. */
+export async function generateWithLlm(expression: string, context: string, sentences: string[], newCount: number, providers: ProvidersDoc): Promise<Generated> {
+  const parsed = parseGenerate(await ask(buildGeneratePrompt(expression, context, sentences, newCount), providers), sentences.length) as Generated | null;
+  if (!parsed) throw new Error('A IA respondeu em um formato inesperado. Tente de novo ou troque o modelo.');
   return parsed;
 }

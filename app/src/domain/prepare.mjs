@@ -47,7 +47,7 @@ export function buildCards(h, items, {deckId, title, now}) {
     cards.push({
       id, expression: h.text, front: markExpression(en, h.text), back: pt,
       pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: '', source: `Texto: ${title}`,
-      deckId, audio: false, deleted: false, createdAt: now, updatedAt: now
+      deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now
     });
   }
   return cards;

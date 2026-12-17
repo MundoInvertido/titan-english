@@ -85,3 +85,9 @@ test('buildCards grava o IPA com barras', () => {
   const [c] = buildCards(h, [{en: 'x put on an act', pt: 'y', ipa: 'pʊt'}], ctx);
   assert.equal(c.ipa, '/pʊt/');
 });
+
+test('buildCards cria cards sem áudio e marcados como aguardando áudio', () => {
+  const [c] = buildCards({id: 'h1', text: 'rough'}, [{en: 'It was rough.', pt: 'Foi difícil.'}], {deckId: 'd', title: 't', now: 1});
+  assert.equal(c.audio, false);
+  assert.equal(c.audioPending, true);
+});

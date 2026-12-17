@@ -3,7 +3,7 @@ import {ExternalLink, PenLine, Plus, RefreshCw, Sparkles, Trash2, X} from 'lucid
 import type {Highlight, TextDoc} from '../data/texts';
 import {retranslate} from '../data/texts';
 import {createCards, dismissHighlight} from '../data/prepare';
-import {annotateWithLlm, moreExamplesWithLlm} from '../data/llm';
+import {generateWithLlm} from '../data/llm';
 import {Marked} from './Review';
 import type {ProvidersDoc} from '../data/providers';
 import {isPending, markExpression, sentenceOf} from '../domain/prepare.mjs';
@@ -19,43 +19,40 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
   ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [aiBusy, setAiBusy] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
   const tried = useRef(false);
   const patch = (i: number, p: Partial<Row>) => setRows(rows.map((r, k) => k === i ? {...r, ...p} : r));
   const chosen = rows.filter(r => r.on);
 
-  /** Tradução e pronúncia da frase inteira. Sem `all`, só das frases que ainda não têm pronúncia. */
-  async function annotate(all = false) {
-    const idx = rows.map((r, i) => i).filter(i => rows[i].en.trim() && (all || !rows[i].pron.trim() || !rows[i].ipa.trim() || (rows[i].auto && !rows[i].pt.includes('**'))));
-    if (!idx.length) return;
-    setAiBusy('pron'); setError('');
+  const incomplete = (r: Row) => !!r.en.trim() && (!r.pron.trim() || !r.ipa.trim() || (r.auto && !r.pt.includes('**')));
+
+  /** Gerar frases: completa as frases incompletas e, com `newCount`, cria frases novas, tudo num pedido só. */
+  async function generate(newCount: number) {
+    const idx = rows.map((_, i) => i).filter(i => incomplete(rows[i]));
+    if (!idx.length && !newCount) return;
+    setAiBusy(true); setError('');
     try {
       const sent = idx.map(i => rows[i].en);
-      const out = await annotateWithLlm(h.text, sent, providers);
-      setRows(cur => cur.map((r, i) => {
-        const k = idx.indexOf(i);
-        if (k < 0 || r.en !== sent[k]) return r;
-        return {...r, pron: out[k].pron || r.pron, ipa: out[k].ipa || r.ipa, pt: r.auto && out[k].pt ? out[k].pt : r.pt};
-      }));
+      const out = await generateWithLlm(h.text, h.context, sent, newCount, providers);
+      setRows(cur => [
+        ...cur.map((r, i) => {
+          const k = idx.indexOf(i);
+          if (k < 0 || r.en !== sent[k]) return r;
+          const a = out.items[k];
+          return {...r, pron: a.pron || r.pron, ipa: a.ipa || r.ipa, pt: r.auto && a.pt ? a.pt : r.pt};
+        }),
+        ...out.examples.map(f => ({en: f.en, pt: f.pt, pron: f.pron, ipa: f.ipa, on: true, auto: false}))
+      ]);
     } catch (e) { setError((e as Error).message); }
-    finally { setAiBusy(''); }
+    finally { setAiBusy(false); }
   }
 
-  // Abriu um grifo com frases sem IPA ou pronúncia: pede sozinho, uma vez.
+  // Abriu um grifo com frases incompletas: completa sozinho, uma vez, sem frases novas.
   useEffect(() => {
     if (h.status !== 'done' || tried.current) return;
     tried.current = true;
-    void annotate();
+    void generate(0);
   }, [h.status]); // eslint-disable-line
-
-  async function more() {
-    setAiBusy('more'); setError('');
-    try {
-      const fresh = await moreExamplesWithLlm(h.text, h.context, rows.map(r => r.en).filter(Boolean), providers);
-      setRows(cur => [...cur, ...fresh.map(f => ({en: f.en, pt: f.pt, pron: f.pron, ipa: f.ipa, on: true, auto: false}))]);
-    } catch (e) { setError((e as Error).message); }
-    finally { setAiBusy(''); }
-  }
 
   async function create() {
     setBusy(true); setError('');
@@ -78,11 +75,6 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
         <button className="btn quiet" onClick={() => void retranslate(h, providers)}><RefreshCw size={14} aria-hidden="true" />Buscar de novo</button>
       )}
 
-      <div className="prep-pron">
-        <button className="btn quiet" disabled={aiBusy !== ''} onClick={() => void annotate(rows.every(r => (r.pron.trim() && r.ipa.trim() && !(r.auto && !r.pt.includes('**'))) || !r.en.trim()))}>
-          <Sparkles size={14} aria-hidden="true" />{aiBusy === 'pron' ? 'Gerando…' : 'Gerar IPA, pronúncia e destaque com IA'}</button>
-      </div>
-
       <ul className="prep-rows">
         {rows.map((r, i) => (
           <li key={i} className={r.on ? 'on' : ''}>
@@ -102,8 +94,8 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button className="btn quiet" onClick={() => setRows([...rows, {en: '', pt: '', pron: '', ipa: '', on: true, auto: false}])}><Plus size={14} aria-hidden="true" />Adicionar frase</button>
-        <button className="btn quiet" disabled={aiBusy !== ''} onClick={() => void more()}>
-          <Sparkles size={14} aria-hidden="true" />{aiBusy === 'more' ? 'Gerando…' : 'Gerar mais frases com IA'}</button>
+        <button className="btn quiet" disabled={aiBusy} onClick={() => void generate(5)}>
+          <Sparkles size={14} aria-hidden="true" />{aiBusy ? 'Gerando…' : 'Gerar frases'}</button>
         <button className="btn primary" disabled={busy || chosen.length === 0} onClick={() => void create()}>
           {chosen.length === 1 ? 'Criar 1 card' : `Criar ${chosen.length} cards`}</button>
       </div>

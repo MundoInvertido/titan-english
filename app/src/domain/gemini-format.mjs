@@ -50,27 +50,6 @@ function readJson(text) {
   try { const data = JSON.parse(body); return data && typeof data === 'object' ? data : null; } catch { return null; }
 }
 
-/** Pedido de mais frases com a mesma expressão, evitando as que já existem. */
-export function buildMoreExamplesPrompt(expression, context, existing = []) {
-  return [
-    'Você ajuda um brasileiro a estudar inglês.',
-    `Expressão: "${expression}"`,
-    `Frase de origem: "${context}"`,
-    `Escreva ${MORE_MAX} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil da frase inteira, ${MARK}, o IPA da FRASE INTEIRA e ${PRON_RULE}.`,
-    existing.length ? `Não repita estas frases:\n${existing.map(e => `- ${e}`).join('\n')}` : '',
-    'Responda SOMENTE com JSON neste formato, sem texto extra:',
-    '{"examples": [{"en": "...", "pt": "...", "ipa": "...", "pron": "..."}]}'
-  ].filter(Boolean).join('\n');
-}
-
-/** Lista de frases {en, pt} ou null se a resposta vier fora do formato. */
-export function parseExamples(text) {
-  const data = readJson(text);
-  if (!data || !Array.isArray(data.examples)) return null;
-  const examples = data.examples.map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: cleanPron(e?.pron), ipa: clip(e?.ipa)})).filter(e => e.en && e.pt).slice(0, MORE_MAX);
-  return examples.length ? examples : null;
-}
-
 export function buildPronunciationPrompt(expression) {
   return [
     'Você ajuda um brasileiro a estudar inglês.',
@@ -89,21 +68,31 @@ export function parsePronunciation(text) {
   return pronunciation || ipa ? {pronunciation, ipa} : null;
 }
 
-/** Pede tradução e pronúncia (da frase inteira) de frases já escritas. */
-export function buildAnnotatePrompt(expression, sentences) {
+/** Um pedido só: completa as frases dadas (tradução marcada, IPA, pronúncia) e escreve `newCount` frases novas. */
+export function buildGeneratePrompt(expression, context, sentences, newCount) {
+  const n = Math.min(Math.max(0, newCount | 0), MORE_MAX);
+  const format = [sentences.length ? '"items": [{"pt": "...", "ipa": "...", "pron": "..."}]' : '', n ? '"examples": [{"en": "...", "pt": "...", "ipa": "...", "pron": "..."}]' : ''].filter(Boolean).join(', ');
   return [
     'Você ajuda um brasileiro a estudar inglês.',
     `Expressão estudada: "${expression}"`,
-    `Para cada frase abaixo, na mesma ordem, dê: a tradução da frase inteira em português do Brasil, ${MARK}; o IPA da FRASE INTEIRA; e ${PRON_RULE}.`,
-    sentences.map((s, i) => `${i + 1}. ${s}`).join('\n'),
+    `Frase de origem: "${String(context ?? '').slice(0, 600)}"`,
+    sentences.length ? `Para cada frase abaixo, na mesma ordem, dê em "items": a tradução da frase inteira em português do Brasil, ${MARK}; o IPA da FRASE INTEIRA; e ${PRON_RULE}.\n${sentences.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
+    n ? `Escreva também, em "examples", ${n} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil da frase inteira, ${MARK}, o IPA da FRASE INTEIRA e ${PRON_RULE}.` : '',
+    n && sentences.length ? 'Não repita as frases acima.' : '',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
-    '{"items": [{"pt": "...", "ipa": "...", "pron": "..."}]}'
-  ].join('\n');
+    `{${format}}`
+  ].filter(Boolean).join('\n');
 }
 
-/** Uma entrada {pt, pron} por frase, na ordem; null se a resposta vier fora do formato. */
-export function parseAnnotations(text, count) {
+/** {items (uma por frase dada, na ordem), examples (até 5)} ou null se vier fora do formato ou vazio. */
+export function parseGenerate(text, count) {
   const data = readJson(text);
-  if (!data || !Array.isArray(data.items) || !data.items.length) return null;
-  return Array.from({length: count}, (_, i) => ({pt: clip(data.items[i]?.pt), pron: cleanPron(data.items[i]?.pron), ipa: clip(data.items[i]?.ipa)}));
+  if (!data) return null;
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const items = Array.from({length: count}, (_, i) => ({pt: clip(rawItems[i]?.pt), pron: cleanPron(rawItems[i]?.pron), ipa: clip(rawItems[i]?.ipa)}));
+  const examples = (Array.isArray(data.examples) ? data.examples : [])
+    .map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: cleanPron(e?.pron), ipa: clip(e?.ipa)}))
+    .filter(e => e.en && e.pt).slice(0, MORE_MAX);
+  const useful = items.some(i => i.pt || i.pron || i.ipa) || examples.length;
+  return useful ? {items, examples} : null;
 }

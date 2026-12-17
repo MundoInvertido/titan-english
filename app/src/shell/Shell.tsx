@@ -37,7 +37,7 @@ const OTHERS: Item[] = [
 const HEADINGS: Record<Route, [string, string]> = {
   inicio: ['Seu inglês, em perspectiva.', 'Cada card conta. Veja o caminho percorrido e escolha o próximo passo.'],
   estudar: ['Estudar', 'Leia e assista, grifando o que você ainda não domina.'],
-  preparar: ['Preparar', 'Transforme o que você grifou em cards com frase, IPA e pronúncia.'],
+  preparar: ['Preparar', 'Transforme o que você grifou em cards com frase, IPA, pronúncia e áudio.'],
   revisar: ['Revisar', 'Responda cada card pelo esforço que precisou para lembrar.'],
   biblioteca: ['Biblioteca', 'Seus textos, vídeos e cards, em um só lugar.'],
   ajustes: ['Ajustes', 'Conta, limites de estudo, voz e backup.'],

@@ -19,6 +19,8 @@ export interface Card {
   source: string;
   deckId?: string;
   audio: boolean;
+  audioPending?: boolean;
+  audioClaim?: {by: string; at: number};
   srs?: Record<string, unknown>;
   deleted?: boolean;
   createdAt: number;
