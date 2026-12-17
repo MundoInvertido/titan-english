@@ -1,6 +1,6 @@
 # Gerar frases com áudio e modelo por tarefa — desenho (17/12/2026)
 
-Estado: **aguardando aprovação**. Nada foi construído. Duas partes, planejadas e construídas em ordem: a Parte 1 (botão único e áudio) primeiro, a Parte 2 (modelo por tarefa) depois.
+Estado: **aprovado em 17/12/2026**, com o reforço do usuário: "quando as cotas dos modelos acabarem, usa a forma grátis básica" (voz do navegador). Nada foi construído. Duas partes, planejadas e construídas em ordem: a Parte 1 (botão único e áudio) primeiro, a Parte 2 (modelo por tarefa) depois.
 
 ## 1. Intenção e porquê
 O usuário quer, no Preparar, **um único botão "Gerar frases"** que já entregue frases novas com tradução (expressão entre `**`), IPA, pronúncia e **áudio**. Esse é o objetivo final. Tudo deve ser **o mais gratuito possível**, sem cartão de crédito.
