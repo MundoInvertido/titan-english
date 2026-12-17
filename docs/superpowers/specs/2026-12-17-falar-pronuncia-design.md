@@ -1,6 +1,6 @@
 # Falar a frase e receber a nota — desenho curto
 
-Aprovação pendente. Data: 17/12/2026.
+Aprovado pelo usuário em 17/12/2026.
 
 ## Intenção
 Na Revisão, o usuário lê em voz alta a frase do card e o app diz quanto da fala estava certa, em porcentagem, palavra por palavra. Sob pedido, uma IA explica o que soou errado, em português e na notação de pronúncia do próprio usuário. Tudo grátis.
