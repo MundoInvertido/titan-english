@@ -67,3 +67,9 @@ test('buildCards usa a pronúncia da frase e cai na da expressão quando falta',
   assert.equal(cards[0].pronunciation, 'a pút on an ékt');
   assert.equal(cards[1].pronunciation, 'pút on an ékt');
 });
+
+test('buildCards usa o IPA da frase e cai no da expressão quando falta', () => {
+  const cards = buildCards(h, [{en: 'A put on an act.', pt: 'a', ipa: '/a pʊt/'}, {en: 'B put on an act.', pt: 'b'}], ctx);
+  assert.equal(cards[0].ipa, '/a pʊt/');
+  assert.equal(cards[1].ipa, '/pʊt/');
+});

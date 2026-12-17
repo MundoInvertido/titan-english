@@ -5,7 +5,7 @@ import {buildTranslationPrompt, parseTranslation} from '../domain/gemini-format.
 // Nome do modelo citado na documentação do SDK instalado; conferir no teste real (cota gratuita).
 export const GEMINI_MODEL = 'gemini-3.6-flash';
 
-export interface Translation { translation: string; examples: {en: string; pt: string; pron?: string}[]; pronunciation: string; ipa: string }
+export interface Translation { translation: string; examples: {en: string; pt: string; pron?: string; ipa?: string}[]; pronunciation: string; ipa: string }
 
 const model = () => getGenerativeModel(getAI(app, {backend: new GoogleAIBackend()}), {
   model: GEMINI_MODEL,

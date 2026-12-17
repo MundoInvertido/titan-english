@@ -14,7 +14,7 @@ export async function createCards(h: Highlight, items: SentenceItem[], deckId: s
   const batch = writeBatch(db);
   cards.forEach(c => batch.set(doc(cardsCol(), c.id), c));
   batch.update(highlightDoc(h.id), {
-    prepared: cards.map(c => c.id), pronunciation: h.pronunciation ?? '', ipa: h.ipa ?? '', updatedAt: now
+    prepared: cards.map(c => c.id), updatedAt: now
   });
   await acked(batch.commit());
   return cards.length;
@@ -22,5 +22,3 @@ export async function createCards(h: Highlight, items: SentenceItem[], deckId: s
 
 export const dismissHighlight = (id: string) => updateDoc(highlightDoc(id), {dismissed: true, updatedAt: Date.now()});
 
-export const savePronunciation = (id: string, p: {pronunciation: string; ipa: string}) =>
-  updateDoc(highlightDoc(id), {...p, updatedAt: Date.now()});

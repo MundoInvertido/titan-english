@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildTranslationPrompt, parseTranslation} from '../src/domain/gemini-format.mjs';
 
-const good = {translation: 'fingir', examples: [{en: 'He put on an act.', pt: 'Ele fingiu.', pron: ''}], pronunciation: '', ipa: ''};
+const good = {translation: 'fingir', examples: [{en: 'He put on an act.', pt: 'Ele fingiu.', pron: '', ipa: ''}], pronunciation: '', ipa: ''};
 
 test('parseTranslation aceita JSON puro e JSON em cerca', () => {
   const {pronunciation, ipa, ...bare} = {...good, examples: [{en: 'He put on an act.', pt: 'Ele fingiu.'}]};
@@ -54,7 +54,7 @@ test('buildMoreExamplesPrompt cita expressão, contexto e frases a evitar', () =
 test('parseExamples lê a lista, descarta incompletas e limita a 5', () => {
   const many = Array.from({length: 8}, (_, i) => ({en: `e${i}`, pt: `p${i}`}));
   assert.equal(parseExamples(JSON.stringify({examples: many})).length, 5);
-  assert.deepEqual(parseExamples('```json\n' + JSON.stringify({examples: [{en: 'a', pt: 'b', pron: 'ei'}, {en: 'x'}]}) + '\n```'), [{en: 'a', pt: 'b', pron: 'ei'}]);
+  assert.deepEqual(parseExamples('```json\n' + JSON.stringify({examples: [{en: 'a', pt: 'b', pron: 'ei', ipa: '/eɪ/'}, {en: 'x'}]}) + '\n```'), [{en: 'a', pt: 'b', pron: 'ei', ipa: '/eɪ/'}]);
   assert.equal(parseExamples('nada'), null);
   assert.equal(parseExamples(JSON.stringify({examples: []})), null);
   assert.equal(parseExamples(JSON.stringify({})), null);
@@ -90,8 +90,21 @@ test('buildAnnotatePrompt lista as frases e a expressão', () => {
 
 test('parseAnnotations devolve uma entrada por frase, na ordem', () => {
   const ok = JSON.stringify({items: [{pt: 'É difícil.', pron: 'it iz ráf'}, {pt: 'Um dia difícil.', pron: 'a ráf dei'}]});
-  assert.deepEqual(parseAnnotations(ok, 2), [{pt: 'É difícil.', pron: 'it iz ráf'}, {pt: 'Um dia difícil.', pron: 'a ráf dei'}]);
-  assert.deepEqual(parseAnnotations(JSON.stringify({items: [{pron: 'a'}]}), 2), [{pt: '', pron: 'a'}, {pt: '', pron: ''}]);
+  assert.deepEqual(parseAnnotations(ok, 2), [{pt: 'É difícil.', pron: 'it iz ráf', ipa: ''}, {pt: 'Um dia difícil.', pron: 'a ráf dei', ipa: ''}]);
+  assert.deepEqual(parseAnnotations(JSON.stringify({items: [{pron: 'a', ipa: '/a/'}]}), 2), [{pt: '', pron: 'a', ipa: '/a/'}, {pt: '', pron: '', ipa: ''}]);
   assert.equal(parseAnnotations('nada', 2), null);
   assert.equal(parseAnnotations(JSON.stringify({items: []}), 2), null);
+});
+
+test('os pedidos pedem IPA da frase e a expressão marcada com ** no português', () => {
+  const t = buildTranslationPrompt('rough', 'x');
+  const m = buildMoreExamplesPrompt('rough', 'x', []);
+  const a = buildAnnotatePrompt('rough', ['It is rough.']);
+  for (const p of [t, m, a]) assert.ok(p.includes('"ipa"') && p.includes('**'), p);
+});
+
+test('parseTranslation guarda IPA e destaque do exemplo', () => {
+  const out = parseTranslation(JSON.stringify({translation: 'x', examples: [{en: 'It is rough.', pt: 'É **difícil**.', pron: 'it iz ráf', ipa: '/ɪt ɪz rʌf/'}]}));
+  assert.equal(out.examples[0].ipa, '/ɪt ɪz rʌf/');
+  assert.equal(out.examples[0].pt, 'É **difícil**.');
 });

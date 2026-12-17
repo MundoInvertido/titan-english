@@ -102,9 +102,9 @@ export function Review({cards, reviews, settings, decks, deckId}: {cards: Card[]
         <>
           <hr />
           {settings.onlyListen && <p className="en"><Marked text={card.front} /></p>}
-          <p><Marked text={card.back} /></p>
-          {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
           {card.ipa && <p className="muted">{card.ipa}</p>}
+          {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
+          <p className="pt"><Marked text={card.back} /></p>
           {card.notes && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.notes} /></p>}
           {card.source && <p className="muted">Origem: {card.source}</p>}
           <label className="muted deck-move">Baralho{' '}

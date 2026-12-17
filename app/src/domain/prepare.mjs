@@ -40,7 +40,7 @@ export function buildCards(h, items, {deckId, title, now}) {
     seen.add(id);
     cards.push({
       id, expression: h.text, front: markExpression(en, h.text), back: pt,
-      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: h.ipa ?? '', notes: '', source: `Texto: ${title}`,
+      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: String(item.ipa ?? '').trim() || h.ipa || '', notes: '', source: `Texto: ${title}`,
       deckId, audio: false, deleted: false, createdAt: now, updatedAt: now
     });
   }
