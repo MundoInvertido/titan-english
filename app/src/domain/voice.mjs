@@ -12,7 +12,8 @@ const str = v => String(v ?? '').trim();
 /** Texto falado: a frente sem ** e com espaços normalizados. */
 export const ttsText = front => String(front ?? '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
 
-/** Pedido HTTP de voz. A chave só vai em cabeçalho, nunca na URL nem em mensagem. */
+/** Pedido HTTP de voz. A chave só vai em cabeçalho, nunca na URL nem em mensagem.
+ * @returns {{url: string, init: {method: string, headers: Record<string, string>, body: string}}} */
 export function speechRequest(id, config, text) {
   const p = preset(id);
   if (!p || id === 'firebase') throw new Error('Este provedor de voz não usa pedido direto.');

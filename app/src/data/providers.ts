@@ -3,7 +3,9 @@ import {db, currentUid} from '../firebase';
 import {acked} from './texts';
 
 export interface ProviderConfig {key?: string; baseUrl?: string; model?: string}
-export interface ProvidersDoc {llm: string; configs: Record<string, ProviderConfig>; updatedAt: number}
+export interface VoiceSettings {order: string[]; configs: Record<string, {key?: string; baseUrl?: string; model?: string; voice?: string}>}
+export interface ProvidersDoc {llm: string; configs: Record<string, ProviderConfig>; voice?: VoiceSettings; updatedAt: number}
+export const DEFAULT_VOICE: VoiceSettings = {order: ['firebase'], configs: {}};
 export const DEFAULT_PROVIDERS: ProvidersDoc = {llm: 'firebase', configs: {}, updatedAt: 0};
 
 // Chaves ficam sincronizadas no banco (só o dono lê) e não entram no backup baixado.
@@ -19,3 +21,9 @@ export function saveProvider(current: ProvidersDoc, id: string, config: Provider
 }
 
 export const clearKeys = (): Promise<void | void> => acked(setDoc(providersDoc(), {...DEFAULT_PROVIDERS, updatedAt: Date.now()}));
+
+/** Grava a ordem e os campos dos provedores de voz (as chaves ficam junto das outras, fora do backup). */
+export function saveVoice(voice: VoiceSettings): Promise<void | void> {
+  const configs = Object.fromEntries(Object.entries(voice.configs).map(([id, c]) => [id, {key: c.key?.trim() ?? '', baseUrl: c.baseUrl?.trim() ?? '', model: c.model?.trim() ?? '', voice: c.voice?.trim() ?? ''}]));
+  return acked(setDoc(providersDoc(), {voice: {order: voice.order, configs}, updatedAt: Date.now()}, {merge: true}));
+}

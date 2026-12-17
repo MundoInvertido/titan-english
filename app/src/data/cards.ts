@@ -32,14 +32,16 @@ export interface ReviewLog {
   answer: AnswerKey; wasNew: boolean; wasReview: boolean; after: Record<string, unknown>;
 }
 
+export interface VoiceUsage {day: string; counts: Record<string, number>; exhausted: string[]}
+
 export interface Settings {
   newLimit: number; reviewLimit: number; theme: 'system' | 'light' | 'dark';
-  onlyListen: boolean; lastBackupAt: number; geminiVoice: {day: string; used: number};
+  onlyListen: boolean; lastBackupAt: number; voiceUsage: VoiceUsage;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   newLimit: DEFAULT_SRS.newLimit, reviewLimit: DEFAULT_SRS.reviewLimit, theme: 'system',
-  onlyListen: false, lastBackupAt: 0, geminiVoice: {day: '', used: 0}
+  onlyListen: false, lastBackupAt: 0, voiceUsage: {day: '', counts: {}, exhausted: []}
 };
 
 const path = (name: string) => `users/${currentUid()}/${name}`;

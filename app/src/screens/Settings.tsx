@@ -4,6 +4,7 @@ import {doc, setDoc} from 'firebase/firestore';
 import {cardsCol, saveSettings, type Card, type Settings as SettingsData} from '../data/cards';
 import {downloadBackup, readBackup, restoreBackup} from '../data/backup';
 import {confirmSignOut} from '../auth/AuthGate';
+import {today} from '../domain/voice.mjs';
 
 export function SettingsScreen({user, settings, cards}: {user: User; settings: SettingsData; cards: Card[]}) {
   const [message, setMessage] = useState('');
@@ -24,8 +25,7 @@ export function SettingsScreen({user, settings, cards}: {user: User; settings: S
     return imp ? 'Importação concluída.' : 'Backup restaurado.';
   });
 
-  const today = new Date().toISOString().slice(0, 10);
-  const voice = settings.geminiVoice.day === today ? settings.geminiVoice.used : 0;
+  const voice = settings.voiceUsage.day === today(Date.now()) ? settings.voiceUsage.counts.firebase ?? 0 : 0;
 
   return (
     <>
