@@ -12,6 +12,7 @@ import {Home} from './screens/Home';
 import {Decks} from './screens/Decks';
 import {Study} from './screens/Study';
 import {Prepare} from './screens/Prepare';
+import {startAudioQueue} from './data/audio-queue';
 import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
 import {Review} from './screens/Review';
@@ -34,6 +35,9 @@ function Workspace({user}: {user: User}) {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
   const migrated = useRef('');
+  const live = useRef({cards, providers, settings});
+  live.current = {cards, providers, settings};
+  useEffect(() => startAudioQueue(() => live.current), []);
 
   useEffect(() => {
     const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings)];

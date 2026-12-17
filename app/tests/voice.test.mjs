@@ -141,3 +141,13 @@ test('applyOutcome começa do zero se o uso guardado é de outro dia', () => {
   const r = applyOutcome({day: '2026-12-16', counts: {firebase: 10}, exhausted: ['firebase']}, day, 'firebase', 'ok');
   assert.deepEqual(r.usage, {day, counts: {firebase: 1}, exhausted: []});
 });
+
+import {shouldRun} from '../src/domain/voice.mjs';
+
+test('shouldRun: só com internet, login e 20 s depois do último pedido', () => {
+  assert.equal(shouldRun(false, true, 0, 100000), false);
+  assert.equal(shouldRun(true, false, 0, 100000), false);
+  assert.equal(shouldRun(true, true, 100000, 119000), false);
+  assert.equal(shouldRun(true, true, 100000, 120000), true);
+  assert.equal(shouldRun(true, true, 0, 1), true);
+});
