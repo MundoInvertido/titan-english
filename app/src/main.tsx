@@ -13,6 +13,7 @@ import {Decks} from './screens/Decks';
 import {Study} from './screens/Study';
 import {Prepare} from './screens/Prepare';
 import {startAudioQueue} from './data/audio-queue';
+import {Voice} from './screens/Voice';
 import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
 import {Review} from './screens/Review';
@@ -79,7 +80,7 @@ function Workspace({user}: {user: User}) {
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
       {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
-      {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /></section>}
+      {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /><Voice key={providers.voice ? 'voz' : 'sem-voz'} providers={providers} settings={settings} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}
     </Shell>
   );

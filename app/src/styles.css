@@ -226,3 +226,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .prep-pron .btn { grid-column: 1 / -1; justify-self: start; }
 .prep-preview { margin: 0; padding: 2px 4px; }
 .prep-preview strong, p.en strong, p.pt strong { color: var(--accent); font-weight: 700; }
+
+.voice-provider { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; display: grid; gap: 8px; min-width: 0; }
+.voice-provider .row { align-items: center; gap: 6px; }
+.voice-provider .prep-check { flex: 1; display: flex; gap: 8px; align-items: center; }

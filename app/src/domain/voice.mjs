@@ -111,3 +111,5 @@ export const VOICE_GAP_MS = 20000;
 
 /** A fila só roda com internet, com login e 20 s depois do último pedido (0 = nunca pediu). */
 export const shouldRun = (online, signedIn, lastAt, now) => online && signedIn && (lastAt === 0 || now - lastAt >= VOICE_GAP_MS);
+
+export const pendingAudioCount = cards => cards.filter(c => c.audioPending && !c.audio && !c.deleted).length;

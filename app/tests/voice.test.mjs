@@ -151,3 +151,9 @@ test('shouldRun: só com internet, login e 20 s depois do último pedido', () =>
   assert.equal(shouldRun(true, true, 100000, 120000), true);
   assert.equal(shouldRun(true, true, 0, 1), true);
 });
+
+import {pendingAudioCount} from '../src/domain/voice.mjs';
+
+test('pendingAudioCount conta só cards vivos aguardando áudio', () => {
+  assert.equal(pendingAudioCount([card('c1'), card('c2', {audio: true}), card('c3', {deleted: true}), card('c4', {audioPending: false})]), 1);
+});

@@ -1,3 +1,4 @@
+import {pendingAudioCount} from '../domain/voice.mjs';
 import {useMemo} from 'react';
 import {Layers, Pencil, Play, Trash2} from 'lucide-react';
 import {deckRows, NO_DECK} from '../domain/decks.mjs';
@@ -21,6 +22,7 @@ export function Decks({decks, cards, reviews, settings}: {decks: Deck[]; cards: 
   if (!rows.length) {
     return <section className="card page-card"><p className="muted">Importe seus cards em Ajustes para criar baralhos.</p><a className="btn primary" href="#/importar">Importar cards</a></section>;
   }
+  const waiting = pendingAudioCount(cards);
   return (
     <section className="card">
       <div className="row deck-head">
@@ -51,6 +53,7 @@ export function Decks({decks, cards, reviews, settings}: {decks: Deck[]; cards: 
         </table>
       </div>
       <p className="muted hint">{available} {available === 1 ? 'card disponível' : 'cards disponíveis'} agora. Os limites diários valem para todos os baralhos juntos.</p>
+      {waiting > 0 && <p className="muted hint">{waiting} {waiting === 1 ? 'card aguardando áudio' : 'cards aguardando áudio'}. Até lá, eles usam a voz do navegador.</p>}
     </section>
   );
 }
