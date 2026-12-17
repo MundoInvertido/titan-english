@@ -72,7 +72,9 @@ test('classifyStatus', () => {
   assert.equal(classifyStatus(429), 'quota');
   assert.equal(classifyStatus(401), 'key');
   assert.equal(classifyStatus(403), 'key');
-  assert.equal(classifyStatus(500), 'other');
+  assert.equal(classifyStatus(402), 'quota');
+  assert.equal(classifyStatus(400), 'provider');
+  assert.equal(classifyStatus(500), 'provider');
 });
 
 test('today usa a data local', () => {
@@ -131,7 +133,11 @@ test('applyOutcome conta, esgota no limite e na cota, e pula card ou provedor', 
   assert.deepEqual(r.usage.exhausted, ['gemini']);
   r = applyOutcome(usage(), day, 'gemini', 'key');
   assert.equal(r.skipProvider, true); assert.equal(r.skipCard, false);
-  for (const o of ['bad-audio', 'other']) {
+  r = applyOutcome(usage(), day, 'elevenlabs', 'provider');
+  assert.equal(r.skipProvider, true); assert.equal(r.skipCard, false);
+  r = applyOutcome(usage(), day, 'firebase', 'other');
+  assert.equal(r.skipProvider, false); assert.equal(r.skipCard, false);
+  for (const o of ['bad-audio']) {
     r = applyOutcome(usage(), day, 'firebase', o);
     assert.equal(r.skipCard, true); assert.deepEqual(r.usage.counts, {});
   }

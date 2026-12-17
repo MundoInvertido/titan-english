@@ -79,7 +79,8 @@ function int16(bytes, start, end) {
   return out;
 }
 
-export const classifyStatus = status => status === 429 ? 'quota' : status === 401 || status === 403 ? 'key' : 'other';
+/** 429 e 402 (pagamento exigido) = cota do dia; 401/403 = chave; o resto é problema do provedor, não do card. */
+export const classifyStatus = status => status === 429 || status === 402 ? 'quota' : status === 401 || status === 403 ? 'key' : 'provider';
 
 const pad = n => String(n).padStart(2, '0');
 export const today = now => { const d = new Date(now); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -114,7 +115,8 @@ export function applyOutcome(usage, day, provider, outcome) {
     if (daily != null && u.counts[provider] >= daily) exhaust();
   }
   if (outcome === 'quota') exhaust();
-  return {usage: u, skipCard: outcome === 'bad-audio' || outcome === 'other', skipProvider: outcome === 'key'};
+  // 'other' (rede, gravação) não pula nada: a fila tenta de novo depois do intervalo.
+  return {usage: u, skipCard: outcome === 'bad-audio', skipProvider: outcome === 'key' || outcome === 'provider'};
 }
 
 export const VOICE_GAP_MS = 20000;

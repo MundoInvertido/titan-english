@@ -51,7 +51,9 @@ export function Voice({providers, settings}: {providers: ProvidersDoc; settings:
     <form className="new-text" onSubmit={e => { e.preventDefault(); void save(); }}>
       <h2>Voz dos cards</h2>
       <p className="muted hint">Os cards novos ganham áudio sozinhos, com o app aberto, tentando os provedores marcados nesta ordem. Quando as cotas acabam, os cards usam a voz do navegador.</p>
-      <div className="stat"><span>Áudios de hoje (Gemini pelo Firebase)</span><span>{usage.counts.firebase ?? 0} de 10</span></div>
+      {VOICE_PROVIDERS.filter(p => used(p.id)).map(p => (
+        <div key={p.id} className="stat"><span>Hoje: {p.label}</span><span>{usage.counts[p.id] ?? 0}{p.daily ? ` de ${p.daily}` : ''}{usage.exhausted.includes(p.id) ? ' (esgotado)' : ''}</span></div>
+      ))}
       {sorted.map(p => {
         const c = configs[p.id] ?? {};
         const on = used(p.id);

@@ -38,7 +38,8 @@ export function startAudioQueue(get: () => QueueState): () => void {
         await saveCardAudio(job.card.id, mp3);
         outcome = 'ok';
       } catch (e) {
-        outcome = e instanceof VoiceError ? e.outcome : 'other';
+        // Erro que não é do provedor (MP3, gravação) vem depois de gastar a cota: pula o card para não repetir.
+        outcome = e instanceof VoiceError ? e.outcome : 'bad-audio';
         lastVoiceError = e instanceof VoiceError ? e.message : 'Falha ao gravar o áudio.';
       }
       const r = applyOutcome(get().settings.voiceUsage, day, job.provider, outcome);

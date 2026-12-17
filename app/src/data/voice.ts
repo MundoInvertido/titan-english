@@ -6,7 +6,7 @@ import {acked} from './texts';
 import type {ProvidersDoc} from './providers';
 import {VOICE_PROVIDERS, classifyStatus, pcmFrom, speechRequest, voiceName} from '../domain/voice.mjs';
 
-export type Outcome = 'quota' | 'key' | 'bad-audio' | 'other';
+export type Outcome = 'quota' | 'key' | 'provider' | 'bad-audio' | 'other';
 export interface VoiceConfig {key?: string; baseUrl?: string; model?: string; voice?: string}
 
 /** Erro com o tipo de resultado da fila. A mensagem é nossa: nunca repete o que o servidor disse (pode conter a chave). */
@@ -66,7 +66,7 @@ async function viaFirebase(config: VoiceConfig, text: string): Promise<Uint8Arra
     if (e instanceof VoiceError) throw e;
     const msg = String((e as Error).message ?? e);
     if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) throw new VoiceError('quota', 'A cota grátis de voz do Gemini acabou por hoje.');
-    throw new VoiceError('other', 'Não consegui gerar a voz pelo Gemini do Firebase.');
+    throw new VoiceError('provider', 'Não consegui gerar a voz pelo Gemini do Firebase.');
   }
 }
 
@@ -77,7 +77,7 @@ async function viaHttp(id: string, config: VoiceConfig, text: string): Promise<U
   try { res = await fetch(req.url, req.init); } catch { throw new VoiceError('other', `Não consegui falar com ${label(id)}. Confira a internet.`); }
   if (!res.ok) {
     const kind = classifyStatus(res.status);
-    const msg = kind === 'quota' ? `${label(id)}: cota ou limite atingido.` : kind === 'key' ? `${label(id)} recusou a chave.` : `${label(id)} respondeu com erro ${res.status}.`;
+    const msg = kind === 'quota' ? `${label(id)}: cota ou limite do plano grátis atingido (${res.status}).` : kind === 'key' ? `${label(id)} recusou a chave.` : `${label(id)} respondeu com erro ${res.status}.`;
     throw new VoiceError(kind, msg);
   }
   if (id === 'gemini') {
