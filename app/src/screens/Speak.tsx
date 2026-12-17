@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Mic, Square, Volume2} from 'lucide-react';
-import {askFeedback, listen, listenMode, markSpeechNoticeSeen, saveAttempt, speechNoticeSeen, speechSupport, toWav, watchAttempts, type Attempt, type Feedback} from '../data/speech';
-import {bestAlternative, normalizeWords} from '../domain/speech.mjs';
+import {askFeedback, listen, listenMode, markSpeechNoticeSeen, saveAttempt, setSpeechOpenAI, speechNoticeSeen, speechOpenAIOn, speechSupport, toWav, transcribeOpenAI, watchAttempts, type Attempt, type Feedback} from '../data/speech';
+import {bestAlternative, normalizeWords, openaiKey} from '../domain/speech.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import type {Card} from '../data/cards';
 
@@ -10,7 +10,11 @@ interface Result {heard: string; score: number; words: {word: string; ok: boolea
 /** Ouvir, Falar e a nota da fala. Montado com `key={card.id}`: trocar de card desmonta e para tudo. */
 export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; onPlayCard: () => void}) {
   const support = useMemo(speechSupport, []);
-  const mode = useMemo(listenMode, []);
+  const browserMode = useMemo(listenMode, []);
+  const hasKey = !!openaiKey(providers);
+  const [openaiOn, setOpenaiOn] = useState(speechOpenAIOn);
+  const viaOpenAI = hasKey && openaiOn && support.recording;
+  const mode = viaOpenAI ? 'record' : browserMode;
   const [phase, setPhase] = useState<'idle' | 'listening' | 'recording' | 'analyzing'>('idle');
   const [result, setResult] = useState<Result | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -53,7 +57,9 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
         control.current = null;
         setPhase('idle');
         setBlob(heard.blob);
-        if (heard.alternatives.length) {
+        if (viaOpenAI && heard.blob) {
+          void scoreWithOpenAI(heard.blob);
+        } else if (heard.alternatives.length) {
           const r = bestAlternative(card.front, heard.alternatives) as Result;
           setResult(r);
           saveAttempt(card.id, r.score, 'browser');
@@ -65,7 +71,22 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
     }, mode);
   }
 
-  /** No celular a nota vem só do reconhecimento; para a IA é preciso uma segunda fala, só gravada. */
+  async function scoreWithOpenAI(audio: Blob) {
+    setPhase('analyzing');
+    try {
+      const text = await transcribeOpenAI(providers, audio);
+      if (!alive.current) return;
+      const r = bestAlternative(card.front, [text]) as Result;
+      setResult(r);
+      saveAttempt(card.id, r.score, 'openai');
+    } catch (e) {
+      if (alive.current) setError((e as Error).message || 'Não consegui transcrever a fala.');
+    } finally {
+      if (alive.current) setPhase('idle');
+    }
+  }
+
+  /** Com o reconhecimento do navegador a nota não traz gravação; para a IA é preciso uma segunda fala, só gravada. para a IA é preciso uma segunda fala, só gravada. */
   function recordForAi() {
     if (phase !== 'idle') return;
     setError(''); setPhase('recording');
@@ -111,14 +132,22 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
 
       {notice && (
         <p className="muted speech-note">
-          {support.recognition
+          {viaOpenAI
+            ? 'Ao tocar em Falar, a sua voz é gravada e enviada à OpenAI para a nota.'
+            : support.recognition
             ? 'Ao tocar em Falar, a sua voz é enviada ao serviço de reconhecimento do navegador (o Google, no Chrome).'
             : 'Este navegador não reconhece voz: a nota virá do Gemini e usa a cota de IA.'}
         </p>
       )}
-      {phase === 'listening' && <p className="muted" role="status">Ouvindo… leia a frase em voz alta.</p>}
+      {hasKey && support.recording && (
+        <label className="row muted speech-note" style={{gap: 6}}>
+          <input type="checkbox" checked={openaiOn} disabled={phase !== 'idle'} onChange={e => { setOpenaiOn(e.target.checked); setSpeechOpenAI(e.target.checked); }} />
+          Nota pela OpenAI (paga, mais precisa)
+        </label>
+      )}
+      {phase === 'listening' && <p className="muted" role="status">{mode === 'record' ? 'Gravando… leia a frase em voz alta; paro sozinho quando você terminar.' : 'Ouvindo… leia a frase em voz alta.'}</p>}
       {phase === 'recording' && <p className="muted" role="status">Gravando para a IA… leia a frase de novo e toque em Parar.</p>}
-      {phase === 'analyzing' && <p className="muted" role="status">Analisando a sua fala…</p>}
+      {phase === 'analyzing' && <p className="muted" role="status">{feedback || result || !viaOpenAI ? 'Analisando a sua fala…' : 'Transcrevendo a sua fala…'}</p>}
       {error && <p className="notice" role="alert">{error}</p>}
 
       {result && (

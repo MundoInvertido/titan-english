@@ -125,3 +125,25 @@ test('geminiAudioRequest usa o modelo padrão e exige chave', () => {
   assert.match(geminiAudioRequest({key: 'k'}, 'p', 'a').url, /models\/gemini-2\.5-flash:/);
   assert.throws(() => geminiAudioRequest({key: ' '}, 'p', 'a'), e => e.kind === 'key');
 });
+
+import {openaiKey, openaiFeedbackRequest, OPENAI_FEEDBACK_MODEL} from '../src/domain/speech.mjs';
+
+test('openaiKey usa a chave da IA de texto, senão a da voz no endereço da OpenAI', () => {
+  assert.equal(openaiKey({configs: {openai: {key: ' T '}}, voice: {configs: {openai: {key: 'V'}}}}), 'T');
+  assert.equal(openaiKey({configs: {}, voice: {configs: {openai: {key: 'V', baseUrl: ''}}}}), 'V');
+  assert.equal(openaiKey({configs: {}, voice: {configs: {openai: {key: 'V', baseUrl: 'https://api.openai.com/v1'}}}}), 'V');
+  assert.equal(openaiKey({configs: {}, voice: {configs: {openai: {key: 'V', baseUrl: 'https://outro.exemplo/v1'}}}}), '');
+  assert.equal(openaiKey({configs: {}}), '');
+});
+
+test('openaiFeedbackRequest manda texto e áudio WAV, com a chave só no cabeçalho', () => {
+  const {url, init} = openaiFeedbackRequest('SEGREDO', 'avalie', 'QUJD');
+  assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+  assert.equal(init.headers.Authorization, 'Bearer SEGREDO');
+  assert.ok(!init.body.includes('SEGREDO'));
+  const body = JSON.parse(init.body);
+  assert.equal(body.model, OPENAI_FEEDBACK_MODEL);
+  assert.deepEqual(body.modalities, ['text']);
+  assert.deepEqual(body.messages[0].content, [{type: 'text', text: 'avalie'}, {type: 'input_audio', input_audio: {data: 'QUJD', format: 'wav'}}]);
+  assert.throws(() => openaiFeedbackRequest('', 'p', 'a'), e => e.kind === 'key');
+});

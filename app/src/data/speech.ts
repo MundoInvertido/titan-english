@@ -5,7 +5,7 @@ import {app, db, currentUid} from '../firebase';
 import {GEMINI_MODEL} from './gemini';
 import {acked} from './texts';
 import type {ProvidersDoc} from './providers';
-import {buildFeedbackPrompt, encodeWav, geminiAudioRequest, parseFeedback} from '../domain/speech.mjs';
+import {buildFeedbackPrompt, encodeWav, geminiAudioRequest, openaiFeedbackRequest, openaiKey, parseFeedback, OPENAI_FEEDBACK_MODEL, OPENAI_TRANSCRIBE_MODEL} from '../domain/speech.mjs';
 import {fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
 
@@ -43,11 +43,10 @@ export const isMobile = (): boolean =>
 
 export type ListenMode = 'both' | 'recognize' | 'record';
 
-/** Modo do Falar: no computador grava e reconhece juntos; no celular só reconhece; sem reconhecimento, só grava. */
+/** Modo do Falar com o reconhecimento do navegador: só reconhece, sem gravar junto (gravar ao mesmo tempo
+ * piora ou silencia o reconhecimento em alguns aparelhos). Sem reconhecimento, só grava. */
 export function listenMode(): ListenMode {
-  const s = speechSupport();
-  if (!s.recognition) return 'record';
-  return s.recording && !isMobile() ? 'both' : 'recognize';
+  return speechSupport().recognition ? 'recognize' : 'record';
 }
 
 /** Reconhece e/ou grava uma fala. Fecha o microfone sempre. */
@@ -108,6 +107,7 @@ export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) =
     }
     if (Ctor) startRecognition();
     else if (!recorder) { finished = true; cb.onError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }
+    else if (stream) watchSilence(stream, () => !stopped && !finished, stop);
     timer = setTimeout(stop, maxMs);
   })();
 
@@ -120,8 +120,39 @@ export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) =
   return {stop};
 }
 
+/** Só gravando: para sozinho depois de 1,3 s de silêncio que venha após alguma fala. */
+function watchSilence(stream: MediaStream, active: () => boolean, stop: () => void): void {
+  let ctx: AudioContext;
+  try { ctx = new AudioContext(); } catch { return; }
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const data = new Float32Array(analyser.fftSize);
+  let spoke = false, quietSince = 0;
+  const tick = setInterval(() => {
+    if (!active()) { clearInterval(tick); void ctx.close(); return; }
+    analyser.getFloatTimeDomainData(data);
+    let sum = 0;
+    for (const v of data) sum += v * v;
+    const loud = Math.sqrt(sum / data.length) > 0.02;
+    const now = Date.now();
+    if (loud) { spoke = true; quietSince = 0; }
+    else if (spoke) {
+      if (!quietSince) quietSince = now;
+      else if (now - quietSince > 1300) { clearInterval(tick); void ctx.close(); stop(); }
+    }
+  }, 100);
+}
+
 /** Converte a gravação para WAV 16 kHz mono, em base64 (o formato que o Gemini aceita em qualquer aparelho). */
 export async function toWav(blob: Blob): Promise<string> {
+  const wav = await wavBytes(blob);
+  let s = '';
+  for (let i = 0; i < wav.length; i += 0x8000) s += String.fromCharCode(...wav.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function wavBytes(blob: Blob): Promise<Uint8Array> {
   const ctx = new AudioContext();
   let decoded: AudioBuffer;
   try { decoded = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { void ctx.close(); }
@@ -134,10 +165,38 @@ export async function toWav(blob: Blob): Promise<string> {
   const floats = (await off.startRendering()).getChannelData(0);
   const samples = new Int16Array(floats.length);
   for (let i = 0; i < floats.length; i++) samples[i] = Math.max(-1, Math.min(1, floats[i])) * 0x7fff;
-  const wav = encodeWav(samples, rate);
-  let s = '';
-  for (let i = 0; i < wav.length; i += 0x8000) s += String.fromCharCode(...wav.subarray(i, i + 0x8000));
-  return btoa(s);
+  return encodeWav(samples, rate);
+}
+
+/** Transcrição pela OpenAI, para a nota (paga, mais precisa que o reconhecimento do navegador). */
+export async function transcribeOpenAI(providers: ProvidersDoc, blob: Blob): Promise<string> {
+  const key = openaiKey(providers);
+  if (!key) throw fail('key', 'Cole a chave da OpenAI em Ajustes.');
+  const form = new FormData();
+  form.append('file', new Blob([await wavBytes(blob) as BlobPart], {type: 'audio/wav'}), 'fala.wav');
+  form.append('model', OPENAI_TRANSCRIBE_MODEL);
+  form.append('language', 'en');
+  let res: Response;
+  try { res = await fetch('https://api.openai.com/v1/audio/transcriptions', {method: 'POST', headers: {Authorization: `Bearer ${key}`}, body: form}); }
+  catch { throw fail('other', 'Não consegui falar com a OpenAI. Confira a internet e a chave em Ajustes: no navegador, uma chave recusada aparece como falha de conexão.'); }
+  if (res.status === 401 || res.status === 403) throw fail('key', 'A OpenAI recusou a chave. Confira se ela está certa e ativa.');
+  if (res.status === 429) throw fail('quota', 'OpenAI: limite ou saldo atingido.');
+  if (!res.ok) throw fail('other', `A OpenAI respondeu com erro ${res.status} na transcrição.`);
+  const text = (await res.json().catch(() => null))?.text;
+  if (typeof text !== 'string') throw fail('other', 'A OpenAI respondeu em um formato inesperado.');
+  return text.trim();
+}
+
+async function viaOpenAI(key: string, prompt: string, wav: string): Promise<string> {
+  const {url, init} = openaiFeedbackRequest(key, prompt, wav);
+  let res: Response;
+  try { res = await fetch(url, init); } catch { throw fail('other', 'Não consegui falar com a OpenAI. Confira a internet e a chave em Ajustes: no navegador, uma chave recusada aparece como falha de conexão.'); }
+  if (res.status === 401 || res.status === 403) throw fail('key', 'A OpenAI recusou a chave. Confira se ela está certa e ativa.');
+  if (res.status === 429) throw fail('quota', 'OpenAI: limite ou saldo atingido.');
+  if (!res.ok) throw fail('other', `A OpenAI respondeu com erro ${res.status} (modelo ${OPENAI_FEEDBACK_MODEL}).`);
+  const content = (await res.json().catch(() => null))?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || !content) throw fail('other', 'A OpenAI respondeu em um formato inesperado.');
+  return content;
 }
 
 export interface Feedback {score: number; words: {word: string; ok: boolean; heard: string; tip: string}[]; summary: string}
@@ -151,7 +210,7 @@ async function viaFirebase(prompt: string, wav: string): Promise<string> {
   } catch (e) {
     const msg = String((e as Error).message ?? e);
     if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) throw fail('quota', 'A cota gratuita do Gemini acabou por agora. Tente mais tarde.');
-    throw fail('other', 'Não consegui falar com o Gemini pelo Firebase.');
+    throw fail('other', `Não consegui falar com o Gemini pelo Firebase (${msg.replace(/\s+/g, ' ').slice(0, 140)}).`);
   }
 }
 
@@ -173,12 +232,15 @@ async function viaKey(config: {key?: string; model?: string}, prompt: string, wa
 
 const state = {exhausted: new Map<string, string>(), notices: [] as string[]};
 
-/** Explicação da IA sobre a fala. Só o Gemini (Firebase e chave do usuário) recebe áudio. */
+/** Explicação da IA sobre a fala: a OpenAI primeiro, quando há chave; depois o Gemini (Firebase e chave do usuário). */
 export async function askFeedback(providers: ProvidersDoc, wav: string, card: {front: string; ipa: string; pronunciation: string}): Promise<Feedback> {
   const prompt = buildFeedbackPrompt({sentence: card.front, ipa: card.ipa, pron: card.pronunciation});
-  const order = initialOrder(providers).filter((id: string) => id === 'firebase' || id === 'gemini');
-  const {value} = await runChain(order.length ? order : ['firebase'], providers.configs, async (id: string) => {
-    const text = id === 'firebase' ? await viaFirebase(prompt, wav) : await viaKey(providers.configs.gemini ?? {}, prompt, wav);
+  const key = openaiKey(providers);
+  const gemini = initialOrder(providers).filter((id: string) => id === 'firebase' || id === 'gemini');
+  const order = [...(key ? ['openai'] : []), ...(gemini.length ? gemini : ['firebase'])];
+  const configs = {...providers.configs, openai: {key, model: OPENAI_FEEDBACK_MODEL}};
+  const {value} = await runChain(order, configs, async (id: string) => {
+    const text = id === 'openai' ? await viaOpenAI(key, prompt, wav) : id === 'firebase' ? await viaFirebase(prompt, wav) : await viaKey(providers.configs.gemini ?? {}, prompt, wav);
     const parsed = parseFeedback(text);
     if (!parsed) throw fail('other', 'A IA respondeu em um formato inesperado. Tente de novo.');
     return parsed;
@@ -187,7 +249,7 @@ export async function askFeedback(providers: ProvidersDoc, wav: string, card: {f
 }
 
 // Histórico: uma nota por tentativa. Sem orderBy, para não exigir índice composto.
-export interface Attempt {cardId: string; score: number; method: 'browser' | 'ai'; at: number}
+export interface Attempt {cardId: string; score: number; method: 'browser' | 'openai' | 'ai'; at: number}
 const speechCol = () => collection(db, `users/${currentUid()}/speech`);
 
 export function saveAttempt(cardId: string, score: number, method: Attempt['method']): void {
@@ -202,6 +264,10 @@ export function watchAttempts(cardId: string, cb: (a: Attempt[]) => void): Unsub
     return () => {};
   }
 }
+
+const OPENAI_KEY = 'titan.speechOpenAI';
+export const speechOpenAIOn = (): boolean => localStorage.getItem(OPENAI_KEY) === '1';
+export const setSpeechOpenAI = (on: boolean): void => localStorage.setItem(OPENAI_KEY, on ? '1' : '0');
 
 const NOTICE_KEY = 'titan.speechNoticeSeen';
 export const speechNoticeSeen = (): boolean => localStorage.getItem(NOTICE_KEY) === '1';

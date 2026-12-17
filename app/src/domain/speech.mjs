@@ -131,3 +131,32 @@ export function geminiAudioRequest(config, prompt, wavB64) {
     }
   };
 }
+
+export const OPENAI_FEEDBACK_MODEL = 'gpt-audio-mini';
+export const OPENAI_TRANSCRIBE_MODEL = 'gpt-4o-mini-transcribe';
+const OPENAI_URL = 'https://api.openai.com/v1';
+
+/** Chave da OpenAI: a da IA de texto; senão a da voz, se ela aponta para a OpenAI. */
+export function openaiKey(providers) {
+  const text = String(providers?.configs?.openai?.key ?? '').trim();
+  if (text) return text;
+  const voice = providers?.voice?.configs?.openai ?? {};
+  const base = String(voice.baseUrl ?? '').trim().replace(/\/+$/, '');
+  return !base || base === OPENAI_URL ? String(voice.key ?? '').trim() : '';
+}
+
+/** Pedido de explicação à OpenAI (Chat Completions com áudio de entrada). A chave só vai no cabeçalho. */
+export function openaiFeedbackRequest(key, prompt, wavB64, model = OPENAI_FEEDBACK_MODEL) {
+  if (!String(key ?? '').trim()) throw fail('key', 'Cole a chave da OpenAI em Ajustes.');
+  return {
+    url: `${OPENAI_URL}/chat/completions`,
+    init: {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', Authorization: `Bearer ${String(key).trim()}`},
+      body: JSON.stringify({
+        model, modalities: ['text'],
+        messages: [{role: 'user', content: [{type: 'text', text: prompt}, {type: 'input_audio', input_audio: {data: wavB64, format: 'wav'}}]}]
+      })
+    }
+  };
+}
