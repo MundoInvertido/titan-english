@@ -183,6 +183,10 @@ progress { width: 100%; accent-color: var(--accent); }
 .reader-text { background: var(--card); border-radius: var(--radius); padding: 20px 24px; }
 .reader .para { line-height: 1.8; font-size: 1.05rem; margin: 0 0 1.1em; max-width: 68ch; }
 .reader-side { position: sticky; top: 16px; display: grid; gap: 14px; }
+.listen-bar { position: sticky; top: 64px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -20px -24px 14px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
+.listen-rate { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
+.listen-rate select { width: auto; }
+::highlight(speaking) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
 mark.hl { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; cursor: pointer; }
 mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .hl-translation { font-size: 1.15rem; font-weight: 600; margin: 4px 0 8px; }

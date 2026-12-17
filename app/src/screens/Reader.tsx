@@ -1,9 +1,45 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Copy, ExternalLink, Highlighter, Lock, LockOpen, RefreshCw, Trash2} from 'lucide-react';
+import {Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Square, Trash2, Volume2} from 'lucide-react';
 import {addHighlightTo, loadParts, removeHighlight, retranslate, saveReadPos, type Highlight, type TextDoc} from '../data/texts';
 import {segmentsOf, normalizeSelection} from '../domain/texts.mjs';
 import {quickTranslate} from '../domain/quick-translate.mjs';
 import type {ProvidersDoc} from '../data/providers';
+import {splitSentences, sentenceAt, firstPos} from '../domain/sentences.mjs';
+import {ReaderPlayer, openaiVoiceReady, type PlayerState, type Pos} from '../data/reader-audio';
+import {voiceConfig} from '../data/voice';
+
+const RATES = [0.8, 1, 1.2];
+type Sentence = {start: number; end: number; text: string};
+
+/** Range sobre o trecho [start, end) do texto de um parágrafo do leitor (atravessa spans e grifos). */
+function rangeIn(el: HTMLElement, start: number, end: number): Range | null {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let at = 0, began = false;
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    const len = n.data.length;
+    if (!began && start <= at + len) { range.setStart(n, start - at); began = true; }
+    if (began && end <= at + len) { range.setEnd(n, end - at); return range; }
+    at += len;
+  }
+  return null;
+}
+
+/** Offset, no texto do parágrafo, do ponto tocado; null se o navegador não sabe dizer. */
+function offsetAt(x: number, y: number): {para: HTMLElement; offset: number} | null {
+  const d = document as Document & {caretPositionFromPoint?: (x: number, y: number) => {offsetNode: Node; offset: number} | null};
+  const cp = d.caretPositionFromPoint?.(x, y);
+  const cr = cp ? null : document.caretRangeFromPoint?.(x, y);
+  const node = cp?.offsetNode ?? cr?.startContainer;
+  const off = cp?.offset ?? cr?.startOffset;
+  if (!node || off === undefined) return null;
+  const para = (node.nodeType === 1 ? node as Element : node.parentElement)?.closest<HTMLElement>('[data-para]');
+  if (!para) return null;
+  const before = document.createRange();
+  before.selectNodeContents(para);
+  before.setEnd(node, off);
+  return {para, offset: before.toString().length};
+}
 
 interface Pending {para: number; start: number; end: number; text: string}
 interface Quick {text: string; translation: string; source: string; error: string}
@@ -45,6 +81,69 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   const restored = useRef(false);
   const lastPos = useRef('');
   const mine = useMemo(() => highlights.filter(h => h.textId === text.id), [highlights, text.id]);
+  const sents = useMemo<Sentence[][][]>(() => parts?.map(pt => pt.map(p => splitSentences(p))) ?? [], [parts]);
+  const [playing, setPlaying] = useState<PlayerState>('stopped');
+  const [speaking, setSpeaking] = useState<Pos | null>(null);
+  const [notice, setNotice] = useState('');
+  const [rate, setRate] = useState(() => Number(localStorage.getItem('titan.readerRate')) || 1);
+  const [openai, setOpenai] = useState(() => localStorage.getItem('titan.readerOpenAI') === '1');
+  const canOpenai = openaiVoiceReady(providers);
+  const player = useRef<ReaderPlayer | null>(null);
+  const sentsRef = useRef(sents);
+  sentsRef.current = sents;
+
+  // Um player por leitor; para ao sair.
+  useEffect(() => {
+    const pl = new ReaderPlayer({
+      counts: [],
+      text: pos => sentsRef.current[pos.part]?.[pos.para]?.[pos.sent]?.text ?? '',
+      onSentence: pos => { setSpeaking(pos); if (pos) setPart(pos.part); },
+      onState: setPlaying,
+      onNotice: setNotice
+    });
+    player.current = pl;
+    return () => { pl.stop(); player.current = null; };
+  }, []);
+  useEffect(() => { player.current?.setCounts(sents.map(pt => pt.map(p => p.length))); }, [sents]);
+  useEffect(() => { player.current?.setRate(rate); localStorage.setItem('titan.readerRate', String(rate)); }, [rate]);
+  useEffect(() => {
+    localStorage.setItem('titan.readerOpenAI', openai ? '1' : '0');
+    player.current?.setOpenAI(openai && canOpenai ? voiceConfig(providers, 'openai') : null);
+  }, [openai, canOpenai, providers]);
+
+  // Destaque da frase falada (API de destaque do CSS; sem ela, só não destaca).
+  useEffect(() => {
+    const reg = (globalThis.CSS as unknown as {highlights?: Map<string, unknown>})?.highlights;
+    const HL = (globalThis as unknown as {Highlight?: new (r: Range) => unknown}).Highlight;
+    reg?.delete('speaking');
+    if (!speaking || speaking.part !== part || !root.current) return;
+    const el = root.current.querySelector<HTMLElement>(`[data-para="${speaking.para}"]`);
+    const s = sents[speaking.part]?.[speaking.para]?.[speaking.sent];
+    const range = el && s ? rangeIn(el, s.start, s.end) : null;
+    if (!range) return;
+    if (reg && HL) reg.set('speaking', new HL(range));
+    const r = range.getBoundingClientRect();
+    if (r.top < 150 || r.bottom > innerHeight - 110) scrollBy({top: r.top - innerHeight / 3, behavior: 'smooth'});
+  }, [speaking, part, sents]);
+
+  function listen() {
+    if (!player.current) return;
+    setNotice('');
+    const first = [...(root.current?.querySelectorAll<HTMLElement>('[data-para]') ?? [])].find(p => p.getBoundingClientRect().bottom > 80);
+    const pos = firstPos(sents.map(pt => pt.map(p => p.length)), part, Number(first?.dataset.para ?? 0));
+    if (pos) player.current.play(pos);
+  }
+
+  // Com o player ativo, tocar numa frase continua a leitura dali (sem atrapalhar a seleção para grifar).
+  function jump(e: React.MouseEvent) {
+    if (playing === 'stopped' || !player.current) return;
+    if (getSelection()?.isCollapsed === false) return;
+    const hit = offsetAt(e.clientX, e.clientY);
+    if (!hit) return;
+    const para = Number(hit.para.dataset.para);
+    const sent = sentenceAt(sents[part]?.[para] ?? [], hit.offset);
+    if (sent >= 0) player.current.play({part, para, sent});
+  }
 
   useEffect(() => { let alive = true; load(text.id).then(p => alive && setParts(p)).catch(e => setMessage((e as Error).message)); return () => { alive = false; }; }, [text.id, load]);
 
@@ -120,7 +219,25 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
 
   return (
     <div className="reader">
-      <div className="reader-text" ref={root}>
+      <div className="reader-text" ref={root} onClick={jump}>
+        <div className="listen-bar" onClick={e => e.stopPropagation()}>
+          {playing === 'stopped'
+            ? <button className="btn quiet" disabled={!parts} onClick={listen}><Volume2 size={16} aria-hidden="true" />Ouvir</button>
+            : <>
+                {playing === 'playing'
+                  ? <button className="btn quiet" onClick={() => player.current?.pause()}><Pause size={16} aria-hidden="true" />Pausar</button>
+                  : <button className="btn quiet" onClick={() => player.current?.resume()}><Play size={16} aria-hidden="true" />Continuar</button>}
+                <button className="btn quiet" onClick={() => player.current?.stop()}><Square size={14} aria-hidden="true" />Parar</button>
+              </>}
+          <label className="listen-rate">Velocidade
+            <select value={rate} onChange={e => setRate(Number(e.target.value))}>
+              {RATES.map(r => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
+            </select>
+          </label>
+          {canOpenai && <label className="prep-check"><input type="checkbox" checked={openai} onChange={e => { setNotice(''); setOpenai(e.target.checked); }} />Voz da OpenAI</label>}
+          {playing !== 'stopped' && <span className="muted hint">Toque numa frase para ouvir dali.</span>}
+          {notice && <span className="error" role="alert">{notice}</span>}
+        </div>
         <p className="muted"><a className="quiet-link" href="#/estudar">← Textos</a> · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
         {!parts && !message && <p className="muted">Carregando o texto…</p>}
         {paragraphs.map((p, i) => (

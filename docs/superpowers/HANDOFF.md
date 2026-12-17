@@ -57,7 +57,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 ## 7. Próximos passos (ordem sugerida)
 1. **Testar o áudio ao vivo:** criar cards no Preparar, esperar a fila (até 1 min por card), ouvir na Revisão, conferir o contador em Ajustes > Voz e o aviso nos baralhos.
 2. **IA de texto com lista de reserva: feito** (spec `specs/2026-12-17-modelo-por-tarefa-design.md`, plano e ledger `plans/2026-12-17-ia-lista-reserva*`). Grifar e Gerar frases tentam `settings/providers.order` em ordem (`runChain` em `domain/providers.mjs`); a pronúncia ficou sem modelo próprio, por decisão do usuário. Não testado com chaves reais.
-3. **Ler o texto em voz alta no leitor** (voz do navegador, destaque da frase). Edge TTS descartado: no navegador só funciona dentro do Edge.
+3. ~~Ler o texto em voz alta no leitor~~ **Feito em 17/12:** botão Ouvir no leitor, com voz do navegador e chave "Voz da OpenAI" (MP3 guardado no IndexedDB `titan-audio`, até cerca de 50 MB), destaque com `CSS.highlights` e toque na frase para pular. Spec `specs/2026-12-17-ouvir-leitor-design.md`. Ainda não foi testado com áudio real da OpenAI nem no celular.
 4. **Vídeos** (legendas/transcrição como texto + baralho por vídeo) e **Biblioteca**; subbaralhos depois.
 5. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (ainda não reflete baralhos, leitor e Preparar).
 6. Pendências antigas: escolher um endereço publicado para o celular; teste offline.
