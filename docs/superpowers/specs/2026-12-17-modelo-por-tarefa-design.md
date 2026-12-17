@@ -1,6 +1,6 @@
 # IA com lista de reserva (Parte 2 do "modelo por tarefa") — desenho curto (17/12/2026)
 
-Estado: **aguardando aprovação**.
+Estado: **aprovado em 17/12/2026**.
 
 ## Intenção
 Grifar e Gerar frases não podem parar quando a cota de um provedor acaba. A IA de texto passa a ter uma **lista em ordem**, como a de Voz; o app tenta o próximo sozinho. Tudo o mais gratuito possível.
