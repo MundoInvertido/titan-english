@@ -183,9 +183,41 @@ progress { width: 100%; accent-color: var(--accent); }
 .reader-text { background: var(--card); border-radius: var(--radius); padding: 20px 24px; }
 .reader .para { line-height: 1.8; font-size: 1.05rem; margin: 0 0 1.1em; max-width: 68ch; }
 .reader-side { position: sticky; top: 16px; display: grid; gap: 14px; }
-.listen-bar { position: sticky; top: 64px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -20px -24px 14px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
-.listen-rate { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
-.listen-rate select { width: auto; }
+.reader { padding-bottom: 84px; }
+.reader.listening { padding-bottom: 160px; }
+.reader .grifar-bar { bottom: 84px; }
+.reader.listening .grifar-bar { bottom: 160px; }
+.listen-dock { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 19; display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(92vw, 520px); pointer-events: none; }
+.listen-dock > * { pointer-events: auto; }
+.listen-now, .listen-pill, .listen-settings, .listen-notice { background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: var(--shadow-float); }
+.listen-now { position: relative; overflow: hidden; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; border-radius: 18px; }
+.listen-art { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: 6px; border-radius: 12px; background: var(--soft); color: var(--accent); }
+.listen-title { display: grid; flex: 1; min-width: 0; }
+.listen-title strong, .listen-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.listen-title span { color: var(--muted); font-size: .82rem; }
+.listen-now .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--muted); }
+.listen-now .icon:hover { color: var(--text); }
+.listen-now .listen-play { width: 44px; height: 44px; background: var(--theme-button); color: var(--theme-on-button); }
+.listen-now .listen-play:hover { background: var(--theme-button-hover); color: var(--theme-on-button); }
+.listen-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .3s; }
+.listen-pill { display: flex; align-items: center; gap: 2px; padding: 5px 6px; border-radius: 999px; }
+.listen-pill .icon { width: 36px; height: 36px; border-radius: 50%; color: var(--muted); }
+.listen-pill .icon:hover:not(:disabled) { color: var(--text); }
+.listen-pill .icon:disabled { opacity: .35; cursor: default; }
+.listen-pill .icon.on { background: var(--surface-raised); color: var(--text); }
+.listen-pill .listen-speaker.on { background: var(--soft); color: var(--accent); }
+.listen-count { padding: 0 10px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.listen-settings { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 16px; border-radius: 18px; }
+.listen-rates { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-raised); }
+.listen-rates button { border: 0; padding: 4px 10px; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; }
+.listen-rates button.on { background: var(--card); color: var(--text); font-weight: 600; }
+.listen-notice { margin: 0; padding: 8px 14px; border-radius: 14px; color: var(--danger); font-size: .88rem; }
+@media (max-width: 480px) {
+  .listen-art { display: none; }
+  .listen-now { padding: 6px 6px 6px 14px; gap: 0; }
+  .listen-now .icon { width: 34px; height: 34px; }
+  .listen-now .listen-play { width: 42px; height: 42px; margin: 0 2px; }
+}
 ::highlight(speaking) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
 mark.hl { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; cursor: pointer; }
 mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }

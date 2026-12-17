@@ -57,3 +57,20 @@ test('audioKey muda com voz, modelo, instruções e texto, e usa os padrões nos
   assert.notEqual(a, audioKey({instructions: 'Slowly.'}, 'Hi.'));
   assert.notEqual(a, audioKey({}, 'Hi!'));
 });
+
+import {prevPos, progressOf} from '../src/domain/sentences.mjs';
+
+test('prevPos volta na frase, pula parágrafo vazio, volta de parte e fica no início', () => {
+  const counts = [[2, 0, 1], [], [1]];
+  assert.deepEqual(prevPos(counts, {part: 0, para: 0, sent: 1}), {part: 0, para: 0, sent: 0});
+  assert.deepEqual(prevPos(counts, {part: 0, para: 2, sent: 0}), {part: 0, para: 0, sent: 1});
+  assert.deepEqual(prevPos(counts, {part: 2, para: 0, sent: 0}), {part: 0, para: 2, sent: 0});
+  assert.deepEqual(prevPos(counts, {part: 0, para: 0, sent: 0}), {part: 0, para: 0, sent: 0});
+});
+
+test('progressOf dá a frase atual, o total e a porcentagem', () => {
+  const counts = [[2, 0, 1], [], [1]];
+  assert.deepEqual(progressOf(counts, {part: 0, para: 0, sent: 0}), {index: 1, total: 4, percent: 25});
+  assert.deepEqual(progressOf(counts, {part: 2, para: 0, sent: 0}), {index: 4, total: 4, percent: 100});
+  assert.deepEqual(progressOf([], {part: 0, para: 0, sent: 0}), {index: 0, total: 0, percent: 0});
+});

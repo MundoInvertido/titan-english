@@ -1,10 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Square, Trash2, Volume2} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Settings2, SkipBack, SkipForward, Trash2, Volume2, X} from 'lucide-react';
 import {addHighlightTo, loadParts, removeHighlight, retranslate, saveReadPos, type Highlight, type TextDoc} from '../data/texts';
 import {segmentsOf, normalizeSelection} from '../domain/texts.mjs';
 import {quickTranslate} from '../domain/quick-translate.mjs';
 import type {ProvidersDoc} from '../data/providers';
-import {splitSentences, sentenceAt, firstPos} from '../domain/sentences.mjs';
+import {splitSentences, sentenceAt, firstPos, nextPos, prevPos, progressOf} from '../domain/sentences.mjs';
 import {ReaderPlayer, openaiVoiceReady, type PlayerState, type Pos} from '../data/reader-audio';
 import {voiceConfig} from '../data/voice';
 
@@ -88,6 +88,7 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   const [rate, setRate] = useState(() => Number(localStorage.getItem('titan.readerRate')) || 1);
   const [openai, setOpenai] = useState(() => localStorage.getItem('titan.readerOpenAI') === '1');
   const canOpenai = openaiVoiceReady(providers);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const player = useRef<ReaderPlayer | null>(null);
   const sentsRef = useRef(sents);
   sentsRef.current = sents;
@@ -133,6 +134,13 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
     const pos = firstPos(sents.map(pt => pt.map(p => p.length)), part, Number(first?.dataset.para ?? 0));
     if (pos) player.current.play(pos);
   }
+
+  const counts = useMemo(() => sents.map(pt => pt.map(p => p.length)), [sents]);
+  const prog = speaking ? progressOf(counts, speaking) : null;
+  const active = playing !== 'stopped';
+  const step = (move: typeof nextPos) => { if (speaking) { const to = move(counts, speaking); if (to) player.current?.play(to); } };
+  const changePart = (n: number) => { player.current?.stop(); setPart(n); scrollTo(0, 0); };
+  const many = (parts?.length ?? 0) > 1;
 
   // Com o player ativo, tocar numa frase continua a leitura dali (sem atrapalhar a seleção para grifar).
   function jump(e: React.MouseEvent) {
@@ -218,26 +226,49 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   const paragraphs = parts?.[part] ?? [];
 
   return (
-    <div className="reader">
-      <div className="reader-text" ref={root} onClick={jump}>
-        <div className="listen-bar" onClick={e => e.stopPropagation()}>
-          {playing === 'stopped'
-            ? <button className="btn quiet" disabled={!parts} onClick={listen}><Volume2 size={16} aria-hidden="true" />Ouvir</button>
-            : <>
-                {playing === 'playing'
-                  ? <button className="btn quiet" onClick={() => player.current?.pause()}><Pause size={16} aria-hidden="true" />Pausar</button>
-                  : <button className="btn quiet" onClick={() => player.current?.resume()}><Play size={16} aria-hidden="true" />Continuar</button>}
-                <button className="btn quiet" onClick={() => player.current?.stop()}><Square size={14} aria-hidden="true" />Parar</button>
-              </>}
-          <label className="listen-rate">Velocidade
-            <select value={rate} onChange={e => setRate(Number(e.target.value))}>
-              {RATES.map(r => <option key={r} value={r}>{String(r).replace('.', ',')}×</option>)}
-            </select>
-          </label>
-          {canOpenai && <label className="prep-check"><input type="checkbox" checked={openai} onChange={e => { setNotice(''); setOpenai(e.target.checked); }} />Voz da OpenAI</label>}
-          {playing !== 'stopped' && <span className="muted hint">Toque numa frase para ouvir dali.</span>}
-          {notice && <span className="error" role="alert">{notice}</span>}
+    <div className={'reader' + (active ? ' listening' : '')}>
+      <div className="listen-dock" onMouseDown={e => e.preventDefault()}>
+        {active && (
+          <div className="listen-now">
+            <span className="listen-art" aria-hidden="true"><Volume2 size={20} /></span>
+            <div className="listen-title">
+              <strong>{text.title}</strong>
+              <span>{many && speaking ? `Parte ${speaking.part + 1} · ` : ''}{prog ? `Frase ${prog.index} de ${prog.total}` : 'Preparando…'}{openai && canOpenai && !notice ? ' · OpenAI' : ''}</span>
+            </div>
+            <button className="icon" aria-label="Frase anterior" title="Frase anterior" onClick={() => step(prevPos)}><SkipBack size={18} /></button>
+            {playing === 'playing'
+              ? <button className="icon listen-play" aria-label="Pausar" title="Pausar" onClick={() => player.current?.pause()}><Pause size={20} /></button>
+              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={() => player.current?.resume()}><Play size={20} /></button>}
+            <button className="icon" aria-label="Próxima frase" title="Próxima frase" onClick={() => step(nextPos)}><SkipForward size={18} /></button>
+            <button className="icon" aria-label="Parar" title="Parar" onClick={() => player.current?.stop()}><X size={18} /></button>
+            <span className="listen-progress" style={{width: `${prog?.percent ?? 0}%`}} />
+          </div>
+        )}
+        {notice && <p className="listen-notice" role="alert">{notice}</p>}
+        {settingsOpen && (
+          <div className="listen-settings">
+            <span className="muted">Velocidade</span>
+            <div className="listen-rates" role="group" aria-label="Velocidade">
+              {RATES.map(r => <button key={r} className={r === rate ? 'on' : ''} aria-pressed={r === rate} onClick={() => setRate(r)}>{String(r).replace('.', ',')}×</button>)}
+            </div>
+            {canOpenai && <label className="prep-check"><input type="checkbox" checked={openai} onChange={e => { setNotice(''); setOpenai(e.target.checked); }} />Voz da OpenAI</label>}
+            {active && <span className="muted hint">Toque numa frase do texto para ouvir dali.</span>}
+          </div>
+        )}
+        <div className="listen-pill">
+          {many && <button className="icon" aria-label="Parte anterior" title="Parte anterior" disabled={part === 0} onClick={() => changePart(part - 1)}><ChevronLeft size={18} /></button>}
+          <span className="listen-count">
+            {many ? <>{part + 1} / {parts!.length}</> : active ? 'Ouvindo' : 'Ouvir'}
+            {prog && <span className="muted"> · {prog.percent}%</span>}
+          </span>
+          {many && <button className="icon" aria-label="Próxima parte" title="Próxima parte" disabled={part >= parts!.length - 1} onClick={() => changePart(part + 1)}><ChevronRight size={18} /></button>}
+          <button className={'icon listen-speaker' + (active ? ' on' : '')} disabled={!parts} aria-pressed={active}
+            aria-label={active ? 'Parar de ouvir' : 'Ouvir o texto'} title={active ? 'Parar de ouvir' : 'Ouvir o texto'}
+            onClick={() => active ? player.current?.stop() : listen()}><Volume2 size={18} /></button>
+          <button className={'icon' + (settingsOpen ? ' on' : '')} aria-label="Ajustes da leitura" title="Ajustes da leitura" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}><Settings2 size={18} /></button>
         </div>
+      </div>
+      <div className="reader-text" ref={root} onClick={jump}>
         <p className="muted"><a className="quiet-link" href="#/estudar">← Textos</a> · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
         {!parts && !message && <p className="muted">Carregando o texto…</p>}
         {paragraphs.map((p, i) => (
@@ -249,8 +280,8 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
         ))}
         {parts && parts.length > 1 && (
           <div className="row">
-            <button className="btn quiet" disabled={part === 0} onClick={() => { setPart(part - 1); scrollTo(0, 0); }}>Parte anterior</button>
-            <button className="btn quiet" disabled={part >= parts.length - 1} onClick={() => { setPart(part + 1); scrollTo(0, 0); }}>Próxima parte</button>
+            <button className="btn quiet" disabled={part === 0} onClick={() => changePart(part - 1)}>Parte anterior</button>
+            <button className="btn quiet" disabled={part >= parts.length - 1} onClick={() => changePart(part + 1)}>Próxima parte</button>
           </div>
         )}
       </div>

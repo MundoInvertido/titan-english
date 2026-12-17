@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeWords, compareSpeech, bestAlternative, encodeWav, buildFeedbackPrompt, parseFeedback, geminiAudioRequest
+} from '../src/domain/speech.mjs';
+
+test('normalizeWords tira marcação, pontuação e caixa', () => {
+  assert.deepEqual(normalizeWords('She likes to **savor** every bite!'), ['she', 'likes', 'to', 'savor', 'every', 'bite']);
+});
+
+test('normalizeWords expande contrações e escreve números', () => {
+  assert.deepEqual(normalizeWords("I didn’t see 2 cats, I'm sure"), ['i', 'did', 'not', 'see', 'two', 'cats', 'i', 'am', 'sure']);
+  assert.deepEqual(normalizeWords("can't won't let's"), ['can', 'not', 'will', 'not', 'let', 'us']);
+  assert.deepEqual(normalizeWords('mind-boggling'), ['mind', 'boggling']);
+  assert.deepEqual(normalizeWords("What's up"), ["what's", 'up']);
+});
+
+test('frase idêntica vale 100', () => {
+  const r = compareSpeech('Take your time and **savor** the moment.', 'take your time and savor the moment');
+  assert.equal(r.score, 100);
+  assert.ok(r.words.every(w => w.ok));
+  assert.deepEqual(r.extra, []);
+});
+
+test('palavra faltando ou trocada baixa a nota', () => {
+  const r = compareSpeech('Take your time and savor the moment.', 'take your time and saver the moment');
+  assert.equal(r.score, 86);
+  assert.deepEqual(r.words.filter(w => !w.ok).map(w => w.word), ['savor']);
+  assert.deepEqual(r.extra, ['saver']);
+  assert.equal(compareSpeech('I am here now', 'i am now').score, 75);
+});
+
+test('words guarda a palavra original da frase, com pontuação e caixa', () => {
+  const r = compareSpeech('Hello, **World**!', 'hello world');
+  assert.deepEqual(r.words.map(w => w.word), ['Hello,', 'World!']);
+});
+
+test('ordem diferente só conta a maior sequência comum', () => {
+  assert.equal(compareSpeech('one two three four', 'four three two one').score, 25);
+});
+
+test('contração dos dois lados', () => {
+  assert.equal(compareSpeech("I didn't know", 'I did not know').score, 100);
+  assert.equal(compareSpeech('I did not know', "I didn't know").score, 100);
+  const r = compareSpeech("I didn't know", 'I did know');
+  assert.deepEqual(r.words.map(w => w.ok), [true, false, true]);
+});
+
+test('número e por extenso são iguais', () => {
+  assert.equal(compareSpeech('I have 3 dogs', 'i have three dogs').score, 100);
+});
+
+test('alvo vazio dá 0 sem quebrar', () => {
+  assert.deepEqual(compareSpeech('...', 'hello'), {score: 0, words: [], extra: ['hello']});
+});
+
+test('bestAlternative escolhe a de maior nota; empate fica com a primeira', () => {
+  const r = bestAlternative('savor the moment', ['saver the moment', 'savor the moment']);
+  assert.equal(r.heard, 'savor the moment');
+  assert.equal(r.score, 100);
+  assert.equal(bestAlternative('a b', ['a x', 'x b']).heard, 'a x');
+  assert.equal(bestAlternative('a b', []).score, 0);
+});
+
+test('encodeWav gera cabeçalho RIFF PCM 16 bits mono', () => {
+  const wav = encodeWav(new Int16Array([0, 1, -1, 32767]), 16000);
+  assert.equal(wav.length, 44 + 8);
+  const text = (a, b) => String.fromCharCode(...wav.subarray(a, b));
+  assert.equal(text(0, 4), 'RIFF');
+  assert.equal(text(8, 12), 'WAVE');
+  assert.equal(text(36, 40), 'data');
+  const view = new DataView(wav.buffer);
+  assert.equal(view.getUint32(4, true), 36 + 8);
+  assert.equal(view.getUint16(22, true), 1);
+  assert.equal(view.getUint32(24, true), 16000);
+  assert.equal(view.getUint16(34, true), 16);
+  assert.equal(view.getUint32(40, true), 8);
+  assert.equal(view.getInt16(48, true), -1);
+});
+
+test('buildFeedbackPrompt leva frase, IPA e pronúncia e pede JSON', () => {
+  const p = buildFeedbackPrompt({sentence: 'Take your time and **savor** it.', ipa: '/teɪk/', pron: 'teik iôr táim'});
+  assert.match(p, /Take your time and savor it\./);
+  assert.match(p, /\/teɪk\//);
+  assert.match(p, /teik iôr táim/);
+  assert.match(p, /"score"/);
+  assert.match(p, /JSON/);
+});
+
+test('parseFeedback lê o JSON, com ou sem cerca de código', () => {
+  const body = {score: 72.4, words: [{word: 'savor', ok: false, heard: 'saver', tip: 'sêi-vâr'}, {word: 'the', ok: true}], summary: 'Quase lá.'};
+  const r = parseFeedback('```json\n' + JSON.stringify(body) + '\n```');
+  assert.deepEqual(r, {score: 72, words: [{word: 'savor', ok: false, heard: 'saver', tip: 'sêi-vâr'}, {word: 'the', ok: true, heard: '', tip: ''}], summary: 'Quase lá.'});
+});
+
+test('parseFeedback recusa o que está fora do formato', () => {
+  assert.equal(parseFeedback('não sei'), null);
+  assert.equal(parseFeedback(JSON.stringify({score: 140, words: [], summary: ''})), null);
+  assert.equal(parseFeedback(JSON.stringify({score: 50, words: 'x', summary: ''})), null);
+  assert.equal(parseFeedback(JSON.stringify({score: 50, words: [{word: 1, ok: true}], summary: ''})), null);
+  assert.equal(parseFeedback(JSON.stringify({score: 50, words: [{word: 'a', ok: 'sim'}], summary: ''})), null);
+  assert.equal(parseFeedback(''), null);
+});
+
+test('parseFeedback corta listas e campos longos', () => {
+  const words = Array.from({length: 60}, () => ({word: 'a'.repeat(500), ok: true}));
+  const r = parseFeedback(JSON.stringify({score: 10, words, summary: 'b'.repeat(500)}));
+  assert.equal(r.words.length, 40);
+  assert.equal(r.words[0].word.length, 200);
+  assert.equal(r.summary.length, 200);
+});
+
+test('geminiAudioRequest usa cabeçalho, áudio inline e não expõe a chave', () => {
+  const {url, init} = geminiAudioRequest({key: 'SEGREDO', model: 'gemini-2.5-flash'}, 'avalie', 'QUJD');
+  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers['x-goog-api-key'], 'SEGREDO');
+  assert.ok(!url.includes('SEGREDO') && !init.body.includes('SEGREDO'));
+  const body = JSON.parse(init.body);
+  assert.deepEqual(body.contents[0].parts, [{text: 'avalie'}, {inline_data: {mime_type: 'audio/wav', data: 'QUJD'}}]);
+  assert.equal(body.generationConfig.responseMimeType, 'application/json');
+});
+
+test('geminiAudioRequest usa o modelo padrão e exige chave', () => {
+  assert.match(geminiAudioRequest({key: 'k'}, 'p', 'a').url, /models\/gemini-2\.5-flash:/);
+  assert.throws(() => geminiAudioRequest({key: ' '}, 'p', 'a'), e => e.kind === 'key');
+});

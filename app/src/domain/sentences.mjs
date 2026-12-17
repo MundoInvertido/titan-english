@@ -70,3 +70,27 @@ export function audioKey(cfg, text) {
   const instructions = model === 'gpt-4o-mini-tts' ? cfg.instructions?.trim() || DEFAULT_INSTRUCTIONS : '';
   return JSON.stringify([model, voice, instructions, text]);
 }
+
+/** Frase anterior a pos (pulando parágrafos vazios); no início do texto, a própria pos. */
+export function prevPos(counts, pos) {
+  if (pos.sent > 0) return {...pos, sent: pos.sent - 1};
+  for (let pt = pos.part; pt >= 0; pt--) {
+    for (let pa = pt === pos.part ? pos.para - 1 : (counts[pt]?.length ?? 0) - 1; pa >= 0; pa--) {
+      const n = counts[pt][pa];
+      if (n > 0) return {part: pt, para: pa, sent: n - 1};
+    }
+  }
+  return pos;
+}
+
+/** Posição da frase no texto todo: número (a partir de 1), total e porcentagem arredondada. */
+export function progressOf(counts, pos) {
+  let total = 0, before = 0;
+  counts.forEach((paras, pt) => paras.forEach((n, pa) => {
+    if (pt < pos.part || (pt === pos.part && pa < pos.para)) before += n;
+    total += n;
+  }));
+  if (!total) return {index: 0, total: 0, percent: 0};
+  const index = before + pos.sent + 1;
+  return {index, total, percent: Math.round(index / total * 100)};
+}
