@@ -1,4 +1,4 @@
-# Titan English — handoff (2026-12-17, atualizado após Gerar frases com áudio)
+# Titan English — handoff (2026-12-17, atualizado após o Ouvir no leitor)
 
 Documento para começar uma conversa nova sem perder o contexto. Leia inteiro antes de agir.
 
@@ -14,7 +14,7 @@ O visual, os menus e o dashboard replicam o Titan Study; só as cores do tema mu
 - Site (Firebase Hosting): https://titan-english-85164.web.app — projeto `titan-english-85164`.
 - GitHub Pages: https://mundoinvertido.github.io/titan-english/ — repositório https://github.com/MundoInvertido/titan-english.git, branch `main` (o workflow publica no push).
 - Material de estudo do usuário: `G:\Meu Drive\Second brain\01 - ÁREAS\Desenvolvimento Pessoal\Inglês` (14 notas `.md`); áudios em `G:\Meu Drive\Second brain\08 - ARQUIVOS\Audios`.
-- Último commit publicado: `867ab96` (tudo está publicado nos dois lugares). Arquivos não versionados de propósito: `app/firestore.rules` (tem o e-mail do dono), `titan-import.json`, `spike/`.
+- Publicado nos dois lugares até `550cb5f` (controles do Ouvir); o push de 17/12 levou até `cf617da`. Confira com `git log` e `git status`: outra conversa pode ter avançado (ver item 7). Arquivos não versionados de propósito: `app/firestore.rules` (tem o e-mail do dono), `titan-import.json`, `spike/`.
 
 ## 3. Pilha
 React 19 + TypeScript + Vite 8 (PWA), Firebase 13.5 (Auth Google, Firestore com cache persistente, App Check, AI Logic via `firebase/ai`), `ts-fsrs`, `lucide-react`, fonte Outfit, rotas por hash (`#/estudar/<textId>`, `#/revisar/<deckId|todos>`).
@@ -23,7 +23,7 @@ Dados em `users/{uid}/`: `cards`, `reviews` (imutável), `audio`, `settings/main
 
 ## 4. Comandos (em `app/`)
 ```powershell
-npm test            # node --test tests/*.test.mjs  (113 testes passando)
+npm test            # node --test tests/*.test.mjs  (150 testes passando em 17/12)
 npx.cmd tsc --noEmit
 npx.cmd vite build
 npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
@@ -33,7 +33,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - O Firebase às vezes falha com `ECONNRESET`; repetir resolve.
 - **Push ao GitHub:** o terminal do agente não consegue autenticar. Rode `git push origin main` pela ferramenta `run_in_terminal` (aba do painel Terminal do usuário); o Git Credential Manager abre o login no navegador e o usuário confirma.
 - Git Bash precisa de `MSYS_NO_PATHCONV=1` para variáveis de ambiente com barras.
-- O app é PWA: depois de publicar, o usuário vê a versão nova só na segunda abertura (ou com `Ctrl+Shift+R`).
+- O app é PWA. Desde 17/12 o `index.html` vai sem cache, então a versão nova aparece ao recarregar. Uma aba antiga pode precisar de `Ctrl+Shift+R` ou de um endereço com `?v=N`.
 
 ## 5. O que já existe (tudo publicado)
 - **Backend e dados:** login Google, Firestore, sincronização, importação das notas do Obsidian, backup/restauração (decks, textos com partes, grifos; `settings` e chaves ficam de fora), conflitos de revisão reparados.
@@ -41,13 +41,24 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - **Baralhos:** um por texto (kind `text`), mais os da importação e manuais. Subbaralhos ficaram para depois.
 - **Estudar:** colar texto, lista de textos, leitor com posição salva. Ao selecionar um trecho: tradução rápida (Google gtx não oficial, MyMemory de reserva) com cadeado e botão Copiar. **Grifar** grava o grifo e pede à IA o sentido no contexto, 3 exemplos e pronúncia. Links para Google Tradutor e Context Reverso.
 - **Provedores de IA** (Ajustes): Gemini pelo Firebase AI Logic (padrão, sem chave), OpenAI, Gemini com chave, OpenRouter, DeepSeek, Groq e endereço próprio compatível com OpenAI. As chaves ficam sincronizadas no Firestore (decisão do usuário, ciente do risco) e o usuário as digita; elas não entram no backup.
-- **Preparar** (`app/src/screens/Prepare.tsx`): lista de grifos sem card, por texto. Cada frase (a do texto + 3 exemplos + as que o usuário adiciona ou a IA gera com **Gerar mais frases com IA**) tem, nesta ordem: Inglês, IPA da frase inteira, Pronúncia da frase inteira (só letras do português), Português com a expressão entre `**`. **Criar cards** grava no baralho do texto; **Descartar** tira da lista. O card: frente = inglês com a expressão em negrito colorido; verso = IPA, pronúncia e português (expressão destacada). Ids de card determinísticos (grifo + frase), sem duplicar.
+- **Preparar** (`app/src/screens/Prepare.tsx`): lista de grifos sem card, por texto. Cada frase (a do texto + 3 exemplos + as que o usuário adiciona ou a IA gera com **Gerar frases**) tem, nesta ordem: Inglês, IPA da frase inteira, Pronúncia da frase inteira (só letras do português), Português com a expressão entre `**`. **Criar cards** grava no baralho do texto; **Descartar** tira da lista. O card: frente = inglês com a expressão em negrito colorido; verso = IPA, pronúncia e português (expressão destacada). Ids de card determinísticos (grifo + frase), sem duplicar.
 - Lógica pura testada em `app/src/domain/*.mjs`; IA em `app/src/data/llm.ts` e `gemini.ts`; pedidos e leitura das respostas em `domain/gemini-format.mjs` (inclui `cleanPron`, que descarta pronúncia com símbolos fora do português).
 
-- **Gerar frases com áudio** (spec `specs/2026-12-17-gerar-frases-audio-design.md`, plano e ledger em `plans/2026-12-17-gerar-frases-audio*`): botão único **Gerar frases** no Preparar; cards nascem com `audioPending`; fila automática (`data/audio-queue.ts`, lógica em `domain/voice.mjs`) tenta Gemini pelo Firebase (10/dia), Gemini com chave (10/dia), ElevenLabs e rota compatível com OpenAI, e cai na voz do navegador quando todas acabam; MP3 no navegador com `@breezystack/lamejs` (LGPL, bloco separado); Ajustes > Voz com ordem, chaves, Testar e contador; uso do dia em `settings/main.voiceUsage`. Publicado **sem teste ao vivo**, por escolha do usuário.
+- **Gerar frases com áudio** (spec `specs/2026-12-17-gerar-frases-audio-design.md`, plano e ledger em `plans/2026-12-17-gerar-frases-audio*`): botão único **Gerar frases** no Preparar; cards nascem com `audioPending`; fila automática (`data/audio-queue.ts`, lógica em `domain/voice.mjs`) tenta Gemini pelo Firebase (10/dia), Gemini com chave (10/dia), ElevenLabs e rota compatível com OpenAI, e cai na voz do navegador quando todas acabam; MP3 no navegador com `@breezystack/lamejs` (LGPL, bloco separado); Ajustes > Voz com ordem, chaves, Testar e contador; uso do dia em `settings/main.voiceUsage`. Testado ao vivo em 17/12: 16 cards ganharam áudio pela OpenAI.
+- **Voz em Ajustes (como no plugin Aloud):**
+  - a frase de teste é editável;
+  - na OpenAI, o modelo (`gpt-4o-mini-tts`, `tts-1`, `tts-1-hd`), a voz (Alloy, Ballad…) e as **instruções de voz** vêm em listas (só o `gpt-4o-mini-tts` usa as instruções; vazio usa o padrão "teaching another person a new language… American English");
+  - no Gemini, o nome da voz é escolhido numa lista (nome inválido vira Kore);
+  - com a chave da OpenAI de voz vazia, vale a chave da OpenAI de Provedores de IA.
+  O usuário deixou **só a OpenAI** marcada e em 1º lugar (prefere a qualidade dela).
+- **Ouvir no leitor** (spec `specs/2026-12-17-ouvir-leitor-design.md`, plano `plans/2026-12-17-ouvir-leitor.md`):
+  - frases em `domain/sentences.mjs` e player em `data/reader-audio.ts`;
+  - voz do navegador por padrão, e "Voz da OpenAI" opcional, com MP3 guardado no IndexedDB `titan-audio` (até cerca de 50 MB); erro da OpenAI passa para o navegador;
+  - controles em **pílulas flutuantes** no rodapé, no estilo de player do usuário: título, "Frase X de N", frase anterior/próxima, play coral, ✕, barra de progresso; embaixo ‹ parte › com %, alto-falante e engrenagem (velocidade 0,8–1,2× e Voz da OpenAI);
+  - destaque da frase falada com `CSS.highlights`, e toque numa frase para pular.
 
 ## 6. Não verificado (importante)
-- **Áudio real dos cards:** nenhum áudio foi gerado pela fila no banco real; não se sabe ainda o tempo, o tamanho do MP3, nem se o Gemini devolve WAV ou PCM cru (o código trata os dois). Voz padrão do ElevenLabs e modelo `gpt-4o-mini-tts` não confirmados.
+- **Áudio:** a fila gerou áudio real pela OpenAI e o Gemini com chave respondeu 200, mas o formato WAV/PCM do Gemini gravado num card não foi conferido. ElevenLabs grátis não serve (402). **Ouvir no leitor** só foi testado numa prévia: falta testar com a voz real da OpenAI e no celular (tela bloqueada pode pausar).
 - A IA **real** devolvendo IPA, pronúncia e a marcação `**` no formato certo. Só foi vista com dados de exemplo; o usuário testou e disse que "deu certo", mas a qualidade da pronúncia foi criticada (letras estranhas), e o pedido foi endurecido em `867ab96` sem retestar.
 - Gravação real de **Criar cards** e **Descartar** no Firestore, e o card novo na Revisão.
 - Rename/delete/move de baralho no banco real; Testar/Salvar com chave real; MyMemory de reserva; Copiar; restauração da posição de leitura.
@@ -55,12 +66,11 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - O nome do modelo `gemini-3.6-flash` (Firebase AI Logic) e os modelos sugeridos por provedor podem mudar; o campo é editável.
 
 ## 7. Próximos passos (ordem sugerida)
-1. **Testar o áudio ao vivo:** criar cards no Preparar, esperar a fila (até 1 min por card), ouvir na Revisão, conferir o contador em Ajustes > Voz e o aviso nos baralhos.
-2. **IA de texto com lista de reserva: feito** (spec `specs/2026-12-17-modelo-por-tarefa-design.md`, plano e ledger `plans/2026-12-17-ia-lista-reserva*`). Grifar e Gerar frases tentam `settings/providers.order` em ordem (`runChain` em `domain/providers.mjs`); a pronúncia ficou sem modelo próprio, por decisão do usuário. Não testado com chaves reais.
-3. ~~Ler o texto em voz alta no leitor~~ **Feito em 17/12:** botão Ouvir no leitor, com voz do navegador e chave "Voz da OpenAI" (MP3 guardado no IndexedDB `titan-audio`, até cerca de 50 MB), destaque com `CSS.highlights` e toque na frase para pular. Spec `specs/2026-12-17-ouvir-leitor-design.md`. Ainda não foi testado com áudio real da OpenAI nem no celular.
-4. **Vídeos** (legendas/transcrição como texto + baralho por vídeo) e **Biblioteca**; subbaralhos depois.
-5. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (ainda não reflete baralhos, leitor e Preparar).
-6. Pendências antigas: escolher um endereço publicado para o celular; teste offline.
+1. **Falar a frase do card e receber a nota** (spec `specs/2026-12-17-falar-pronuncia-design.md`, plano e ledger `plans/2026-12-17-falar-pronuncia*`): **em andamento em outra conversa** em 17/12. Tarefas 1 e 2 completas; a 3 (tela `screens/Speak.tsx`, Revisão) estava sem commit. **Antes de tudo:** leia o ledger e o `git status`. Se a outra conversa terminou, confira e siga; se ficou pela metade, termine pelo plano (não recomece).
+2. **Vídeos** (legenda/transcrição de vídeo vira texto do leitor, com baralho por vídeo) e **Biblioteca** (buscar, editar, lixeira de cards). Passa por brainstorming → desenho → aprovação.
+3. Testar o **Ouvir** com a voz real da OpenAI e no celular.
+4. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (não reflete baralhos, leitor, Preparar, voz, Ouvir e Falar).
+5. Pequenos pendentes: no modo dev (StrictMode) a fila de voz pode disparar o 1º pedido duas vezes; offline, o erro final da IA de texto cita o último provedor em vez da falta de internet; subbaralhos; teste offline.
 
 ## 8. Como trabalhamos (regras do usuário)
 - **Processo:** para funcionalidade nova, usar as skills `superpowers`: brainstorming → desenho curto em `docs/superpowers/specs/` → aprovação → plano em `docs/superpowers/plans/` → execução com testes primeiro (TDD), ledger com linhas `Ruling:`, sem subagentes a menos que o usuário peça. Cada tarefa termina com commit.
@@ -76,7 +86,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - Gravações do Firestore só resolvem com confirmação do servidor; offline, `await` trava. Use `acked()` (em `data/texts.ts`). `createDeck` já trata isso.
 - Restauração de textos grandes grava as partes em lotes de 5.
 - Cada tela temporária de prévia sem login (`app/preview.html` + `app/src/preview.tsx`) deve ser apagada antes do commit.
-- O botão **Gerar IPA, pronúncia e destaque** reescreve o português só das frases que o usuário não editou (`auto`).
+- **Duas conversas na mesma pasta:** em 17/12 duas conversas mexiam em `D:\Sites_titan\Titan_english` ao mesmo tempo. Use `git add` só nos arquivos da sua tarefa (nunca `git add -A` às cegas) e confira o `git status` antes de cada commit.
 
 ## 10. Primeira mensagem sugerida para a conversa nova
 > Leia `D:\Sites_titan\Titan_english\docs\superpowers\HANDOFF.md` e continue o desenvolvimento do Titan English. Comece conferindo o estado (`git log`, `npm test`) e me diga o que você entendeu antes de propor o próximo passo.
