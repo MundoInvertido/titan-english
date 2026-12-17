@@ -1,4 +1,4 @@
-# Titan English — handoff (2026-12-17)
+# Titan English — handoff (2026-12-17, atualizado após Gerar frases com áudio)
 
 Documento para começar uma conversa nova sem perder o contexto. Leia inteiro antes de agir.
 
@@ -23,7 +23,7 @@ Dados em `users/{uid}/`: `cards`, `reviews` (imutável), `audio`, `settings/main
 
 ## 4. Comandos (em `app/`)
 ```powershell
-npm test            # node --test tests/*.test.mjs  (97 testes passando)
+npm test            # node --test tests/*.test.mjs  (113 testes passando)
 npx.cmd tsc --noEmit
 npx.cmd vite build
 npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
@@ -44,7 +44,10 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - **Preparar** (`app/src/screens/Prepare.tsx`): lista de grifos sem card, por texto. Cada frase (a do texto + 3 exemplos + as que o usuário adiciona ou a IA gera com **Gerar mais frases com IA**) tem, nesta ordem: Inglês, IPA da frase inteira, Pronúncia da frase inteira (só letras do português), Português com a expressão entre `**`. **Criar cards** grava no baralho do texto; **Descartar** tira da lista. O card: frente = inglês com a expressão em negrito colorido; verso = IPA, pronúncia e português (expressão destacada). Ids de card determinísticos (grifo + frase), sem duplicar.
 - Lógica pura testada em `app/src/domain/*.mjs`; IA em `app/src/data/llm.ts` e `gemini.ts`; pedidos e leitura das respostas em `domain/gemini-format.mjs` (inclui `cleanPron`, que descarta pronúncia com símbolos fora do português).
 
+- **Gerar frases com áudio** (spec `specs/2026-12-17-gerar-frases-audio-design.md`, plano e ledger em `plans/2026-12-17-gerar-frases-audio*`): botão único **Gerar frases** no Preparar; cards nascem com `audioPending`; fila automática (`data/audio-queue.ts`, lógica em `domain/voice.mjs`) tenta Gemini pelo Firebase (10/dia), Gemini com chave (10/dia), ElevenLabs e rota compatível com OpenAI, e cai na voz do navegador quando todas acabam; MP3 no navegador com `@breezystack/lamejs` (LGPL, bloco separado); Ajustes > Voz com ordem, chaves, Testar e contador; uso do dia em `settings/main.voiceUsage`. Publicado **sem teste ao vivo**, por escolha do usuário.
+
 ## 6. Não verificado (importante)
+- **Áudio real dos cards:** nenhum áudio foi gerado pela fila no banco real; não se sabe ainda o tempo, o tamanho do MP3, nem se o Gemini devolve WAV ou PCM cru (o código trata os dois). Voz padrão do ElevenLabs e modelo `gpt-4o-mini-tts` não confirmados.
 - A IA **real** devolvendo IPA, pronúncia e a marcação `**` no formato certo. Só foi vista com dados de exemplo; o usuário testou e disse que "deu certo", mas a qualidade da pronúncia foi criticada (letras estranhas), e o pedido foi endurecido em `867ab96` sem retestar.
 - Gravação real de **Criar cards** e **Descartar** no Firestore, e o card novo na Revisão.
 - Rename/delete/move de baralho no banco real; Testar/Salvar com chave real; MyMemory de reserva; Copiar; restauração da posição de leitura.
@@ -52,9 +55,9 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - O nome do modelo `gemini-3.6-flash` (Firebase AI Logic) e os modelos sugeridos por provedor podem mudar; o campo é editável.
 
 ## 7. Próximos passos (ordem sugerida)
-1. **Testar o Preparar de ponta a ponta com o usuário** (grifar → Preparar → Criar cards → Revisar) e ajustar o que aparecer. Conferir a pronúncia depois do pedido endurecido.
-2. **Modelo por tarefa e reserva automática** (proposta feita, ainda sem desenho aprovado): tradução rápida no Google; grifar e "mais frases" com modelo barato; IPA e pronúncia com modelo mais forte; se o provedor falhar ou a cota acabar, tentar o próximo da lista (só entre os configurados). Fazer desenho curto e pedir aprovação.
-3. **Voz/áudio** (plano ainda não escrito): leitura do texto em voz alta com a voz do navegador por padrão e Gemini/OpenAI-compatível como opção, destaque da frase, cache; áudio MP3 nos cards (a coleção `audio` já existe e o Review toca `loadAudio`). Pesquisa já feita em `docs/superpowers/specs/2026-12-15-pesquisa-plugins-obsidian.md` (o plugin edge-tts é não oficial e instável, não recomendado).
+1. **Testar o áudio ao vivo:** criar cards no Preparar, esperar a fila (até 1 min por card), ouvir na Revisão, conferir o contador em Ajustes > Voz e o aviso nos baralhos.
+2. **Modelo por tarefa (Parte 2)**: esboço na seção 6 do spec `2026-12-17-gerar-frases-audio-design.md`; falta o desenho próprio e a aprovação.
+3. **Ler o texto em voz alta no leitor** (voz do navegador, destaque da frase). Edge TTS descartado: no navegador só funciona dentro do Edge.
 4. **Vídeos** (legendas/transcrição como texto + baralho por vídeo) e **Biblioteca**; subbaralhos depois.
 5. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (ainda não reflete baralhos, leitor e Preparar).
 6. Pendências antigas: escolher um endereço publicado para o celular; teste offline.
