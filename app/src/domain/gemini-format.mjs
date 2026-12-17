@@ -8,10 +8,10 @@ export function buildTranslationPrompt(expression, context) {
     `Expressão grifada: "${expression}"`,
     `Frase onde ela apareceu: "${context}"`,
     'Traduza a expressão para o português do Brasil NO SENTIDO que ela tem nessa frase (curta, como em um dicionário).',
-    `Dê ${MAX_EXAMPLES} exemplos curtos em inglês usando a mesma expressão, cada um com tradução em português.`,
+    `Dê ${MAX_EXAMPLES} exemplos curtos em inglês usando a mesma expressão, cada um com tradução em português e com a pronúncia da FRASE INTEIRA em letras brasileiras (por exemplo "it iz ráf").`,
     'Escreva também a pronúncia da expressão em letras brasileiras (por exemplo "ráuf" para rough) e o IPA entre barras.',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
-    '{"translation": "...", "pronunciation": "...", "ipa": "...", "examples": [{"en": "...", "pt": "..."}]}'
+    '{"translation": "...", "pronunciation": "...", "ipa": "...", "examples": [{"en": "...", "pt": "...", "pron": "..."}]}'
   ].join('\n');
 }
 
@@ -27,7 +27,7 @@ export function parseTranslation(text) {
   const translation = clip(data.translation);
   if (!translation || !Array.isArray(data.examples)) return null;
   const examples = data.examples
-    .map(e => ({en: clip(e?.en), pt: clip(e?.pt)}))
+    .map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: clip(e?.pron)}))
     .filter(e => e.en && e.pt)
     .slice(0, MAX_EXAMPLES);
   return examples.length ? {translation, examples, pronunciation: clip(data.pronunciation), ipa: clip(data.ipa)} : null;
@@ -47,10 +47,10 @@ export function buildMoreExamplesPrompt(expression, context, existing = []) {
     'Você ajuda um brasileiro a estudar inglês.',
     `Expressão: "${expression}"`,
     `Frase de origem: "${context}"`,
-    `Escreva ${MORE_MAX} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil.`,
+    `Escreva ${MORE_MAX} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil e a pronúncia da FRASE INTEIRA em letras brasileiras.`,
     existing.length ? `Não repita estas frases:\n${existing.map(e => `- ${e}`).join('\n')}` : '',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
-    '{"examples": [{"en": "...", "pt": "..."}]}'
+    '{"examples": [{"en": "...", "pt": "...", "pron": "..."}]}'
   ].filter(Boolean).join('\n');
 }
 
@@ -58,7 +58,7 @@ export function buildMoreExamplesPrompt(expression, context, existing = []) {
 export function parseExamples(text) {
   const data = readJson(text);
   if (!data || !Array.isArray(data.examples)) return null;
-  const examples = data.examples.map(e => ({en: clip(e?.en), pt: clip(e?.pt)})).filter(e => e.en && e.pt).slice(0, MORE_MAX);
+  const examples = data.examples.map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: clip(e?.pron)})).filter(e => e.en && e.pt).slice(0, MORE_MAX);
   return examples.length ? examples : null;
 }
 
@@ -78,4 +78,23 @@ export function parsePronunciation(text) {
   const pronunciation = clip(data.pronunciation);
   const ipa = clip(data.ipa);
   return pronunciation || ipa ? {pronunciation, ipa} : null;
+}
+
+/** Pede tradução e pronúncia (da frase inteira) de frases já escritas. */
+export function buildAnnotatePrompt(expression, sentences) {
+  return [
+    'Você ajuda um brasileiro a estudar inglês.',
+    `Expressão estudada: "${expression}"`,
+    'Para cada frase abaixo, na mesma ordem, dê a tradução em português do Brasil e a pronúncia da FRASE INTEIRA em letras brasileiras (por exemplo "it iz ráf"), marcando a sílaba tônica com acento.',
+    sentences.map((s, i) => `${i + 1}. ${s}`).join('\n'),
+    'Responda SOMENTE com JSON neste formato, sem texto extra:',
+    '{"items": [{"pt": "...", "pron": "..."}]}'
+  ].join('\n');
+}
+
+/** Uma entrada {pt, pron} por frase, na ordem; null se a resposta vier fora do formato. */
+export function parseAnnotations(text, count) {
+  const data = readJson(text);
+  if (!data || !Array.isArray(data.items) || !data.items.length) return null;
+  return Array.from({length: count}, (_, i) => ({pt: clip(data.items[i]?.pt), pron: clip(data.items[i]?.pron)}));
 }

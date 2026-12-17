@@ -210,7 +210,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .prep-item { border-top: 1px solid var(--line); padding: 16px 0; display: grid; gap: 12px; }
 .prep-head { justify-content: space-between; }
 .prep-head h3 { margin: 0; flex: 1; font-size: 1.05rem; }
-.prep-pron { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.prep-pron { display: grid; grid-template-columns: 1fr; gap: 0; }
 .prep-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .prep-rows li { display: flex; gap: 8px; align-items: flex-start; opacity: .6; }
 .prep-rows li.on { opacity: 1; }

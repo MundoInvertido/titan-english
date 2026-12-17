@@ -61,3 +61,9 @@ test('buildCards sem pronúncia usa vazio', () => {
   assert.equal(c.pronunciation, '');
   assert.equal(c.ipa, '');
 });
+
+test('buildCards usa a pronúncia da frase e cai na da expressão quando falta', () => {
+  const cards = buildCards(h, [{en: 'A put on an act.', pt: 'a', pron: 'a pút on an ékt'}, {en: 'B put on an act.', pt: 'b'}], ctx);
+  assert.equal(cards[0].pronunciation, 'a pút on an ékt');
+  assert.equal(cards[1].pronunciation, 'pút on an ékt');
+});
