@@ -60,6 +60,9 @@ export function watchSettings(cb: (s: Settings) => void): Unsubscribe {
 
 export const saveSettings = (patch: Partial<Settings>) => setDoc(settingsDoc(), patch, {merge: true});
 
+/** Substitui o uso de voz inteiro (merge mesclaria as contagens do dia anterior). */
+export const saveVoiceUsage = (voiceUsage: VoiceUsage) => setDoc(settingsDoc(), {voiceUsage}, {mergeFields: ['voiceUsage']});
+
 /** Revisões recentes: servem à fila do dia e à correção de conflitos. Depois da primeira carga só chegam as mudanças. */
 export function watchRecentReviews(days: number, cb: (r: ReviewLog[]) => void): Unsubscribe {
   const since = new Date(Date.now() - days * 86400000).toISOString();

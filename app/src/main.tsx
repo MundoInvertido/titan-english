@@ -36,8 +36,9 @@ function Workspace({user}: {user: User}) {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
   const migrated = useRef('');
-  const live = useRef({cards, providers, settings});
-  live.current = {cards, providers, settings};
+  const live = useRef({cards, providers, settings, ready: false});
+  // A fila só começa depois que os Ajustes e os provedores chegam do banco: antes disso o uso do dia está vazio.
+  live.current = {cards, providers, settings, ready: settings !== DEFAULT_SETTINGS && providers !== DEFAULT_PROVIDERS};
   useEffect(() => startAudioQueue(() => live.current), []);
 
   useEffect(() => {

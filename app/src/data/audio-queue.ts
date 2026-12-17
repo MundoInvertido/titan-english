@@ -1,11 +1,11 @@
 import type {Card, Settings} from './cards';
-import {saveSettings} from './cards';
+import {saveVoiceUsage} from './cards';
 import {DEFAULT_VOICE, type ProvidersDoc} from './providers';
 import {claimCard, deviceId, saveCardAudio, synthesize, voiceConfig, VoiceError, type Outcome} from './voice';
 import {applyOutcome, nextVoiceJob, shouldRun, today, ttsText} from '../domain/voice.mjs';
 import {MAX_AUDIO_BYTES} from './importer-plan.mjs';
 
-export interface QueueState {cards: Card[]; providers: ProvidersDoc; settings: Settings}
+export interface QueueState {cards: Card[]; providers: ProvidersDoc; settings: Settings; ready: boolean}
 
 /** Último erro da fila, só para Ajustes mostrar. Nunca vai para a tela do estudo. */
 export let lastVoiceError = '';
@@ -20,8 +20,8 @@ export function startAudioQueue(get: () => QueueState): () => void {
   async function tick() {
     if (running) return;
     const now = Date.now();
-    if (!shouldRun(navigator.onLine, true, lastAt, now)) return;
-    const {cards, providers, settings} = get();
+    const {cards, providers, settings, ready} = get();
+    if (!shouldRun(navigator.onLine, ready, lastAt, now)) return;
     const day = today(now);
     const job = nextVoiceJob(cards, (providers.voice ?? DEFAULT_VOICE).order, settings.voiceUsage, day, skip, device, now);
     if (!job) return;
@@ -44,7 +44,7 @@ export function startAudioQueue(get: () => QueueState): () => void {
       const r = applyOutcome(get().settings.voiceUsage, day, job.provider, outcome);
       if (r.skipCard) skip.cards.add(job.card.id);
       if (r.skipProvider) skip.providers.add(job.provider);
-      await saveSettings({voiceUsage: r.usage}).catch(() => {});
+      await saveVoiceUsage(r.usage).catch(() => {});
     } finally {
       running = false;
     }
