@@ -9,8 +9,9 @@ export function buildTranslationPrompt(expression, context) {
     `Frase onde ela apareceu: "${context}"`,
     'Traduza a expressão para o português do Brasil NO SENTIDO que ela tem nessa frase (curta, como em um dicionário).',
     `Dê ${MAX_EXAMPLES} exemplos curtos em inglês usando a mesma expressão, cada um com tradução em português.`,
+    'Escreva também a pronúncia da expressão em letras brasileiras (por exemplo "ráuf" para rough) e o IPA entre barras.',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
-    '{"translation": "...", "examples": [{"en": "...", "pt": "..."}]}'
+    '{"translation": "...", "pronunciation": "...", "ipa": "...", "examples": [{"en": "...", "pt": "..."}]}'
   ].join('\n');
 }
 
@@ -29,5 +30,5 @@ export function parseTranslation(text) {
     .map(e => ({en: clip(e?.en), pt: clip(e?.pt)}))
     .filter(e => e.en && e.pt)
     .slice(0, MAX_EXAMPLES);
-  return examples.length ? {translation, examples} : null;
+  return examples.length ? {translation, examples, pronunciation: clip(data.pronunciation), ipa: clip(data.ipa)} : null;
 }
