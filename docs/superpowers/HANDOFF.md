@@ -73,7 +73,8 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 2. **Vídeos** (legenda/transcrição de vídeo vira texto do leitor, com baralho por vídeo) e **Biblioteca** (buscar, editar, lixeira de cards). Passa por brainstorming → desenho → aprovação.
 3. Testar o **Ouvir** com a voz real da OpenAI e no celular.
 4. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (não reflete baralhos, leitor, Preparar, voz, Ouvir e Falar).
-5. Pequenos pendentes: no modo dev (StrictMode) a fila de voz pode disparar o 1º pedido duas vezes; offline, o erro final da IA de texto cita o último provedor em vez da falta de internet; subbaralhos; teste offline.
+5. **Ideia futura (o usuário disse "não agora" em 17/12):** voz local no navegador com Kokoro (kokoro-js) ou Piper web, grátis e sem limite; fazer antes um teste descartável de qualidade, velocidade e tamanho do download. Os plugins `obsidian-edge-voice` e `speech-kit` foram analisados: **não usam a voz do Edge**, rodam Kokoro/Piper ou Pocket TTS/Supertonic num programa local (Python ou Rust), só no desktop. Também dá para aproveitar a ideia de ajustar o texto antes de falar ("$4.99" → "4 dollars 99 cents").
+6. Pequenos pendentes: no modo dev (StrictMode) a fila de voz pode disparar o 1º pedido duas vezes; offline, o erro final da IA de texto cita o último provedor em vez da falta de internet; subbaralhos; teste offline.
 
 ## 8. Como trabalhamos (regras do usuário)
 - **Processo:** para funcionalidade nova, usar as skills `superpowers`: brainstorming → desenho curto em `docs/superpowers/specs/` → aprovação → plano em `docs/superpowers/plans/` → execução com testes primeiro (TDD), ledger com linhas `Ruling:`, sem subagentes a menos que o usuário peça. Cada tarefa termina com commit.
