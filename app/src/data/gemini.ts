@@ -12,19 +12,22 @@ const model = () => getGenerativeModel(getAI(app, {backend: new GoogleAIBackend(
   generationConfig: {responseMimeType: 'application/json'}
 });
 
-/** Pede tradução e exemplos de uma expressão no contexto da frase. Uma tentativa só, sem repetição. */
-export async function translateHighlight(expression: string, context: string): Promise<Translation> {
-  if (!navigator.onLine) throw new Error('Sem internet. Tente traduzir de novo quando voltar.');
-  let text: string;
+/** Envia um pedido que deve responder em JSON e devolve o texto. Uma tentativa só, sem repetição. */
+export async function askGemini(prompt: string): Promise<string> {
+  if (!navigator.onLine) throw new Error('Sem internet. Tente de novo quando voltar.');
   try {
-    const result = await model().generateContent(buildTranslationPrompt(expression, context));
-    text = result.response.text();
+    const result = await model().generateContent(prompt);
+    return result.response.text();
   } catch (e) {
     const msg = String((e as Error).message ?? e);
     if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) throw new Error('A cota gratuita do Gemini acabou por agora. Tente mais tarde.');
     throw new Error('Não consegui falar com o Gemini. Confira se o AI Logic está ativado e tente de novo.');
   }
-  const parsed = parseTranslation(text);
+}
+
+/** Pede tradução e exemplos de uma expressão no contexto da frase. */
+export async function translateHighlight(expression: string, context: string): Promise<Translation> {
+  const parsed = parseTranslation(await askGemini(buildTranslationPrompt(expression, context)));
   if (!parsed) throw new Error('O Gemini respondeu em um formato inesperado. Tente de novo.');
   return parsed;
 }

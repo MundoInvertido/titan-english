@@ -21,3 +21,6 @@ export async function createCards(h: Highlight, items: SentenceItem[], deckId: s
 }
 
 export const dismissHighlight = (id: string) => updateDoc(highlightDoc(id), {dismissed: true, updatedAt: Date.now()});
+
+export const savePronunciation = (id: string, p: {pronunciation: string; ipa: string}) =>
+  updateDoc(highlightDoc(id), {...p, updatedAt: Date.now()});

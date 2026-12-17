@@ -32,3 +32,50 @@ export function parseTranslation(text) {
     .slice(0, MAX_EXAMPLES);
   return examples.length ? {translation, examples, pronunciation: clip(data.pronunciation), ipa: clip(data.ipa)} : null;
 }
+
+const MORE_MAX = 5;
+
+function readJson(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  const body = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { const data = JSON.parse(body); return data && typeof data === 'object' ? data : null; } catch { return null; }
+}
+
+/** Pedido de mais frases com a mesma expressão, evitando as que já existem. */
+export function buildMoreExamplesPrompt(expression, context, existing = []) {
+  return [
+    'Você ajuda um brasileiro a estudar inglês.',
+    `Expressão: "${expression}"`,
+    `Frase de origem: "${context}"`,
+    `Escreva ${MORE_MAX} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil.`,
+    existing.length ? `Não repita estas frases:\n${existing.map(e => `- ${e}`).join('\n')}` : '',
+    'Responda SOMENTE com JSON neste formato, sem texto extra:',
+    '{"examples": [{"en": "...", "pt": "..."}]}'
+  ].filter(Boolean).join('\n');
+}
+
+/** Lista de frases {en, pt} ou null se a resposta vier fora do formato. */
+export function parseExamples(text) {
+  const data = readJson(text);
+  if (!data || !Array.isArray(data.examples)) return null;
+  const examples = data.examples.map(e => ({en: clip(e?.en), pt: clip(e?.pt)})).filter(e => e.en && e.pt).slice(0, MORE_MAX);
+  return examples.length ? examples : null;
+}
+
+export function buildPronunciationPrompt(expression) {
+  return [
+    'Você ajuda um brasileiro a estudar inglês.',
+    `Expressão: "${expression}"`,
+    'Escreva a pronúncia em letras brasileiras (por exemplo "ráuf" para rough), marcando a sílaba tônica com acento, e o IPA entre barras.',
+    'Responda SOMENTE com JSON neste formato, sem texto extra:',
+    '{"pronunciation": "...", "ipa": "..."}'
+  ].join('\n');
+}
+
+export function parsePronunciation(text) {
+  const data = readJson(text);
+  if (!data) return null;
+  const pronunciation = clip(data.pronunciation);
+  const ipa = clip(data.ipa);
+  return pronunciation || ipa ? {pronunciation, ipa} : null;
+}

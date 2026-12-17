@@ -219,3 +219,6 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .prep-fields input { padding: 9px 12px; border: 1px solid transparent; background: var(--surface-raised); border-radius: var(--control-radius); width: 100%; }
 .prep-fields input:focus-visible { border-color: var(--accent); outline: none; }
 @media (max-width: 640px) { .prep-pron { grid-template-columns: 1fr; } }
+.prep-pron .btn { grid-column: 1 / -1; justify-self: start; }
+.prep-preview { margin: 0; padding: 2px 4px; }
+.prep-preview strong, .card-face strong, p.en strong { color: var(--accent); font-weight: 700; }

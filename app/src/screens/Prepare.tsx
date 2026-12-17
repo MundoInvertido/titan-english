@@ -1,12 +1,14 @@
-import {useState} from 'react';
-import {ExternalLink, PenLine, Plus, RefreshCw, Trash2, X} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
+import {ExternalLink, PenLine, Plus, RefreshCw, Sparkles, Trash2, X} from 'lucide-react';
 import type {Highlight, TextDoc} from '../data/texts';
 import {retranslate} from '../data/texts';
-import {createCards, dismissHighlight} from '../data/prepare';
+import {createCards, dismissHighlight, savePronunciation} from '../data/prepare';
+import {moreExamplesWithLlm, pronounceWithLlm} from '../data/llm';
+import {Marked} from './Review';
 import type {ProvidersDoc} from '../data/providers';
-import {isPending, sentenceOf} from '../domain/prepare.mjs';
+import {isPending, markExpression, sentenceOf} from '../domain/prepare.mjs';
 
-interface Row { en: string; pt: string; on: boolean }
+interface Row { en: string; pt: string; on: boolean; extra?: boolean }
 
 const reversoUrl = (t: string) => `https://context.reverso.net/translation/english-portuguese/${encodeURIComponent(t)}`;
 
@@ -19,8 +21,34 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
   const [ipa, setIpa] = useState(h.ipa ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [aiBusy, setAiBusy] = useState('');
+  const tried = useRef(false);
   const patch = (i: number, p: Partial<Row>) => setRows(rows.map((r, k) => k === i ? {...r, ...p} : r));
   const chosen = rows.filter(r => r.on);
+
+  async function pronounce() {
+    setAiBusy('pron'); setError('');
+    try {
+      const p = await pronounceWithLlm(h.text, providers);
+      setPron(p.pronunciation); setIpa(p.ipa);
+      void savePronunciation(h.id, p).catch(() => {});
+    } catch (e) { setError((e as Error).message); }
+    finally { setAiBusy(''); }
+  }
+
+  // Grifo sem pronúncia (feito antes desta etapa, ou a IA não mandou): pede sozinho, uma vez.
+  useEffect(() => {
+    if (h.status === 'done' && !pron && !ipa && !tried.current) { tried.current = true; void pronounce(); }
+  }, [h.status]); // eslint-disable-line
+
+  async function more() {
+    setAiBusy('more'); setError('');
+    try {
+      const fresh = await moreExamplesWithLlm(h.text, h.context, rows.map(r => r.en).filter(Boolean), providers);
+      setRows(cur => [...cur, ...fresh.map(f => ({en: f.en, pt: f.pt, on: true, extra: true}))]);
+    } catch (e) { setError((e as Error).message); }
+    finally { setAiBusy(''); }
+  }
 
   async function create() {
     setBusy(true); setError('');
@@ -39,14 +67,15 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
 
       {h.status === 'pending' && <p className="muted">Buscando o sentido e os exemplos…</p>}
       {h.status === 'error' && <p className="error" role="alert">{h.error || 'Não consegui traduzir.'} Você pode preencher à mão.</p>}
-      {h.status !== 'pending' && (
-        <button className="btn quiet" onClick={() => void retranslate(h, providers)}><RefreshCw size={14} aria-hidden="true" />
-          {h.status === 'done' && !h.pronunciation ? 'Gerar pronúncia' : 'Buscar de novo'}</button>
+      {h.status === 'error' && (
+        <button className="btn quiet" onClick={() => void retranslate(h, providers)}><RefreshCw size={14} aria-hidden="true" />Buscar de novo</button>
       )}
 
       <div className="prep-pron">
         <label className="field">Pronúncia<input value={pron} onChange={e => setPron(e.target.value)} placeholder="ex.: ráuf" /></label>
         <label className="field">IPA<input value={ipa} onChange={e => setIpa(e.target.value)} placeholder="ex.: /rʌf/" /></label>
+        <button className="btn quiet" disabled={aiBusy !== ''} onClick={() => void pronounce()}>
+          <Sparkles size={14} aria-hidden="true" />{aiBusy === 'pron' ? 'Gerando…' : 'Gerar pronúncia com IA'}</button>
       </div>
 
       <ul className="prep-rows">
@@ -54,16 +83,19 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
           <li key={i} className={r.on ? 'on' : ''}>
             <label className="prep-check"><input type="checkbox" checked={r.on} onChange={e => patch(i, {on: e.target.checked})} aria-label="Criar card com esta frase" /></label>
             <div className="prep-fields">
+              <p className="prep-preview"><Marked text={markExpression(r.en, h.text)} /></p>
               <input value={r.en} onChange={e => patch(i, {en: e.target.value})} placeholder="Frase em inglês" aria-label="Frase em inglês" />
               <input value={r.pt} onChange={e => patch(i, {pt: e.target.value})} placeholder="Tradução em português" aria-label="Tradução em português" />
             </div>
-            {i >= 1 + h.examples.length && <button className="icon" aria-label="Remover frase" onClick={() => setRows(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>}
+            {(i >= 1 + h.examples.length) && <button className="icon" aria-label="Remover frase" onClick={() => setRows(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>}
           </li>
         ))}
       </ul>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button className="btn quiet" onClick={() => setRows([...rows, {en: '', pt: '', on: true}])}><Plus size={14} aria-hidden="true" />Adicionar frase</button>
+        <button className="btn quiet" disabled={aiBusy !== ''} onClick={() => void more()}>
+          <Sparkles size={14} aria-hidden="true" />{aiBusy === 'more' ? 'Gerando…' : 'Gerar mais frases com IA'}</button>
         <button className="btn primary" disabled={busy || chosen.length === 0} onClick={() => void create()}>
           {chosen.length === 1 ? 'Criar 1 card' : `Criar ${chosen.length} cards`}</button>
       </div>
