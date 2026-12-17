@@ -37,14 +37,28 @@ const ERRORS: Record<string, string> = {
 };
 const message = (code: string) => ERRORS[code] ?? 'O reconhecimento de voz falhou. Tente de novo.';
 
-/** Abre o microfone, grava e reconhece uma fala. Fecha o microfone sempre. */
-export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void}, maxMs = 15000): {stop: () => void} {
-  const Ctor = recognitionCtor();
+/** No celular o navegador não divide o microfone: gravar e reconhecer juntos faz o reconhecimento ouvir silêncio. */
+export const isMobile = (): boolean =>
+  (navigator as unknown as {userAgentData?: {mobile?: boolean}}).userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+export type ListenMode = 'both' | 'recognize' | 'record';
+
+/** Modo do Falar: no computador grava e reconhece juntos; no celular só reconhece; sem reconhecimento, só grava. */
+export function listenMode(): ListenMode {
+  const s = speechSupport();
+  if (!s.recognition) return 'record';
+  return s.recording && !isMobile() ? 'both' : 'recognize';
+}
+
+/** Reconhece e/ou grava uma fala. Fecha o microfone sempre. */
+export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void}, mode: ListenMode, maxMs = 15000): {stop: () => void} {
+  const Ctor = mode === 'record' ? undefined : recognitionCtor();
+  const wantsRecorder = mode !== 'recognize';
   let stopped = false, finished = false;
   let stream: MediaStream | null = null;
   let recorder: MediaRecorder | null = null;
   let rec: Recognition | null = null;
-  let recDone = !Ctor, recorderDone = true, retried = false;
+  let recDone = !Ctor, recorderDone = true;
   let alternatives: string[] = [];
   let error = '';
   const chunks: Blob[] = [];
@@ -67,40 +81,30 @@ export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) =
     rec = new Ctor!();
     rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
     rec.onresult = e => { const first = e.results[0]; if (first) alternatives = Array.from(first, a => a.transcript.trim()).filter(Boolean); };
-    rec.onerror = e => {
-      // Android: o microfone pode não ser dividido com o gravador. Tenta de novo só com o reconhecimento.
-      if (e.error === 'audio-capture' && recorder && !retried) {
-        retried = true;
-        chunks.length = 0;
-        if (recorder.state !== 'inactive') { recorder.onstop = null; recorder.stop(); }
-        recorder = null; recorderDone = true; closeMic();
-        rec!.onend = null;
-        startRecognition();
-        return;
-      }
-      error = message(e.error);
-    };
+    rec.onerror = e => { error = `${message(e.error)} (código: ${e.error})`; };
     rec.onend = () => { recDone = true; stopRecorder(); finish(); };
     try { rec.start(); } catch { error = message(''); recDone = true; stopRecorder(); finish(); }
   };
 
   void (async () => {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({audio: true});
-    } catch {
-      finished = true;
-      cb.onError(message('not-allowed'));
-      return;
-    }
-    if (stopped) { closeMic(); return; }
-    try {
-      recorder = new MediaRecorder(stream);
-      recorderDone = false;
-      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      recorder.onstop = () => { recorderDone = true; finish(); };
-      recorder.start();
-    } catch {
-      recorder = null; recorderDone = true; closeMic();
+    if (wantsRecorder) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      } catch {
+        finished = true;
+        cb.onError(message('not-allowed'));
+        return;
+      }
+      if (stopped) { closeMic(); return; }
+      try {
+        recorder = new MediaRecorder(stream);
+        recorderDone = false;
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        recorder.onstop = () => { recorderDone = true; finish(); };
+        recorder.start();
+      } catch {
+        recorder = null; recorderDone = true; closeMic();
+      }
     }
     if (Ctor) startRecognition();
     else if (!recorder) { finished = true; cb.onError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }

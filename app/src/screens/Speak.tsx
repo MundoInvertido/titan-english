@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Mic, Square, Volume2} from 'lucide-react';
-import {askFeedback, listen, markSpeechNoticeSeen, saveAttempt, speechNoticeSeen, speechSupport, toWav, watchAttempts, type Attempt, type Feedback} from '../data/speech';
+import {askFeedback, listen, listenMode, markSpeechNoticeSeen, saveAttempt, speechNoticeSeen, speechSupport, toWav, watchAttempts, type Attempt, type Feedback} from '../data/speech';
 import {bestAlternative, normalizeWords} from '../domain/speech.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import type {Card} from '../data/cards';
@@ -10,7 +10,8 @@ interface Result {heard: string; score: number; words: {word: string; ok: boolea
 /** Ouvir, Falar e a nota da fala. Montado com `key={card.id}`: trocar de card desmonta e para tudo. */
 export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; onPlayCard: () => void}) {
   const support = useMemo(speechSupport, []);
-  const [phase, setPhase] = useState<'idle' | 'listening' | 'analyzing'>('idle');
+  const mode = useMemo(listenMode, []);
+  const [phase, setPhase] = useState<'idle' | 'listening' | 'recording' | 'analyzing'>('idle');
   const [result, setResult] = useState<Result | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -41,7 +42,7 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
   }
 
   function start() {
-    if (phase === 'listening') { control.current?.stop(); return; }
+    if (phase === 'listening' || phase === 'recording') { control.current?.stop(); return; }
     if (phase !== 'idle' || empty) return;
     if (!support.recognition && !support.recording) { setError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }
     markSpeechNoticeSeen();
@@ -61,7 +62,23 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
         }
       },
       onError: msg => { if (!alive.current) return; control.current = null; setPhase('idle'); setError(msg); }
-    });
+    }, mode);
+  }
+
+  /** No celular a nota vem só do reconhecimento; para a IA é preciso uma segunda fala, só gravada. */
+  function recordForAi() {
+    if (phase !== 'idle') return;
+    setError(''); setPhase('recording');
+    control.current = listen({
+      onDone: heard => {
+        if (!alive.current) return;
+        control.current = null;
+        setPhase('idle');
+        setBlob(heard.blob);
+        if (heard.blob) void explain(heard.blob, !result);
+      },
+      onError: msg => { if (!alive.current) return; control.current = null; setPhase('idle'); setError(msg); }
+    }, 'record');
   }
 
   useEffect(() => {
@@ -81,13 +98,15 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
     <>
       <div className="row">
         <button className="btn quiet" onClick={onPlayCard}>Ouvir</button>
-        <button className={`btn quiet${phase === 'listening' ? ' speech-live' : ''}`} onClick={start} disabled={empty || phase === 'analyzing'} aria-pressed={phase === 'listening'} title="Atalho F">
-          {phase === 'listening' ? <><Square size={14} aria-hidden="true" />Parar</> : <><Mic size={14} aria-hidden="true" />Falar</>}
+        <button className={`btn quiet${phase === 'listening' || phase === 'recording' ? ' speech-live' : ''}`} onClick={start} disabled={empty || phase === 'analyzing'} aria-pressed={phase === 'listening' || phase === 'recording'} title="Atalho F">
+          {phase === 'listening' || phase === 'recording' ? <><Square size={14} aria-hidden="true" />Parar</> : <><Mic size={14} aria-hidden="true" />Falar</>}
         </button>
         {blobUrl && phase === 'idle' && (
           <button className="btn quiet" onClick={() => void new Audio(blobUrl).play().catch(() => {})}><Volume2 size={14} aria-hidden="true" />Ouvir minha voz</button>
         )}
-        {blob && phase === 'idle' && !feedback && <button className="btn quiet" onClick={() => void explain(blob, !result)}>Por que errei?</button>}
+        {phase === 'idle' && !feedback && (blob || (result && mode === 'recognize' && support.recording)) && (
+          <button className="btn quiet" onClick={() => (blob ? void explain(blob, !result) : recordForAi())}>Por que errei?</button>
+        )}
       </div>
 
       {notice && (
@@ -98,6 +117,7 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
         </p>
       )}
       {phase === 'listening' && <p className="muted" role="status">Ouvindo… leia a frase em voz alta.</p>}
+      {phase === 'recording' && <p className="muted" role="status">Gravando para a IA… leia a frase de novo e toque em Parar.</p>}
       {phase === 'analyzing' && <p className="muted" role="status">Analisando a sua fala…</p>}
       {error && <p className="notice" role="alert">{error}</p>}
 
