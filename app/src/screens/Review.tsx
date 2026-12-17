@@ -4,6 +4,8 @@ import {answerCard, loadAudio, prefetchAudio, saveSettings, type AnswerKey, type
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
 import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
+import type {ProvidersDoc} from '../data/providers';
+import {Speak} from './Speak';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
 
@@ -32,7 +34,7 @@ function speak(card: Card) {
   speechSynthesis.speak(u);
 }
 
-export function Review({cards, reviews, settings, decks, deckId}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null}) {
+export function Review({cards, reviews, settings, decks, deckId, providers}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null; providers: ProvidersDoc}) {
   const deckTitle = deckId === null ? 'Todos os baralhos' : deckId === NO_DECK ? NO_DECK_TITLE : decks.find(d => d.id === deckId && !d.deleted)?.title;
   const [now, setNow] = useState(Date.now());
   const [shownId, setShownId] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function Review({cards, reviews, settings, decks, deckId}: {cards: Card[]
       {settings.onlyListen && !revealed
         ? <p className="muted">Ouça e tente entender a frase.</p>
         : <p className="en"><Marked text={card.front} /></p>}
-      <div className="row"><button className="btn quiet" onClick={() => playCard(card)}>Ouvir</button></div>
+      <Speak key={card.id} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} onPlayCard={() => playCard(card)} />
 
       {!revealed ? (
         <div style={{marginTop: 32}}><button className="btn primary" onClick={() => setRevealed(true)}>Mostrar resposta</button></div>

@@ -79,7 +79,7 @@ function Workspace({user}: {user: User}) {
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} />}
       {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} /></section>}
+      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} providers={providers} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
       {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /><Voice key={providers.voice ? 'voz' : 'sem-voz'} providers={providers} settings={settings} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}

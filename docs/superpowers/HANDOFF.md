@@ -57,7 +57,10 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   - controles em **pílulas flutuantes** no rodapé, no estilo de player do usuário: título, "Frase X de N", frase anterior/próxima, play coral, ✕, barra de progresso; embaixo ‹ parte › com %, alto-falante e engrenagem (velocidade 0,8–1,2× e Voz da OpenAI);
   - destaque da frase falada com `CSS.highlights`, e toque numa frase para pular.
 
+- **Falar** (spec `specs/2026-12-17-falar-pronuncia-design.md`, plano e ledger em `plans/2026-12-17-falar-pronuncia*`): na Revisão, botão **Falar** (tecla `F`) ao lado de **Ouvir**. O reconhecimento de voz do navegador dá a nota (% de palavras do alvo, `domain/speech.mjs`) com as palavras em verde/vermelho; **Ouvir minha voz**; **Por que errei?** manda o WAV 16 kHz ao Gemini (Firebase, depois chave) e mostra dicas; cada tentativa vai para `users/{uid}/speech` (fora do backup). A nota nunca mexe no agendamento. Tela em `screens/Speak.tsx`, dados em `data/speech.ts`.
+
 ## 6. Não verificado (importante)
+- **Falar:** microfone e reconhecimento reais no PC e no Android (o Android pode não dividir o microfone entre gravar e reconhecer; o código refaz só com o reconhecimento) e o Gemini aceitando o áudio no **Por que errei?**.
 - **Áudio:** a fila gerou áudio real pela OpenAI e o Gemini com chave respondeu 200, mas o formato WAV/PCM do Gemini gravado num card não foi conferido. ElevenLabs grátis não serve (402). **Ouvir no leitor** só foi testado numa prévia: falta testar com a voz real da OpenAI e no celular (tela bloqueada pode pausar).
 - A IA **real** devolvendo IPA, pronúncia e a marcação `**` no formato certo. Só foi vista com dados de exemplo; o usuário testou e disse que "deu certo", mas a qualidade da pronúncia foi criticada (letras estranhas), e o pedido foi endurecido em `867ab96` sem retestar.
 - Gravação real de **Criar cards** e **Descartar** no Firestore, e o card novo na Revisão.

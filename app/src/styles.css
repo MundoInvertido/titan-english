@@ -266,3 +266,14 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .voice-provider { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; display: grid; gap: 8px; min-width: 0; }
 .voice-provider .row { align-items: center; gap: 6px; }
 .voice-provider .prep-check { flex: 1; display: flex; gap: 8px; align-items: center; }
+
+/* Falar: nota da fala. As cores misturam com o texto para ficarem legíveis nos dois temas. */
+.speech-live { color: var(--danger); border-color: var(--danger); }
+.speech-note { font-size: .875rem; }
+.speech-result { margin-top: 16px; }
+.speech-score { font-size: 2rem; font-weight: 600; line-height: 1.1; margin: 0 0 4px; }
+.speech-score small { font-size: .875rem; font-weight: 400; }
+.speech-ok { color: color-mix(in srgb, var(--success) 75%, var(--text)); }
+.speech-miss { color: color-mix(in srgb, var(--danger) 75%, var(--text)); text-decoration: underline wavy; text-underline-offset: 4px; }
+.speech-tips { margin: 8px 0 0; padding-left: 20px; }
+.speech-tips li { margin-bottom: 4px; }

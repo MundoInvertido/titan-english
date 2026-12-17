@@ -1,0 +1,133 @@
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {Mic, Square, Volume2} from 'lucide-react';
+import {askFeedback, listen, markSpeechNoticeSeen, saveAttempt, speechNoticeSeen, speechSupport, toWav, watchAttempts, type Attempt, type Feedback} from '../data/speech';
+import {bestAlternative, normalizeWords} from '../domain/speech.mjs';
+import type {ProvidersDoc} from '../data/providers';
+import type {Card} from '../data/cards';
+
+interface Result {heard: string; score: number; words: {word: string; ok: boolean}[]; extra: string[]}
+
+/** Ouvir, Falar e a nota da fala. Montado com `key={card.id}`: trocar de card desmonta e para tudo. */
+export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; onPlayCard: () => void}) {
+  const support = useMemo(speechSupport, []);
+  const [phase, setPhase] = useState<'idle' | 'listening' | 'analyzing'>('idle');
+  const [result, setResult] = useState<Result | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [error, setError] = useState('');
+  const [notice] = useState(() => !speechNoticeSeen());
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const control = useRef<{stop: () => void} | null>(null);
+  const alive = useRef(true);
+  const empty = normalizeWords(card.front).length === 0;
+  const blobUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob]);
+
+  useEffect(() => () => { alive.current = false; control.current?.stop(); }, []);
+  useEffect(() => () => { if (blobUrl) URL.revokeObjectURL(blobUrl); }, [blobUrl]);
+  useEffect(() => (revealed ? watchAttempts(card.id, setAttempts) : undefined), [card.id, revealed]);
+
+  async function explain(audio: Blob, record: boolean) {
+    setPhase('analyzing'); setError('');
+    try {
+      const fb = await askFeedback(providers, await toWav(audio), card);
+      if (!alive.current) return;
+      setFeedback(fb);
+      if (record) saveAttempt(card.id, fb.score, 'ai');
+    } catch (e) {
+      if (alive.current) setError((e as Error).message || 'Não consegui analisar a fala.');
+    } finally {
+      if (alive.current) setPhase('idle');
+    }
+  }
+
+  function start() {
+    if (phase === 'listening') { control.current?.stop(); return; }
+    if (phase !== 'idle' || empty) return;
+    if (!support.recognition && !support.recording) { setError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }
+    markSpeechNoticeSeen();
+    setError(''); setResult(null); setFeedback(null); setBlob(null); setPhase('listening');
+    control.current = listen({
+      onDone: heard => {
+        if (!alive.current) return;
+        control.current = null;
+        setPhase('idle');
+        setBlob(heard.blob);
+        if (heard.alternatives.length) {
+          const r = bestAlternative(card.front, heard.alternatives) as Result;
+          setResult(r);
+          saveAttempt(card.id, r.score, 'browser');
+        } else if (heard.blob) {
+          void explain(heard.blob, true);
+        }
+      },
+      onError: msg => { if (!alive.current) return; control.current = null; setPhase('idle'); setError(msg); }
+    });
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); start(); }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+
+  const last = attempts.length ? attempts.reduce((a, b) => (b.at > a.at ? b : a)).score : 0;
+  const best = attempts.reduce((m, a) => Math.max(m, a.score), 0);
+  const misses = feedback?.words.filter(w => !w.ok) ?? [];
+
+  return (
+    <>
+      <div className="row">
+        <button className="btn quiet" onClick={onPlayCard}>Ouvir</button>
+        <button className={`btn quiet${phase === 'listening' ? ' speech-live' : ''}`} onClick={start} disabled={empty || phase === 'analyzing'} aria-pressed={phase === 'listening'} title="Atalho F">
+          {phase === 'listening' ? <><Square size={14} aria-hidden="true" />Parar</> : <><Mic size={14} aria-hidden="true" />Falar</>}
+        </button>
+        {blobUrl && phase === 'idle' && (
+          <button className="btn quiet" onClick={() => void new Audio(blobUrl).play().catch(() => {})}><Volume2 size={14} aria-hidden="true" />Ouvir minha voz</button>
+        )}
+        {blob && phase === 'idle' && !feedback && <button className="btn quiet" onClick={() => void explain(blob, !result)}>Por que errei?</button>}
+      </div>
+
+      {notice && (
+        <p className="muted speech-note">
+          {support.recognition
+            ? 'Ao tocar em Falar, a sua voz é enviada ao serviço de reconhecimento do navegador (o Google, no Chrome).'
+            : 'Este navegador não reconhece voz: a nota virá do Gemini e usa a cota de IA.'}
+        </p>
+      )}
+      {phase === 'listening' && <p className="muted" role="status">Ouvindo… leia a frase em voz alta.</p>}
+      {phase === 'analyzing' && <p className="muted" role="status">Analisando a sua fala…</p>}
+      {error && <p className="notice" role="alert">{error}</p>}
+
+      {result && (
+        <div className="speech-result" aria-live="polite">
+          <p className="speech-score">{result.score}%</p>
+          {!hideText && (
+            <p className="en speech-words">
+              {result.words.map((w, i) => <span key={i}><span className={w.ok ? 'speech-ok' : 'speech-miss'}>{w.word}</span>{' '}</span>)}
+            </p>
+          )}
+          {!hideText && <p className="muted">Ouvi: “{result.heard}”</p>}
+        </div>
+      )}
+
+      {feedback && (
+        <div className="speech-result" aria-live="polite">
+          <p className="speech-score">{feedback.score}% <small className="muted">pela IA</small></p>
+          {feedback.summary && <p>{feedback.summary}</p>}
+          {!hideText && misses.length > 0 && (
+            <ul className="speech-tips">
+              {misses.map((w, i) => (
+                <li key={i}><strong>{w.word}</strong>{w.heard && <> · soou “{w.heard}”</>}{w.tip && <> · diga <em>{w.tip}</em></>}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {revealed && attempts.length > 0 && <p className="muted">Última fala: {last}% · melhor: {best}%</p>}
+    </>
+  );
+}

@@ -187,11 +187,17 @@ export interface Attempt {cardId: string; score: number; method: 'browser' | 'ai
 const speechCol = () => collection(db, `users/${currentUid()}/speech`);
 
 export function saveAttempt(cardId: string, score: number, method: Attempt['method']): void {
-  acked(addDoc(speechCol(), {cardId, score, method, at: Date.now()})).catch(() => {});
+  try { acked(addDoc(speechCol(), {cardId, score, method, at: Date.now()})).catch(() => {}); } catch { /* sem login: não guarda */ }
 }
 
-export const watchAttempts = (cardId: string, cb: (a: Attempt[]) => void): Unsubscribe =>
-  onSnapshot(query(speechCol(), where('cardId', '==', cardId)), snap => cb(snap.docs.map(d => d.data() as Attempt)), () => cb([]));
+export function watchAttempts(cardId: string, cb: (a: Attempt[]) => void): Unsubscribe {
+  try {
+    return onSnapshot(query(speechCol(), where('cardId', '==', cardId)), snap => cb(snap.docs.map(d => d.data() as Attempt)), () => cb([]));
+  } catch {
+    cb([]);
+    return () => {};
+  }
+}
 
 const NOTICE_KEY = 'titan.speechNoticeSeen';
 export const speechNoticeSeen = (): boolean => localStorage.getItem(NOTICE_KEY) === '1';
