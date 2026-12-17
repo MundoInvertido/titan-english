@@ -71,6 +71,8 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - Memória do projeto: `D:\Users\nathanael.lacerda_pr\.claude\projects\D--Sites-titan\memory\` (índice em `MEMORY.md`; inclui visual do Titan Study e a regra de publicar correções).
 
 ## 9. Armadilhas conhecidas
+- **Cache do index.html:** até 17/12 o Firebase servia `/` com `max-age=3600`, e o usuário não via versões novas. Agora `/`, `/index.html`, `/registerSW.js` e `/manifest.webmanifest` vão com `no-cache` (`app/firebase.json`). O GitHub Pages ainda usa `max-age=600`.
+- **Voz (achados de 17/12, no site real):** a cota de 10 vozes/dia do Gemini no projeto já estava esgotada; o ElevenLabs grátis responde 402 pela API (agora conta como cota e pula o provedor); o Gemini com a chave do usuário respondeu 200. Erros de provedor pulam o provedor, não o card.
 - Gravações do Firestore só resolvem com confirmação do servidor; offline, `await` trava. Use `acked()` (em `data/texts.ts`). `createDeck` já trata isso.
 - Restauração de textos grandes grava as partes em lotes de 5.
 - Cada tela temporária de prévia sem login (`app/preview.html` + `app/src/preview.tsx`) deve ser apagada antes do commit.
