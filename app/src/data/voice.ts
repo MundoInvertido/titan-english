@@ -7,7 +7,7 @@ import type {ProvidersDoc} from './providers';
 import {VOICE_PROVIDERS, classifyStatus, pcmFrom, speechRequest, voiceName} from '../domain/voice.mjs';
 
 export type Outcome = 'quota' | 'key' | 'provider' | 'bad-audio' | 'other';
-export interface VoiceConfig {key?: string; baseUrl?: string; model?: string; voice?: string}
+export interface VoiceConfig {key?: string; baseUrl?: string; model?: string; voice?: string; instructions?: string}
 
 /** Erro com o tipo de resultado da fila. A mensagem é nossa: nunca repete o que o servidor disse (pode conter a chave). */
 export class VoiceError extends Error {

@@ -4,7 +4,7 @@ import {DEFAULT_VOICE, saveVoice, type ProvidersDoc, type VoiceSettings} from '.
 import type {Settings} from '../data/cards';
 import {synthesize, voiceConfig} from '../data/voice';
 import {lastVoiceError} from '../data/audio-queue';
-import {GEMINI_VOICES, VOICE_PROVIDERS, freshUsage, today, voiceName} from '../domain/voice.mjs';
+import {DEFAULT_INSTRUCTIONS, GEMINI_VOICES, OPENAI_TTS_MODELS, OPENAI_VOICES, VOICE_PROVIDERS, freshUsage, today, voiceName} from '../domain/voice.mjs';
 
 type Fields = VoiceSettings['configs'][string];
 
@@ -16,6 +16,7 @@ export function Voice({providers, settings}: {providers: ProvidersDoc; settings:
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [phrase, setPhrase] = useState('When the sunlight strikes raindrops in the air, they act as a prism and form a rainbow.');
   const usage = freshUsage(settings.voiceUsage, today(Date.now()));
 
   const used = (id: string) => order.includes(id);
@@ -38,7 +39,7 @@ export function Voice({providers, settings}: {providers: ProvidersDoc; settings:
   async function test(id: string) {
     setBusy(true); setError(''); setStatus('');
     try {
-      const mp3 = await synthesize(id, voiceConfig(draft(), id), 'This is a test.');
+      const mp3 = await synthesize(id, voiceConfig(draft(), id), phrase.trim() || 'This is a test.');
       await new Audio(`data:audio/mpeg;base64,${mp3}`).play().catch(() => {});
       setStatus(`Funcionou: ${Math.round(mp3.length * 0.75 / 1024)} KB.`);
     } catch (e) { setError((e as Error).message); }
@@ -50,6 +51,9 @@ export function Voice({providers, settings}: {providers: ProvidersDoc; settings:
   return (
     <form className="new-text" onSubmit={e => { e.preventDefault(); void save(); }}>
       <h2>Voz dos cards</h2>
+      <label>Frase de teste
+        <textarea rows={3} value={phrase} onChange={e => setPhrase(e.target.value)} />
+      </label>
       <p className="muted hint">Os cards novos ganham áudio sozinhos, com o app aberto, tentando os provedores marcados nesta ordem. Quando as cotas acabam, os cards usam a voz do navegador.</p>
       {VOICE_PROVIDERS.filter(p => used(p.id)).map(p => (
         <div key={p.id} className="stat"><span>Hoje: {p.label}</span><span>{usage.counts[p.id] ?? 0}{p.daily ? ` de ${p.daily}` : ''}{usage.exhausted.includes(p.id) ? ' (esgotado)' : ''}</span></div>
@@ -73,17 +77,29 @@ export function Voice({providers, settings}: {providers: ProvidersDoc; settings:
               {p.id === 'openai' && <label>Endereço (URL base)
                 <input type="url" value={c.baseUrl ?? ''} placeholder={p.baseUrl} onChange={e => set(p.id, {baseUrl: e.target.value})} />
               </label>}
-              <label>Modelo (vazio: usa o padrão)<input value={c.model ?? ''} placeholder={p.model} onChange={e => set(p.id, {model: e.target.value})} /></label>
+              <label>Modelo (vazio: usa o padrão)
+                <input list={`modelos-${p.id}`} value={c.model ?? ''} placeholder={p.model} onChange={e => set(p.id, {model: e.target.value})} />
+                {p.id === 'openai' && <datalist id="modelos-openai">{OPENAI_TTS_MODELS.map(m => <option key={m} value={m} />)}</datalist>}
+              </label>
               {p.id === 'firebase' || p.id === 'gemini'
                 ? <label>Nome da voz
                     <select value={voiceName(p.id, c.voice)} onChange={e => set(p.id, {voice: e.target.value})}>
                       {GEMINI_VOICES.map(v => <option key={v} value={v}>{v}</option>)}
                     </select>
                   </label>
+                : p.id === 'openai'
+                ? <label>Voz
+                    <select value={c.voice || p.voice} onChange={e => set(p.id, {voice: e.target.value})}>
+                      {OPENAI_VOICES.map(v => <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}</option>)}
+                    </select>
+                  </label>
                 : <label>ID da voz (não é a frase){p.id === 'elevenlabs' && ' — copie da biblioteca de vozes do ElevenLabs'}
                     <input value={c.voice ?? ''} placeholder={p.voice} onChange={e => set(p.id, {voice: e.target.value})} />
                   </label>}
-              <div className="row"><button type="button" className="btn quiet" disabled={busy} onClick={() => void test(p.id)}>{busy ? 'Aguarde…' : 'Testar (fala "This is a test.")'}</button></div>
+              {p.id === 'openai' && (c.model || p.model) === 'gpt-4o-mini-tts' && <label>Instruções de voz (tom e ritmo; vazio: o padrão abaixo)
+                <textarea rows={3} value={c.instructions ?? ''} placeholder={DEFAULT_INSTRUCTIONS} onChange={e => set(p.id, {instructions: e.target.value})} />
+              </label>}
+              <div className="row"><button type="button" className="btn quiet" disabled={busy} onClick={() => void test(p.id)}>{busy ? 'Aguarde…' : 'Testar com a frase acima'}</button></div>
             </>}
           </fieldset>
         );

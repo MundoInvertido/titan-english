@@ -9,6 +9,11 @@ export const VOICE_PROVIDERS = [
 const preset = id => VOICE_PROVIDERS.find(p => p.id === id);
 
 /** Vozes prontas do Gemini (nomes exatos; Kore, Zephyr, Puck e Charon testadas em 15/12). */
+export const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+export const OPENAI_TTS_MODELS = ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'];
+/** Instruções padrão (como no Aloud do usuário); só o gpt-4o-mini-tts as aceita. */
+export const DEFAULT_INSTRUCTIONS = 'Speak at the speed of someone teaching another person a new language. Speak in American English.';
+
 export const GEMINI_VOICES = ['Kore', 'Puck', 'Zephyr', 'Charon', 'Aoede', 'Fenrir', 'Leda', 'Orus'];
 
 /** Nome da voz a enviar: no Gemini só nomes da lista (senão Kore); nos outros, o texto digitado ou o padrão. */
@@ -45,7 +50,10 @@ export function speechRequest(id, config, text) {
   const base = (str(config.baseUrl) || p.baseUrl).replace(/\/+$/, '');
   return {
     url: `${base}/audio/speech`,
-    init: {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${key}`}, body: JSON.stringify({model, voice, input: text, response_format: 'mp3'})}
+    init: {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${key}`}, body: JSON.stringify({
+      model, voice, input: text, response_format: 'mp3',
+      ...(model === 'gpt-4o-mini-tts' ? {instructions: str(config.instructions) || DEFAULT_INSTRUCTIONS} : {})
+    })}
   };
 }
 

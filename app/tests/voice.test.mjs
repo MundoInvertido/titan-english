@@ -33,7 +33,7 @@ test('speechRequest do ElevenLabs e do OpenAI', () => {
   const o = speechRequest('openai', {key: 'K', baseUrl: 'https://api.openai.com/v1/', model: 'gpt-4o-mini-tts', voice: 'alloy'}, 'Hi.');
   assert.equal(o.url, 'https://api.openai.com/v1/audio/speech');
   assert.equal(o.init.headers.Authorization, 'Bearer K');
-  assert.deepEqual(JSON.parse(o.init.body), {model: 'gpt-4o-mini-tts', voice: 'alloy', input: 'Hi.', response_format: 'mp3'});
+  assert.deepEqual(JSON.parse(o.init.body), {model: 'gpt-4o-mini-tts', voice: 'alloy', input: 'Hi.', response_format: 'mp3', instructions: 'Speak at the speed of someone teaching another person a new language. Speak in American English.'});
   for (const r of [e, o]) assert.ok(!r.url.includes('K?') && !r.url.includes('key='));
 });
 
@@ -178,4 +178,19 @@ test('voiceName do Gemini aceita só nomes da lista e cai em Kore', () => {
 test('speechRequest do Gemini não envia nome de voz inválido', () => {
   const body = JSON.parse(speechRequest('gemini', {key: 'K', voice: 'hi, im fine'}, 'Hi.').init.body);
   assert.equal(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Kore');
+});
+
+import {OPENAI_VOICES, OPENAI_TTS_MODELS, DEFAULT_INSTRUCTIONS} from '../src/domain/voice.mjs';
+
+test('listas da OpenAI como no Aloud', () => {
+  assert.ok(OPENAI_VOICES.includes('ballad') && OPENAI_VOICES.includes('alloy'));
+  assert.deepEqual(OPENAI_TTS_MODELS, ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd']);
+  assert.match(DEFAULT_INSTRUCTIONS, /teaching another person a new language/);
+});
+
+test('speechRequest da OpenAI manda instruções só no gpt-4o-mini-tts, com padrão quando vazio', () => {
+  const body = c => JSON.parse(speechRequest('openai', {key: 'K', ...c}, 'Hi.').init.body);
+  assert.equal(body({model: 'gpt-4o-mini-tts', instructions: 'Slowly.'}).instructions, 'Slowly.');
+  assert.equal(body({model: 'gpt-4o-mini-tts'}).instructions, DEFAULT_INSTRUCTIONS);
+  assert.equal(body({model: 'tts-1', instructions: 'Slowly.'}).instructions, undefined);
 });

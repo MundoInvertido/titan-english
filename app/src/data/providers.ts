@@ -3,7 +3,7 @@ import {db, currentUid} from '../firebase';
 import {acked} from './texts';
 
 export interface ProviderConfig {key?: string; baseUrl?: string; model?: string}
-export interface VoiceSettings {order: string[]; configs: Record<string, {key?: string; baseUrl?: string; model?: string; voice?: string}>}
+export interface VoiceSettings {order: string[]; configs: Record<string, {key?: string; baseUrl?: string; model?: string; voice?: string; instructions?: string}>}
 export interface ProvidersDoc {llm: string; order?: string[]; configs: Record<string, ProviderConfig>; voice?: VoiceSettings; updatedAt: number}
 export const DEFAULT_VOICE: VoiceSettings = {order: ['firebase'], configs: {}};
 export const DEFAULT_PROVIDERS: ProvidersDoc = {llm: 'firebase', configs: {}, updatedAt: 0};
@@ -24,6 +24,6 @@ export const clearKeys = (): Promise<void | void> => acked(setDoc(providersDoc()
 
 /** Grava a ordem e os campos dos provedores de voz (as chaves ficam junto das outras, fora do backup). */
 export function saveVoice(voice: VoiceSettings): Promise<void | void> {
-  const configs = Object.fromEntries(Object.entries(voice.configs).map(([id, c]) => [id, {key: c.key?.trim() ?? '', baseUrl: c.baseUrl?.trim() ?? '', model: c.model?.trim() ?? '', voice: c.voice?.trim() ?? ''}]));
+  const configs = Object.fromEntries(Object.entries(voice.configs).map(([id, c]) => [id, {key: c.key?.trim() ?? '', baseUrl: c.baseUrl?.trim() ?? '', model: c.model?.trim() ?? '', voice: c.voice?.trim() ?? '', instructions: c.instructions?.trim() ?? ''}]));
   return acked(setDoc(providersDoc(), {voice: {order: voice.order, configs}, updatedAt: Date.now()}, {merge: true}));
 }
