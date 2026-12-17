@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {isPending, sentenceOf, markExpression, cardId, buildCards} from '../src/domain/prepare.mjs';
+
+const h = {id: 'h1', text: 'put on an act', context: 'It was late. He tends to Put On An Act at parties! Nobody cared.', translation: 'fingir', pronunciation: 'pút on an ékt', ipa: '/pʊt/'};
+const ctx = {deckId: 'd1', title: 'Texto1', now: 5};
+
+test('isPending: só grifos sem card, sem descarte e não apagados', () => {
+  assert.equal(isPending({}), true);
+  assert.equal(isPending({prepared: ['a']}), false);
+  assert.equal(isPending({dismissed: true}), false);
+  assert.equal(isPending({deleted: true}), false);
+  assert.equal(isPending({prepared: []}), true);
+});
+
+test('sentenceOf acha a frase da expressão sem diferenciar maiúsculas', () => {
+  assert.equal(sentenceOf(h.context, h.text), 'He tends to Put On An Act at parties!');
+});
+
+test('sentenceOf cai no contexto cortado quando a expressão não aparece', () => {
+  assert.equal(sentenceOf('abc. def.', 'zzz'), 'abc. def.');
+  assert.equal(sentenceOf('x'.repeat(500), 'zzz').length, 300);
+});
+
+test('markExpression marca a primeira ocorrência e tolera ausência', () => {
+  assert.equal(markExpression('He Put On An Act.', 'put on an act'), 'He **Put On An Act**.');
+  assert.equal(markExpression('Nothing here.', 'rough'), 'Nothing here.');
+  assert.equal(markExpression('A (b) c', '(b)'), 'A **(b)** c');
+});
+
+test('cardId é estável e ignora caixa e espaços extras', () => {
+  assert.equal(cardId('h1', 'He  ran.'), cardId('h1', ' he ran. '));
+  assert.notEqual(cardId('h1', 'He ran.'), cardId('h1', 'He walked.'));
+  assert.notEqual(cardId('h1', 'He ran.'), cardId('h2', 'He ran.'));
+});
+
+test('buildCards monta cards completos e descarta vazios e duplicados', () => {
+  const cards = buildCards(h, [
+    {en: 'He tends to put on an act.', pt: 'fingir'},
+    {en: '  ', pt: 'x'},
+    {en: 'Stop it.', pt: ''},
+    {en: 'he tends to put on an act.', pt: 'fingir'}
+  ], ctx);
+  assert.equal(cards.length, 1);
+  const c = cards[0];
+  assert.equal(c.front, 'He tends to **put on an act**.');
+  assert.equal(c.back, 'fingir');
+  assert.equal(c.expression, 'put on an act');
+  assert.equal(c.pronunciation, 'pút on an ékt');
+  assert.equal(c.ipa, '/pʊt/');
+  assert.equal(c.source, 'Texto: Texto1');
+  assert.equal(c.deckId, 'd1');
+  assert.equal(c.audio, false);
+  assert.equal(c.deleted, false);
+  assert.equal(c.createdAt, 5);
+  assert.equal(c.id, cardId('h1', 'He tends to put on an act.'));
+});
+
+test('buildCards sem pronúncia usa vazio', () => {
+  const [c] = buildCards({id: 'h2', text: 'x'}, [{en: 'x y', pt: 'z'}], ctx);
+  assert.equal(c.pronunciation, '');
+  assert.equal(c.ipa, '');
+});
