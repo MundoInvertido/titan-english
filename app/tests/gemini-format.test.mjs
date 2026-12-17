@@ -44,7 +44,7 @@ test('buildTranslationPrompt pede pronúncia e IPA', () => {
   assert.ok(p.includes('pronunciation') && p.includes('ipa'));
 });
 
-import {buildMoreExamplesPrompt, parseExamples, buildPronunciationPrompt, parsePronunciation, buildAnnotatePrompt, parseAnnotations} from '../src/domain/gemini-format.mjs';
+import {cleanPron, buildMoreExamplesPrompt, parseExamples, buildPronunciationPrompt, parsePronunciation, buildAnnotatePrompt, parseAnnotations} from '../src/domain/gemini-format.mjs';
 
 test('buildMoreExamplesPrompt cita expressão, contexto e frases a evitar', () => {
   const p = buildMoreExamplesPrompt('rough', 'The sea was rough.', ['It was rough.', 'A rough day.']);
@@ -107,4 +107,27 @@ test('parseTranslation guarda IPA e destaque do exemplo', () => {
   const out = parseTranslation(JSON.stringify({translation: 'x', examples: [{en: 'It is rough.', pt: 'É **difícil**.', pron: 'it iz ráf', ipa: '/ɪt ɪz rʌf/'}]}));
   assert.equal(out.examples[0].ipa, '/ɪt ɪz rʌf/');
   assert.equal(out.examples[0].pt, 'É **difícil**.');
+});
+
+test('cleanPron aceita só letras e acentos do português', () => {
+  assert.equal(cleanPron('uatéver difarent mins'), 'uatéver difarent mins');
+  assert.equal(cleanPron("dei ól tend tu dis end."), 'dei ól tend tu dis end.');
+  assert.equal(cleanPron('xi ʎɪcáidəd tu implói'), '');
+  assert.equal(cleanPron('uétivär difãrãt'), '');
+  assert.equal(cleanPron('ˈimplói'), '');
+  assert.equal(cleanPron(''), '');
+});
+
+test('as leituras descartam pronúncia com símbolos fora do português', () => {
+  const ex = JSON.parse(JSON.stringify({translation: 'x', examples: [{en: 'a', pt: 'b', pron: 'ʎɪ bad', ipa: '/a/'}, {en: 'c', pt: 'd', pron: 'si dói'}]}));
+  const out = parseTranslation(JSON.stringify(ex));
+  assert.equal(out.examples[0].pron, '');
+  assert.equal(out.examples[1].pron, 'si dói');
+  assert.equal(parseAnnotations(JSON.stringify({items: [{pt: 'a', pron: 'ɪ', ipa: '/a/'}]}), 1)[0].pron, '');
+});
+
+test('os pedidos proíbem símbolos do IPA na pronúncia e dão exemplo', () => {
+  for (const p of [buildTranslationPrompt('rough', 'x'), buildMoreExamplesPrompt('rough', 'x', []), buildAnnotatePrompt('rough', ['a'])]) {
+    assert.ok(p.includes('SOMENTE letras e acentos do português') && p.includes('uatéver'), p);
+  }
 });

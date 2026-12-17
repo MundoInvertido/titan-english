@@ -2,6 +2,12 @@
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** IPA entre barras para exibir; mantém colchetes e barras que já existem. */
+export const withSlashes = ipa => {
+  const v = String(ipa ?? '').trim();
+  return !v || /^[/[]/.test(v) ? v : `/${v}/`;
+};
+
 export const isPending = h => !h.deleted && !h.dismissed && !(h.prepared?.length);
 
 /** Frase de `context` que contém `text` (sem diferenciar maiúsculas); senão o contexto cortado a 300. */
@@ -40,7 +46,7 @@ export function buildCards(h, items, {deckId, title, now}) {
     seen.add(id);
     cards.push({
       id, expression: h.text, front: markExpression(en, h.text), back: pt,
-      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: String(item.ipa ?? '').trim() || h.ipa || '', notes: '', source: `Texto: ${title}`,
+      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: '', source: `Texto: ${title}`,
       deckId, audio: false, deleted: false, createdAt: now, updatedAt: now
     });
   }

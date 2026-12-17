@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isPending, sentenceOf, markExpression, cardId, buildCards} from '../src/domain/prepare.mjs';
+import {withSlashes, isPending, sentenceOf, markExpression, cardId, buildCards} from '../src/domain/prepare.mjs';
 
 const h = {id: 'h1', text: 'put on an act', context: 'It was late. He tends to Put On An Act at parties! Nobody cared.', translation: 'fingir', pronunciation: 'pút on an ékt', ipa: '/pʊt/'};
 const ctx = {deckId: 'd1', title: 'Texto1', now: 5};
@@ -72,4 +72,16 @@ test('buildCards usa o IPA da frase e cai no da expressão quando falta', () => 
   const cards = buildCards(h, [{en: 'A put on an act.', pt: 'a', ipa: '/a pʊt/'}, {en: 'B put on an act.', pt: 'b'}], ctx);
   assert.equal(cards[0].ipa, '/a pʊt/');
   assert.equal(cards[1].ipa, '/pʊt/');
+});
+
+test('withSlashes põe barras no IPA sem mexer no que já as tem', () => {
+  assert.equal(withSlashes('rʌf'), '/rʌf/');
+  assert.equal(withSlashes(' /rʌf/ '), '/rʌf/');
+  assert.equal(withSlashes('[rʌf]'), '[rʌf]');
+  assert.equal(withSlashes(''), '');
+});
+
+test('buildCards grava o IPA com barras', () => {
+  const [c] = buildCards(h, [{en: 'x put on an act', pt: 'y', ipa: 'pʊt'}], ctx);
+  assert.equal(c.ipa, '/pʊt/');
 });

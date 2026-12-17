@@ -216,6 +216,10 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .prep-rows li.on { opacity: 1; }
 .prep-check { padding-top: 10px; }
 .prep-fields { flex: 1; display: grid; gap: 4px; }
+.prep-lab { display: grid; grid-template-columns: 84px 1fr; align-items: start; gap: 8px; }
+.prep-lab > span { font-size: .78rem; color: var(--muted); padding-top: 11px; }
+.prep-fields textarea { padding: 9px 12px; border: 1px solid transparent; background: var(--surface-raised); border-radius: var(--control-radius); width: 100%; resize: vertical; font: inherit; color: inherit; }
+.prep-fields textarea:focus-visible { border-color: var(--accent); outline: none; }
 .prep-fields input { padding: 9px 12px; border: 1px solid transparent; background: var(--surface-raised); border-radius: var(--control-radius); width: 100%; }
 .prep-fields input:focus-visible { border-color: var(--accent); outline: none; }
 @media (max-width: 640px) { .prep-pron { grid-template-columns: 1fr; } }

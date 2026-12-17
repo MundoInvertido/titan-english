@@ -1,3 +1,4 @@
+import {withSlashes} from '../domain/prepare.mjs';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {answerCard, loadAudio, prefetchAudio, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
@@ -102,7 +103,7 @@ export function Review({cards, reviews, settings, decks, deckId}: {cards: Card[]
         <>
           <hr />
           {settings.onlyListen && <p className="en"><Marked text={card.front} /></p>}
-          {card.ipa && <p className="muted">{card.ipa}</p>}
+          {card.ipa && <p className="muted">{withSlashes(card.ipa)}</p>}
           {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
           <p className="pt"><Marked text={card.back} /></p>
           {card.notes && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.notes} /></p>}
