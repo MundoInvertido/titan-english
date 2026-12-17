@@ -56,7 +56,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 
 ## 7. Próximos passos (ordem sugerida)
 1. **Testar o áudio ao vivo:** criar cards no Preparar, esperar a fila (até 1 min por card), ouvir na Revisão, conferir o contador em Ajustes > Voz e o aviso nos baralhos.
-2. **Modelo por tarefa (Parte 2)**: esboço na seção 6 do spec `2026-12-17-gerar-frases-audio-design.md`; falta o desenho próprio e a aprovação.
+2. **IA de texto com lista de reserva: feito** (spec `specs/2026-12-17-modelo-por-tarefa-design.md`, plano e ledger `plans/2026-12-17-ia-lista-reserva*`). Grifar e Gerar frases tentam `settings/providers.order` em ordem (`runChain` em `domain/providers.mjs`); a pronúncia ficou sem modelo próprio, por decisão do usuário. Não testado com chaves reais.
 3. **Ler o texto em voz alta no leitor** (voz do navegador, destaque da frase). Edge TTS descartado: no navegador só funciona dentro do Edge.
 4. **Vídeos** (legendas/transcrição como texto + baralho por vídeo) e **Biblioteca**; subbaralhos depois.
 5. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (ainda não reflete baralhos, leitor e Preparar).
