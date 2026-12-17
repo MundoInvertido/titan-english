@@ -4,7 +4,7 @@ import {DEFAULT_VOICE, saveVoice, type ProvidersDoc, type VoiceSettings} from '.
 import type {Settings} from '../data/cards';
 import {synthesize, voiceConfig} from '../data/voice';
 import {lastVoiceError} from '../data/audio-queue';
-import {VOICE_PROVIDERS, freshUsage, today} from '../domain/voice.mjs';
+import {GEMINI_VOICES, VOICE_PROVIDERS, freshUsage, today, voiceName} from '../domain/voice.mjs';
 
 type Fields = VoiceSettings['configs'][string];
 
@@ -71,9 +71,17 @@ export function Voice({providers, settings}: {providers: ProvidersDoc; settings:
               {p.id === 'openai' && <label>Endereço (URL base)
                 <input type="url" value={c.baseUrl ?? ''} placeholder={p.baseUrl} onChange={e => set(p.id, {baseUrl: e.target.value})} />
               </label>}
-              <label>Modelo<input value={c.model ?? ''} placeholder={p.model} onChange={e => set(p.id, {model: e.target.value})} /></label>
-              <label>Voz<input value={c.voice ?? ''} placeholder={p.voice} onChange={e => set(p.id, {voice: e.target.value})} /></label>
-              <div className="row"><button type="button" className="btn quiet" disabled={busy} onClick={() => void test(p.id)}>{busy ? 'Aguarde…' : 'Testar'}</button></div>
+              <label>Modelo (vazio: usa o padrão)<input value={c.model ?? ''} placeholder={p.model} onChange={e => set(p.id, {model: e.target.value})} /></label>
+              {p.id === 'firebase' || p.id === 'gemini'
+                ? <label>Nome da voz
+                    <select value={voiceName(p.id, c.voice)} onChange={e => set(p.id, {voice: e.target.value})}>
+                      {GEMINI_VOICES.map(v => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                  </label>
+                : <label>ID da voz (não é a frase){p.id === 'elevenlabs' && ' — copie da biblioteca de vozes do ElevenLabs'}
+                    <input value={c.voice ?? ''} placeholder={p.voice} onChange={e => set(p.id, {voice: e.target.value})} />
+                  </label>}
+              <div className="row"><button type="button" className="btn quiet" disabled={busy} onClick={() => void test(p.id)}>{busy ? 'Aguarde…' : 'Testar (fala "This is a test.")'}</button></div>
             </>}
           </fieldset>
         );

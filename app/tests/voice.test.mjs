@@ -157,3 +157,19 @@ import {pendingAudioCount} from '../src/domain/voice.mjs';
 test('pendingAudioCount conta só cards vivos aguardando áudio', () => {
   assert.equal(pendingAudioCount([card('c1'), card('c2', {audio: true}), card('c3', {deleted: true}), card('c4', {audioPending: false})]), 1);
 });
+
+import {GEMINI_VOICES, voiceName} from '../src/domain/voice.mjs';
+
+test('voiceName do Gemini aceita só nomes da lista e cai em Kore', () => {
+  assert.ok(GEMINI_VOICES.includes('Kore') && GEMINI_VOICES.includes('Puck'));
+  assert.equal(voiceName('firebase', 'Puck'), 'Puck');
+  assert.equal(voiceName('firebase', 'hi, im fine'), 'Kore');
+  assert.equal(voiceName('gemini', ''), 'Kore');
+  assert.equal(voiceName('elevenlabs', ''), '21m00Tcm4TlvDq8ikWAM');
+  assert.equal(voiceName('elevenlabs', ' abc '), 'abc');
+});
+
+test('speechRequest do Gemini não envia nome de voz inválido', () => {
+  const body = JSON.parse(speechRequest('gemini', {key: 'K', voice: 'hi, im fine'}, 'Hi.').init.body);
+  assert.equal(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Kore');
+});

@@ -7,6 +7,16 @@ export const VOICE_PROVIDERS = [
 ];
 
 const preset = id => VOICE_PROVIDERS.find(p => p.id === id);
+
+/** Vozes prontas do Gemini (nomes exatos; Kore, Zephyr, Puck e Charon testadas em 15/12). */
+export const GEMINI_VOICES = ['Kore', 'Puck', 'Zephyr', 'Charon', 'Aoede', 'Fenrir', 'Leda', 'Orus'];
+
+/** Nome da voz a enviar: no Gemini só nomes da lista (senão Kore); nos outros, o texto digitado ou o padrão. */
+export function voiceName(id, value) {
+  const v = String(value ?? '').trim();
+  if (id === 'firebase' || id === 'gemini') return GEMINI_VOICES.includes(v) ? v : 'Kore';
+  return v || preset(id)?.voice || '';
+}
 const str = v => String(v ?? '').trim();
 
 /** Texto falado: a frente sem ** e com espaços normalizados. */
@@ -20,7 +30,7 @@ export function speechRequest(id, config, text) {
   const key = str(config?.key);
   if (!key) throw new Error(`Cole a chave de ${p.label}.`);
   const model = str(config.model) || p.model;
-  const voice = str(config.voice) || p.voice;
+  const voice = voiceName(id, config.voice);
   if (id === 'gemini') return {
     url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     init: {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify({

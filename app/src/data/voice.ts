@@ -4,7 +4,7 @@ import {app, db} from '../firebase';
 import {audioDoc, cardsCol} from './cards';
 import {acked} from './texts';
 import type {ProvidersDoc} from './providers';
-import {VOICE_PROVIDERS, classifyStatus, pcmFrom, speechRequest} from '../domain/voice.mjs';
+import {VOICE_PROVIDERS, classifyStatus, pcmFrom, speechRequest, voiceName} from '../domain/voice.mjs';
 
 export type Outcome = 'quota' | 'key' | 'bad-audio' | 'other';
 export interface VoiceConfig {key?: string; baseUrl?: string; model?: string; voice?: string}
@@ -56,7 +56,7 @@ async function viaFirebase(config: VoiceConfig, text: string): Promise<Uint8Arra
       model: config.model?.trim() || preset.model,
       generationConfig: {
         responseModalities: [ResponseModality.AUDIO],
-        speechConfig: {voiceConfig: {prebuiltVoiceConfig: {voiceName: config.voice?.trim() || preset.voice}}}
+        speechConfig: {voiceConfig: {prebuiltVoiceConfig: {voiceName: voiceName('firebase', config.voice)}}}
       }
     });
     const {response} = await model.generateContent(text);
