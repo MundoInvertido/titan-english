@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chunkLines, buildPolishPrompt, parsePolish, wordsOf, sameWords, acceptable, rawParagraphs, timesFor, assemble} from '../src/domain/video-text.mjs';
+import {chunkLines, buildPolishPrompt, parsePolish, wordsOf, sameWords, acceptable, rawParagraphs, assemble} from '../src/domain/video-text.mjs';
 
 const L = texts => texts.map((text, i) => ({start: i * 5, text}));
 
@@ -41,17 +41,11 @@ test('reserva: uma frase por linha, parágrafos de 5', () => {
   assert.deepEqual(r[1], [{line: 15, text: 'f'}]);
 });
 
-test('timesFor dá um tempo para cada frase do leitor, mesmo com divisão diferente', () => {
-  const lines = [{start: 0, text: ''}, {start: 5, text: ''}, {start: 9, text: ''}];
-  assert.deepEqual(timesFor([{line: 0, text: 'Hello there. How are you?'}, {line: 2, text: 'Fine.'}], lines), [0, 0, 9]);
-  assert.deepEqual(timesFor([{line: 0, text: 'One'}, {line: 1, text: 'sentence split.'}], lines), [0]);
-});
-
 test('assemble junta frases em parágrafos e alinha os tempos', () => {
-  const lines = [{start: 0, text: 'hello there how are you'}, {start: 5, text: 'x'}, {start: 9, text: 'fine'}];
+  const lines = [{start: 0, text: 'hello there how are you'}, {start: 9, text: 'fine'}];
   const {parts, times} = assemble(lines, [[[{line: 0, text: 'Hello there. How are you?'}, {line: 2, text: 'Fine.'}]]]);
   assert.deepEqual(parts, [['Hello there. How are you? Fine.']]);
-  assert.deepEqual(times, [[{t: [0, 0, 9]}]]);
+  assert.deepEqual(times, [[{t: [0, 3.6, 9]}]]);
 });
 
 import {sentenceRange, videoMomentFor, sentenceAtTime} from '../src/domain/video-text.mjs';
@@ -79,4 +73,17 @@ test('sentenceAtTime acha a frase que está tocando', () => {
   assert.deepEqual(sentenceAtTime(T, 16), {part: 1, para: 0, index: 0});
   assert.deepEqual(sentenceAtTime(T, 0), {part: 0, para: 0, index: 0});
   assert.equal(sentenceAtTime([null], 3), null);
+});
+
+import {wordClock} from '../src/domain/video-text.mjs';
+
+test('wordClock reparte o tempo da linha entre as palavras', () => {
+  const clock = wordClock([{start: 10, text: 'eternity. So I plead'}, {start: 14, text: 'Look to Jesus.'}]);
+  assert.deepEqual(clock, [10, 11, 12, 13, 14, 14.4, 14.8]);
+});
+
+test('assemble dá a cada frase o tempo da sua primeira palavra, não o início da linha', () => {
+  const lines = [{start: 10, text: 'from all eternity so i plead'}, {start: 16, text: 'look to jesus'}];
+  const {times} = assemble(lines, [[[{line: 0, text: 'From all eternity.'}, {line: 0, text: 'So I plead.'}, {line: 1, text: 'Look to Jesus.'}]]]);
+  assert.deepEqual(times, [[{t: [10, 13, 16]}]]);
 });

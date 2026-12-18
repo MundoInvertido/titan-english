@@ -79,6 +79,7 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [pauseVideo, setPauseVideo] = useState(0);
   const videoNow = useRef(0);
+  const jumpTimer = useRef<number | undefined>(undefined);
   const [part, setPart] = useState(text.readPos?.part ?? 0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [crossed, setCrossed] = useState(false);
@@ -164,8 +165,13 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
     const para = Number(hit.para.dataset.para);
     const sent = sentenceAt(sents[part]?.[para] ?? [], hit.offset);
     if (sent < 0) return;
-    if (video) playSentence(part, para, sent, looping);
-    else player.current?.play({part, para, sent});
+    if (!video) { player.current?.play({part, para, sent}); return; }
+    // Espera o duplo clique: se o toque virou seleção (para grifar), o vídeo não se mexe.
+    if (e.detail > 1) { clearTimeout(jumpTimer.current); return; }
+    clearTimeout(jumpTimer.current);
+    jumpTimer.current = window.setTimeout(() => {
+      if (getSelection()?.isCollapsed !== false) playSentence(part, para, sent, looping);
+    }, 350);
   }
 
   function playSentence(pt: number, para: number, sent: number, loop: boolean) {

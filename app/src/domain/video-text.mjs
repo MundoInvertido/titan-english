@@ -63,24 +63,31 @@ export function rawParagraphs(chunk) {
   return out;
 }
 
-/** Um tempo para cada frase do leitor (splitSentences): o da frase da IA onde ela começa. */
-export function timesFor(sentences, lines) {
-  const starts = [];
-  let pos = 0;
-  for (const s of sentences) { starts.push(pos); pos += s.text.length + 1; }
-  const paragraph = sentences.map(s => s.text).join(' ');
-  return splitSentences(paragraph).map(r => {
-    let k = 0;
-    while (k + 1 < starts.length && starts[k + 1] <= r.start) k++;
-    return lines[sentences[k].line]?.start ?? 0;
+/** Segundo de cada palavra da legenda: o tempo da linha repartido entre as palavras dela (última linha: 0,4 s por palavra). */
+export function wordClock(lines) {
+  const out = [];
+  lines.forEach((l, i) => {
+    const words = wordsOf(l.text);
+    const next = lines[i + 1]?.start;
+    const dur = next !== undefined && next > l.start ? next - l.start : words.length * 0.4;
+    words.forEach((_, k) => out.push(Math.round((l.start + (dur * k) / words.length) * 100) / 100));
   });
+  return out;
 }
 
-/** Junta os pedaços ajustados em partes do leitor, com os tempos alinhados por parágrafo. */
+/**
+ * Junta os pedaços ajustados em partes do leitor. Cada frase do leitor (splitSentences) ganha o segundo da sua
+ * primeira palavra — as palavras são as mesmas da legenda (conferidas), então a contagem bate.
+ */
 export function assemble(lines, polished) {
-  const paragraphs = polished.flat();
-  const texts = paragraphs.map(p => p.map(s => s.text).join(' '));
-  const all = paragraphs.map(p => ({t: timesFor(p, lines)}));
+  const clock = wordClock(lines);
+  const texts = polished.flat().map(p => p.map(s => s.text).join(' '));
+  let count = 0;
+  const all = texts.map(text => {
+    const t = splitSentences(text).map(r => clock[Math.min(count + wordsOf(text.slice(0, r.start)).length, clock.length - 1)] ?? 0);
+    count += wordsOf(text).length;
+    return {t};
+  });
   const parts = splitParts(texts);
   let k = 0;
   const times = parts.map(part => { const slice = all.slice(k, k + part.length); k += part.length; return slice; });

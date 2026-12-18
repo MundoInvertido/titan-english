@@ -29,3 +29,9 @@ Final review: self-review (sem subagentes, regra do projeto).
 Final: fixed Ouvir no vídeo voltava ao começo a cada 30 s (pedido recriado a cada redesenho da Revisão) — pedido fixo em useState; sem teste automático (componente), tsc e suíte 207/207.
 Final: minor (deferred): frase cortada na divisa de dois pedaços de 150 linhas vira dois parágrafos (visto no sermão: "published a" / "mediocre poem").
 Final: minor (deferred): colar a transcrição não foi testado na prévia.
+Final: site real (após publicar 7598915): grifo "Jesus" no sermão → card "Look to Jesus." no baralho do vídeo → Ouvir no vídeo tocou e parou sozinho. Dois achados no teste:
+Final: fixed tempo da frase cedo demais (todas as frases de uma linha da legenda ganhavam o início da linha; o card tocou ~10 s antes) — wordClock reparte o tempo da linha entre as palavras e assemble usa a primeira palavra de cada frase; testes "wordClock reparte…" e "assemble dá a cada frase…" RED→GREEN, suíte 208/208.
+Final: Ruling: timesFor saiu (substituído por wordClock + assemble) e o teste antigo de assemble ganhou dados coerentes (as palavras da legenda iguais às do texto) — custo: nenhum.
+Final: fixed duplo clique para selecionar fazia o vídeo pular — o pulo espera 350 ms e desiste se o toque virou seleção; sem teste automático (componente).
+Final: minor (deferred): o sermão adicionado no teste guarda os tempos antigos (por linha); adicioná-lo de novo dá tempos melhores.
+Final: minor (deferred): na Revisão, a caixa "Dicas de pronúncia" apareceu duas vezes depois de abrir Ouvir no vídeo (não investigado; pode ser do CardTips).
