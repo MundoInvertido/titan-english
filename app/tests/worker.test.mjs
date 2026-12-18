@@ -39,11 +39,11 @@ test('pedido direto falha e a biblioteca socorre', async () => {
 });
 
 test('os dois falham: 502', async () => {
-  const r = await handle(req('JHdB1dYAteA'), {fetch: fakeFetch([], true), library: noLibrary});
+  const r = await handle(req('JHdB1dYAteA'), {fetch: fakeFetch([], true), library: noLibrary, pause: 0});
   assert.equal(r.status, 502);
   const body = await r.json();
   assert.match(body.error, /cole a transcrição/);
-  assert.match(body.detail, /direto: rede \| biblioteca: sem biblioteca/);
+  assert.match(body.detail, /6 tentativas; direto: rede \| biblioteca: sem biblioteca/);
 });
 
 test('origem fora da lista: 403; id inválido: 400; preflight', async () => {
@@ -56,4 +56,23 @@ test('origem fora da lista: 403; id inválido: 400; preflight', async () => {
   const pre = await handle(req('JHdB1dYAteA', 'https://mundoinvertido.github.io', 'OPTIONS'), deps);
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('access-control-allow-origin'), 'https://mundoinvertido.github.io');
+});
+
+test('YouTube recusa as primeiras vezes: o servidor tenta de novo e entrega', async () => {
+  let calls = 0;
+  const flaky = async url => {
+    if (String(url).includes('/player') && ++calls < 4) return json({playabilityStatus: {status: 'LOGIN_REQUIRED', reason: 'bot'}});
+    return fakeFetch([{languageCode: 'en', baseUrl: 'https://yt/t?x=1'}])(url);
+  };
+  const r = await handle(req('JHdB1dYAteA'), {fetch: flaky, library: noLibrary, tries: 6, pause: 0});
+  assert.equal(r.status, 200);
+  assert.equal(calls, 4);
+});
+
+test('recusa em todas as tentativas: 502 depois do limite', async () => {
+  let calls = 0;
+  const refuse = async () => { calls++; return json({playabilityStatus: {status: 'LOGIN_REQUIRED', reason: 'bot'}}); };
+  const r = await handle(req('JHdB1dYAteA'), {fetch: refuse, library: noLibrary, tries: 3, pause: 0});
+  assert.equal(r.status, 502);
+  assert.equal(calls, 3);
 });

@@ -319,7 +319,7 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
         </div>
       </div>
       <div className="reader-text" ref={root} onClick={jump}>
-        <p className="muted"><a className="quiet-link" href="#/estudar">← Textos</a> · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
+        <p className="muted">{text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>} · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
         {text.video && (
           <div className="video-dock" onClick={e => e.stopPropagation()}>
             <VideoPlayer videoId={text.video.id} seek={seek} pause={pauseVideo} onPlayingChange={setVideoPlaying} onTime={sec => { videoNow.current = sec; }} />

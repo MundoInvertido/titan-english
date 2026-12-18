@@ -1,9 +1,12 @@
 import {useState} from 'react';
-import {createVideo, fetchCaptions} from '../data/videos';
+import {createVideo, fetchCaptions, FinalError, transcribeCaptions, type Captions} from '../data/videos';
 import type {ProvidersDoc} from '../data/providers';
 import {parseCaptions, youtubeId} from '../domain/captions.mjs';
 
-/** Formulário de Estudar: link do YouTube → legenda → texto ajustado pela IA, com colar a transcrição de reserva. */
+/**
+ * Formulário de Vídeos: link do YouTube → legenda (servidor; se falhar, o Gemini transcreve) → texto ajustado pela IA,
+ * com colar a transcrição de reserva.
+ */
 export function AddVideo({providers, canCancel, onCancel}: {providers: ProvidersDoc; canCancel: boolean; onCancel: () => void}) {
   const [link, setLink] = useState('');
   const [title, setTitle] = useState('');
@@ -28,8 +31,15 @@ export function AddVideo({providers, canCancel, onCancel}: {providers: Providers
         lines = parseCaptions(pasted).map(c => ({start: c.start, text: c.text}));
         if (!lines.length) throw new Error('Não achei os tempos na transcrição. Cole o texto de "Mostrar transcrição" do YouTube, ou um .srt ou .vtt.');
       } else {
-        setStep('Buscando a legenda…');
-        const c = await fetchCaptions(id);
+        setStep('Buscando a legenda no YouTube…');
+        let c: Captions;
+        try {
+          c = await fetchCaptions(id);
+        } catch (e) {
+          if (e instanceof FinalError) throw e;
+          setStep('O YouTube não entregou a legenda. O Gemini está transcrevendo o vídeo (pode levar alguns minutos)…');
+          c = await transcribeCaptions(id);
+        }
         lines = c.lines;
         name = title.trim() || c.title;
         info = {id, lang: c.lang, kind: c.kind};
@@ -39,8 +49,9 @@ export function AddVideo({providers, canCancel, onCancel}: {providers: Providers
         raw = r;
         setStep(`Ajustando o texto (${done} de ${total} partes prontas)…`);
       });
+      if (info.kind === 'gemini') alert('O YouTube não entregou a legenda, então o texto foi transcrito pelo Gemini. Pode haver pequenas diferenças do que foi falado.');
       if (raw) alert(`${raw} ${raw === 1 ? 'parte ficou' : 'partes ficaram'} sem ajuste da IA: o texto aparece como na legenda.`);
-      location.hash = `#/estudar/${textId}`;
+      location.hash = `#/videos/${textId}`;
     } catch (e) {
       setError((e as Error).message);
       if (!pasting) setPasting(true);
@@ -67,7 +78,7 @@ export function AddVideo({providers, canCancel, onCancel}: {providers: Providers
           </label>
         </>
       )}
-      <p className="muted hint">A legenda vem do YouTube e a IA escolhida em Ajustes só coloca pontuação e divide em frases, sem trocar palavras.</p>
+      <p className="muted hint">A legenda vem do YouTube e a IA escolhida em Ajustes só coloca pontuação e divide em frases, sem trocar palavras. Se o YouTube não entregar a legenda, o Gemini transcreve o vídeo.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {step && <p className="muted" role="status">{step}</p>}
       <div className="row">

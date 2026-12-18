@@ -1,7 +1,7 @@
 import {useEffect, useState, type ReactNode} from 'react';
-import {BookOpen, ChevronRight, Cloud, Home, Layers, Library, LogOut, Menu, Moon, PenLine, RefreshCw, Settings as Gear, Sun, type LucideIcon} from 'lucide-react';
+import {BookOpen, ChevronRight, Cloud, Home, Layers, Library, LogOut, Menu, Moon, PenLine, RefreshCw, Settings as Gear, Sun, Video, type LucideIcon} from 'lucide-react';
 
-export const ROUTES = ['inicio', 'estudar', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
+export const ROUTES = ['inicio', 'estudar', 'videos', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
 export type Route = (typeof ROUTES)[number];
 
 /** `#/revisar/<baralho>` → rota "revisar" com parâmetro "<baralho>". */
@@ -25,7 +25,8 @@ export function useRoute(): {route: Route; param?: string} {
 interface Item {route: Route; label: string; Icon: LucideIcon}
 const HOME: Item = {route: 'inicio', label: 'Início', Icon: Home};
 const STAGES: Item[] = [
-  {route: 'estudar', label: 'Estudar', Icon: BookOpen},
+  {route: 'estudar', label: 'Textos', Icon: BookOpen},
+  {route: 'videos', label: 'Vídeos', Icon: Video},
   {route: 'preparar', label: 'Preparar', Icon: PenLine},
   {route: 'revisar', label: 'Revisar', Icon: RefreshCw}
 ];
@@ -36,7 +37,8 @@ const OTHERS: Item[] = [
 
 const HEADINGS: Record<Route, [string, string]> = {
   inicio: ['Seu inglês, em perspectiva.', 'Cada card conta. Veja o caminho percorrido e escolha o próximo passo.'],
-  estudar: ['Estudar', 'Leia e assista, grifando o que você ainda não domina.'],
+  estudar: ['Estudar textos', 'Leia grifando o que você ainda não domina.'],
+  videos: ['Estudar vídeos', 'Assista com a legenda em texto, grifando o que você ainda não domina.'],
   preparar: ['Preparar', 'Transforme o que você grifou em cards com frase, IPA, pronúncia e áudio.'],
   revisar: ['Revisar', 'Responda cada card pelo esforço que precisou para lembrar.'],
   biblioteca: ['Biblioteca', 'Seus textos, vídeos e cards, em um só lugar.'],

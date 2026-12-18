@@ -44,7 +44,11 @@ async function viaLibrary(id, library) {
   return {title: '', lang: 'en', kind: 'unknown', lines};
 }
 
-export async function handle(req, {fetch, library}) {
+/**
+ * O YouTube recusa parte dos pedidos vindos da Cloudflare ("not a bot"), mas não todos:
+ * cada rodada tenta o pedido direto e a biblioteca; até `tries` rodadas (6 × até 5 subpedidos, dentro do limite de 50).
+ */
+export async function handle(req, {fetch, library, tries = 6, pause = 700}) {
   const origin = req.headers.get('Origin');
   if (!ORIGINS.includes(origin)) return new Response('Proibido', {status: 403});
   const cors = {'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, OPTIONS', vary: 'Origin'};
@@ -53,16 +57,19 @@ export async function handle(req, {fetch, library}) {
   const id = new URL(req.url).searchParams.get('v') || '';
   if (!/^[\w-]{11}$/.test(id)) return reply({error: MSG.invalid}, 400);
   const why = [];
-  try {
-    return reply({videoId: id, ...(await direct(id, fetch))});
-  } catch (e) {
-    if (e instanceof NoEnglish) return reply({error: MSG.noEnglish}, 404);
-    why.push(`direto: ${String(e?.message ?? e)}`);
+  for (let round = 1; round <= tries; round++) {
+    if (round > 1 && pause) await new Promise(r => setTimeout(r, pause));
+    try {
+      return reply({videoId: id, ...(await direct(id, fetch))});
+    } catch (e) {
+      if (e instanceof NoEnglish) return reply({error: MSG.noEnglish}, 404);
+      why[0] = `direto: ${String(e?.message ?? e)}`;
+    }
+    try {
+      return reply({videoId: id, ...(await viaLibrary(id, library))});
+    } catch (e) {
+      why[1] = `biblioteca: ${String(e?.message ?? e)}`;
+    }
   }
-  try {
-    return reply({videoId: id, ...(await viaLibrary(id, library))});
-  } catch (e) {
-    why.push(`biblioteca: ${String(e?.message ?? e)}`);
-    return reply({error: MSG.failed, detail: why.join(' | ').slice(0, 300)}, 502);
-  }
+  return reply({error: MSG.failed, detail: `${tries} tentativas; ${why.join(' | ')}`.slice(0, 300)}, 502);
 }

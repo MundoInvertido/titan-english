@@ -5,15 +5,35 @@ import {polishWithLlm, type CaptionLine, type PolishedSentence} from './llm';
 import type {ProvidersDoc} from './providers';
 import {acked, partsCol, textDoc, textsCol, type VideoInfo} from './texts';
 import {acceptable, assemble, chunkLines, rawParagraphs} from '../domain/video-text.mjs';
+import {parseTranscript} from '../domain/transcribe.mjs';
+import {transcribeYouTube} from './gemini';
 
 /** Servidor da legenda na Cloudflare (pasta worker/). */
 export const CAPTIONS_URL = 'https://titan-legenda.nathan-nathanael.workers.dev/legenda';
 
 export interface Captions { title: string; lang: string; kind: string; lines: CaptionLine[] }
 
+/** Erro do servidor que a reserva do Gemini não resolve (link errado, vídeo sem inglês, sem internet). */
+export class FinalError extends Error {}
+
+/** Título do vídeo pelo oEmbed do YouTube (aceita pedidos do site); vazio se falhar. */
+export async function videoTitle(videoId: string): Promise<string> {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + videoId)}`);
+    return r.ok ? String((await r.json()).title ?? '') : '';
+  } catch { return ''; }
+}
+
+/** Reserva: o Gemini transcreve o vídeo (texto da IA, não a legenda do YouTube). */
+export async function transcribeCaptions(videoId: string): Promise<Captions> {
+  const lines = parseTranscript(await transcribeYouTube(videoId));
+  if (!lines) throw new Error('O Gemini respondeu em um formato inesperado. Tente de novo ou cole a transcrição.');
+  return {title: await videoTitle(videoId), lang: 'en', kind: 'gemini', lines};
+}
+
 /** Busca a legenda em inglês do vídeo; o erro traz a mensagem do servidor. */
 export async function fetchCaptions(videoId: string): Promise<Captions> {
-  if (!navigator.onLine) throw new Error('Sem internet.');
+  if (!navigator.onLine) throw new FinalError('Sem internet.');
   let r: Response;
   try {
     r = await fetch(`${CAPTIONS_URL}?v=${encodeURIComponent(videoId)}`);
@@ -21,8 +41,9 @@ export async function fetchCaptions(videoId: string): Promise<Captions> {
     throw new Error('Não deu para falar com o servidor da legenda. Tente de novo ou cole a transcrição.');
   }
   const body = await r.json().catch(() => ({})) as Partial<Captions> & {error?: string};
+  if (r.status === 400 || r.status === 404) throw new FinalError(body.error || 'Este vídeo não tem legenda em inglês.');
   if (!r.ok || !body.lines?.length) throw new Error(body.error || 'O YouTube não entregou a legenda agora. Tente de novo ou cole a transcrição.');
-  return {title: body.title ?? '', lang: body.lang ?? 'en', kind: body.kind ?? 'unknown', lines: body.lines};
+  return {title: body.title || await videoTitle(videoId), lang: body.lang ?? 'en', kind: body.kind ?? 'unknown', lines: body.lines};
 }
 
 /**
