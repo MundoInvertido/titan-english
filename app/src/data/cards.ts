@@ -36,12 +36,12 @@ export interface VoiceUsage {day: string; counts: Record<string, number>; exhaus
 
 export interface Settings {
   newLimit: number; reviewLimit: number; theme: 'system' | 'light' | 'dark';
-  onlyListen: boolean; lastBackupAt: number; voiceUsage: VoiceUsage;
+  onlyListen: boolean; lastBackupAt: number; voiceUsage: VoiceUsage; speechCheer: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   newLimit: DEFAULT_SRS.newLimit, reviewLimit: DEFAULT_SRS.reviewLimit, theme: 'system',
-  onlyListen: false, lastBackupAt: 0, voiceUsage: {day: '', counts: {}, exhausted: []}
+  onlyListen: false, speechCheer: true, lastBackupAt: 0, voiceUsage: {day: '', counts: {}, exhausted: []}
 };
 
 const path = (name: string) => `users/${currentUid()}/${name}`;

@@ -19,18 +19,18 @@ export function Marked({text}: {text: string}): ReactNode {
 const plain = (text: string) => text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
 
 let current: HTMLAudioElement | null = null;
-export async function playCard(card: Card): Promise<void> {
+export async function playCard(card: Card, rate = 1): Promise<void> {
   current?.pause();
   speechSynthesis.cancel();
   if (card.audio) {
     const mp3 = await loadAudio(card.id).catch(() => null);
-    if (mp3) { current = new Audio(`data:audio/mpeg;base64,${mp3}`); await current.play().catch(() => speak(card)); return; }
+    if (mp3) { current = new Audio(`data:audio/mpeg;base64,${mp3}`); current.playbackRate = rate < 1 ? 0.7 : 1; await current.play().catch(() => speak(card, rate)); return; }
   }
-  speak(card);
+  speak(card, rate);
 }
-function speak(card: Card) {
+function speak(card: Card, rate = 1) {
   const u = new SpeechSynthesisUtterance(plain(card.front));
-  u.lang = 'en-US'; u.rate = 0.9;
+  u.lang = 'en-US'; u.rate = rate < 1 ? 0.6 : 0.9;
   speechSynthesis.speak(u);
 }
 
@@ -97,7 +97,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers}: {ca
       {settings.onlyListen && !revealed
         ? <p className="muted">Ouça e tente entender a frase.</p>
         : <p className="en"><Marked text={card.front} /></p>}
-      <Speak key={card.id} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} onPlayCard={() => playCard(card)} />
+      <Speak key={card.id} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} onPlayCard={rate => playCard(card, rate)} cheer={settings.speechCheer} />
 
       {!revealed ? (
         <div style={{marginTop: 32}}><button className="btn primary" onClick={() => setRevealed(true)}>Mostrar resposta</button></div>

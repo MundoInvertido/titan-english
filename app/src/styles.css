@@ -271,9 +271,30 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .speech-live { color: var(--danger); border-color: var(--danger); }
 .speech-note { font-size: .875rem; }
 .speech-result { margin-top: 16px; }
-.speech-score { font-size: 2rem; font-weight: 600; line-height: 1.1; margin: 0 0 4px; }
-.speech-score small { font-size: .875rem; font-weight: 400; }
 .speech-ok { color: color-mix(in srgb, var(--success) 75%, var(--text)); }
+.speech-near { color: color-mix(in srgb, #b7791f 80%, var(--text)); text-decoration: underline dotted; text-underline-offset: 4px; }
 .speech-miss { color: color-mix(in srgb, var(--danger) 75%, var(--text)); text-decoration: underline wavy; text-underline-offset: 4px; }
+.speech-word { font: inherit; background: none; border: 0; padding: 0 1px; margin: 0; cursor: pointer; border-radius: 4px; }
+.speech-word:hover, .speech-word.is-open { background: var(--surface-raised); }
+.speech-word:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.word-panel { border: 1px solid var(--line); border-radius: var(--control-radius); padding: 12px 14px; margin: 4px 0 12px; }
+.word-panel p { margin: 0 0 6px; }
+.speech-listening { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.voice-bars { width: 160px; height: 36px; color: var(--accent); }
+.speech-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.speech-verdict { font-weight: 600; margin: 0; }
+.score-ring { position: relative; width: 84px; height: 84px; flex: none; --band: var(--success); }
+.score-ring.band-mid { --band: #b7791f; }
+.score-ring.band-low { --band: var(--danger); }
+.score-ring svg { width: 100%; height: 100%; }
+.ring-track { fill: none; stroke: var(--line); stroke-width: 8; }
+.ring-fill { fill: none; stroke: color-mix(in srgb, var(--band) 80%, var(--text)); stroke-width: 8; stroke-linecap: round; }
+.score-ring > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.score-ring strong { font-size: 1.6rem; font-weight: 600; }
+.score-ring small { font-size: .7rem; color: var(--muted); margin-top: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ring-fill { animation: ring-in .6s ease-out; }
+  @keyframes ring-in { from { stroke-dasharray: 0 252; } }
+}
 .speech-tips { margin: 8px 0 0; padding-left: 20px; }
 .speech-tips li { margin-bottom: 4px; }

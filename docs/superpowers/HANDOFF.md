@@ -57,10 +57,10 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   - controles em **pílulas flutuantes** no rodapé, no estilo de player do usuário: título, "Frase X de N", frase anterior/próxima, play coral, ✕, barra de progresso; embaixo ‹ parte › com %, alto-falante e engrenagem (velocidade 0,8–1,2× e Voz da OpenAI);
   - destaque da frase falada com `CSS.highlights`, e toque numa frase para pular.
 
-- **Falar** (spec `specs/2026-12-17-falar-pronuncia-design.md`, plano e ledger em `plans/2026-12-17-falar-pronuncia*`): na Revisão, botão **Falar** (tecla `F`) ao lado de **Ouvir**. O reconhecimento de voz do navegador dá a nota (% de palavras do alvo, `domain/speech.mjs`) com as palavras em verde/vermelho; **Ouvir minha voz**; **Por que errei?** manda o WAV 16 kHz ao Gemini (Firebase, depois chave) e mostra dicas; cada tentativa vai para `users/{uid}/speech` (fora do backup). A nota nunca mexe no agendamento. Tela em `screens/Speak.tsx`, dados em `data/speech.ts`.
+- **Falar** (specs `specs/2026-12-17-falar-pronuncia-design.md` e `specs/2026-12-18-falar-v2-design.md`, planos e ledger em `plans/2026-12-17-falar-pronuncia*` e `plans/2026-12-18-falar-v2.md`): na Revisão, **Ouvir**, **devagar** (tartaruga) e **Falar** (tecla `F`; depois da nota vira **Tentar de novo**). Com chave da OpenAI a nota vem da transcrição (OpenAI, Gemini de reserva, depois o navegador); sem chave, do reconhecimento do navegador. Nota em anel; palavras verde/amarelo (quase)/vermelho, cada uma abre um painel com o que soou, IPA e ouvir a palavra (`domain/speech.mjs`). Barras da voz ao gravar; som e vibração com 90+ (Ajustes). **Por que errei?** manda o WAV ao gpt-audio-mini ou ao Gemini. Tentativas em `users/{uid}/speech` (fora do backup); a nota nunca mexe no agendamento.
 
 ## 6. Não verificado (importante)
-- **Falar:** microfone e reconhecimento reais no PC e no Android (o Android pode não dividir o microfone entre gravar e reconhecer; o código refaz só com o reconhecimento) e o Gemini aceitando o áudio no **Por que errei?**.
+- **Falar:** microfone real no PC e no Android, a OpenAI com a chave real (transcrição e gpt-audio-mini), a parada por silêncio com voz de verdade e o bipe/vibração num celular.
 - **Áudio:** a fila gerou áudio real pela OpenAI e o Gemini com chave respondeu 200, mas o formato WAV/PCM do Gemini gravado num card não foi conferido. ElevenLabs grátis não serve (402). **Ouvir no leitor** só foi testado numa prévia: falta testar com a voz real da OpenAI e no celular (tela bloqueada pode pausar).
 - A IA **real** devolvendo IPA, pronúncia e a marcação `**` no formato certo. Só foi vista com dados de exemplo; o usuário testou e disse que "deu certo", mas a qualidade da pronúncia foi criticada (letras estranhas), e o pedido foi endurecido em `867ab96` sem retestar.
 - Gravação real de **Criar cards** e **Descartar** no Firestore, e o card novo na Revisão.
@@ -69,7 +69,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - O nome do modelo `gemini-3.6-flash` (Firebase AI Logic) e os modelos sugeridos por provedor podem mudar; o campo é editável.
 
 ## 7. Próximos passos (ordem sugerida)
-1. **Falar a frase do card e receber a nota** (spec `specs/2026-12-17-falar-pronuncia-design.md`, plano e ledger `plans/2026-12-17-falar-pronuncia*`): **em andamento em outra conversa** em 17/12. Tarefas 1 e 2 completas; a 3 (tela `screens/Speak.tsx`, Revisão) estava sem commit. **Antes de tudo:** leia o ledger e o `git status`. Se a outra conversa terminou, confira e siga; se ficou pela metade, termine pelo plano (não recomece).
+1. **Falar:** versão 2 publicada em 18/12. Próximo passo possível: o teste rápido da Pronunciada (nota por som no navegador), que destrava fluência, nota por som e a boca (fora da v2).
 2. **Vídeos** (legenda/transcrição de vídeo vira texto do leitor, com baralho por vídeo) e **Biblioteca** (buscar, editar, lixeira de cards). Passa por brainstorming → desenho → aprovação.
 3. Testar o **Ouvir** com a voz real da OpenAI e no celular.
 4. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (não reflete baralhos, leitor, Preparar, voz, Ouvir e Falar).

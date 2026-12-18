@@ -50,7 +50,7 @@ export function listenMode(): ListenMode {
 }
 
 /** Reconhece e/ou grava uma fala. Fecha o microfone sempre. */
-export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void}, mode: ListenMode, maxMs = 15000): {stop: () => void} {
+export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void; onLevel?: (level: number) => void}, mode: ListenMode, maxMs = 15000): {stop: () => void} {
   const Ctor = mode === 'record' ? undefined : recognitionCtor();
   const wantsRecorder = mode !== 'recognize';
   let stopped = false, finished = false;
@@ -107,7 +107,7 @@ export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) =
     }
     if (Ctor) startRecognition();
     else if (!recorder) { finished = true; cb.onError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }
-    else if (stream) watchSilence(stream, () => !stopped && !finished, stop);
+    else if (stream) watchSilence(stream, () => !stopped && !finished, stop, cb.onLevel);
     timer = setTimeout(stop, maxMs);
   })();
 
@@ -121,7 +121,7 @@ export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) =
 }
 
 /** Só gravando: para sozinho depois de 1,3 s de silêncio que venha após alguma fala. */
-function watchSilence(stream: MediaStream, active: () => boolean, stop: () => void): void {
+function watchSilence(stream: MediaStream, active: () => boolean, stop: () => void, onLevel?: (level: number) => void): void {
   let ctx: AudioContext;
   try { ctx = new AudioContext(); } catch { return; }
   const analyser = ctx.createAnalyser();
@@ -134,7 +134,9 @@ function watchSilence(stream: MediaStream, active: () => boolean, stop: () => vo
     analyser.getFloatTimeDomainData(data);
     let sum = 0;
     for (const v of data) sum += v * v;
-    const loud = Math.sqrt(sum / data.length) > 0.02;
+    const rms = Math.sqrt(sum / data.length);
+    onLevel?.(Math.min(1, rms * 8));
+    const loud = rms > 0.02;
     const now = Date.now();
     if (loud) { spoke = true; quietSince = 0; }
     else if (spoke) {
