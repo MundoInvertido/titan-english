@@ -155,7 +155,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers}: {ca
           {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
           <p className="pt"><Marked text={card.back} /></p>
           <CardTips key={card.id} card={card} providers={providers} />
-          {card.video && <CardVideo key={card.id} video={card.video} />}
+          {card.video && <CardVideo key={`${card.id}-video`} video={card.video} />}
           {card.source && <p className="muted">Origem: {card.source}</p>}
           <label className="muted deck-move">Baralho{' '}
             <select value={decks.some(d => d.id === card.deckId && !d.deleted) ? card.deckId : NO_DECK} onChange={e => moveCard(card.id, e.target.value).catch(err => setError((err as Error).message))}>

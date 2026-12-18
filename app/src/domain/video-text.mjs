@@ -81,7 +81,13 @@ export function wordClock(lines) {
  */
 export function assemble(lines, polished) {
   const clock = wordClock(lines);
-  const texts = polished.flat().map(p => p.map(s => s.text).join(' '));
+  // Parágrafo que termina sem ponto final (a IA cortou no meio da frase, ou na divisa entre pedaços) junta com o seguinte.
+  const texts = [];
+  for (const text of polished.flat().map(p => p.map(s => s.text).join(' '))) {
+    const prev = texts.length - 1;
+    if (prev >= 0 && !/[.!?…]["'”’)\]]*$/.test(texts[prev])) texts[prev] += ' ' + text;
+    else texts.push(text);
+  }
   let count = 0;
   const all = texts.map(text => {
     const t = splitSentences(text).map(r => clock[Math.min(count + wordsOf(text.slice(0, r.start)).length, clock.length - 1)] ?? 0);

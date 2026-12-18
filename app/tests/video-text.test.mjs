@@ -87,3 +87,13 @@ test('assemble dá a cada frase o tempo da sua primeira palavra, não o início 
   const {times} = assemble(lines, [[[{line: 0, text: 'From all eternity.'}, {line: 0, text: 'So I plead.'}, {line: 1, text: 'Look to Jesus.'}]]]);
   assert.deepEqual(times, [[{t: [10, 13, 16]}]]);
 });
+
+test('assemble junta o parágrafo que termina no meio da frase ao seguinte (inclusive entre pedaços)', () => {
+  const lines = [{start: 0, text: 'to the glory of gods'}, {start: 4, text: 'grace click'}, {start: 8, text: 'that is a machine'}];
+  const polished = [
+    [[{line: 0, text: "To the glory of God's"}]],
+    [[{line: 1, text: 'grace.'}, {line: 1, text: 'Click.'}], [{line: 2, text: "That's a machine."}]],
+  ];
+  const {parts} = assemble(lines, polished);
+  assert.deepEqual(parts, [["To the glory of God's grace. Click.", "That's a machine."]]);
+});

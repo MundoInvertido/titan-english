@@ -42,3 +42,6 @@ Ruling: a reserva do Gemini usa sempre o Firebase AI Logic (não a lista de prov
 Ruling: tempos pedidos ao Gemini em "MM:SS" (no teste, números vieram como 103 = 1:03) — custo: nenhum, o leitor já entendia MM:SS.
 Medido: vídeo de 4 min (CIMZH7DEPPQ) ≈ 14 mil tokens e 66 s no Gemini; um sermão de 57 min daria perto de 850 mil tokens e deve passar da cota gratuita.
 Ruling: as 6 rodadas dentro de um pedido ao servidor deram só 2 de 5 no sermão (o pedido inteiro sai pelo mesmo caminho da Cloudflare); o app também repete o pedido até 4 vezes antes do Gemini — custo: até ~1 min de espera antes da reserva.
+Pendências 18/12: fixed parágrafo cortado no meio da frase (e na divisa dos pedaços) — assemble junta parágrafo sem ponto final ao seguinte; teste "assemble junta o parágrafo…" RED→GREEN.
+Pendências 18/12: fixed "Dicas de pronúncia" duas vezes na Revisão — CardTips e CardVideo tinham a mesma key (card.id) como irmãos; CardVideo usa `${card.id}-video`; sem teste automático (componente).
+Pendências 18/12: cópias de publicação e registros .git/worktrees antigos apagados; HANDOFF atualizado.

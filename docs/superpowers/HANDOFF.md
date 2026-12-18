@@ -1,11 +1,11 @@
-# Titan English — handoff (2026-12-17, atualizado após o Ouvir no leitor)
+# Titan English — handoff (2026-12-18, atualizado após os Vídeos)
 
 Documento para começar uma conversa nova sem perder o contexto. Leia inteiro antes de agir.
 
 ## 1. O que é
-Site para estudar inglês por **texto** (e, no futuro, por **vídeo**), com o sistema de cards do Titan Study. Uso pessoal do dono do projeto. Plano gratuito (Spark) apenas. Idioma da conversa: português do Brasil.
+Site para estudar inglês por **texto** e por **vídeo do YouTube**, com o sistema de cards do Titan Study. Uso pessoal do dono do projeto. Plano gratuito (Spark) apenas. Idioma da conversa: português do Brasil.
 
-Fluxo em 3 etapas: **1 Estudar** (ler e grifar) → **2 Preparar** (grifos viram cards) → **3 Revisar** (repetição espaçada).
+Fluxo em 3 etapas: **1 Estudar** (ler e grifar, em **Textos** ou **Vídeos** — duas entradas do menu) → **2 Preparar** (grifos viram cards) → **3 Revisar** (repetição espaçada).
 
 O visual, os menus e o dashboard replicam o Titan Study; só as cores do tema mudam. Não redesenhar.
 
@@ -14,12 +14,12 @@ O visual, os menus e o dashboard replicam o Titan Study; só as cores do tema mu
 - Site (Firebase Hosting): https://titan-english-85164.web.app — projeto `titan-english-85164`.
 - GitHub Pages: https://mundoinvertido.github.io/titan-english/ — repositório https://github.com/MundoInvertido/titan-english.git, branch `main` (o workflow publica no push).
 - Material de estudo do usuário: `G:\Meu Drive\Second brain\01 - ÁREAS\Desenvolvimento Pessoal\Inglês` (14 notas `.md`); áudios em `G:\Meu Drive\Second brain\08 - ARQUIVOS\Audios`.
-- Publicado nos dois lugares até `550cb5f` (controles do Ouvir); o push de 17/12 levou até `cf617da`. Confira com `git log` e `git status`: outra conversa pode ter avançado (ver item 7). Arquivos não versionados de propósito: `app/firestore.rules` (tem o e-mail do dono), `titan-import.json`, `spike/`.
+- Vídeos publicados nos dois lugares em 18/12 (Firebase e push até `1179540` ou depois). Confira com `git log` e `git status`: outra conversa pode ter avançado (ver item 7). Arquivos não versionados de propósito: `app/firestore.rules` (tem o e-mail do dono), `titan-import.json`, `spike/`.
 
 ## 3. Pilha
-React 19 + TypeScript + Vite 8 (PWA), Firebase 13.5 (Auth Google, Firestore com cache persistente, App Check, AI Logic via `firebase/ai`), `ts-fsrs`, `lucide-react`, fonte Outfit, rotas por hash (`#/estudar/<textId>`, `#/revisar/<deckId|todos>`).
+React 19 + TypeScript + Vite 8 (PWA), Firebase 13.5 (Auth Google, Firestore com cache persistente, App Check, AI Logic via `firebase/ai`), `ts-fsrs`, `lucide-react`, fonte Outfit, rotas por hash (`#/estudar/<textId>` para textos, `#/videos/<textId>` para vídeos, `#/revisar/<deckId|todos>`). Servidor da legenda na Cloudflare (pasta `worker/`, Wrangler; publicar com `npx.cmd wrangler deploy` na pasta `worker`, login OAuth já feito no PC com a conta nathan.nathanael).
 
-Dados em `users/{uid}/`: `cards`, `reviews` (imutável), `audio`, `settings/main`, `settings/providers`, `decks`, `texts/{id}/parts/{n}`, `highlights`. As regras são genéricas (só o dono, `reviews` só cria e lê), então coleções novas não exigem deploy de regras.
+Dados em `users/{uid}/`: `cards`, `reviews` (imutável), `audio`, `settings/main`, `settings/providers`, `decks`, `texts/{id}/parts/{n}`, `highlights`. Um vídeo é um texto com `video: {id, lang, kind}` e cada parte guarda `times: {t: number[]}[]` (segundo de cada frase, por parágrafo); card de vídeo guarda `video: {id, t}`. As regras são genéricas (só o dono, `reviews` só cria e lê), então coleções novas não exigem deploy de regras.
 
 ## 4. Comandos (em `app/`)
 ```powershell
@@ -58,6 +58,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   - destaque da frase falada com `CSS.highlights`, e toque numa frase para pular.
 
 - **Falar** (specs `specs/2026-12-17-falar-pronuncia-design.md` e `specs/2026-12-18-falar-v2-design.md`, planos e ledger em `plans/2026-12-17-falar-pronuncia*` e `plans/2026-12-18-falar-v2.md`): na Revisão, **Ouvir**, **devagar** (tartaruga) e **Falar** (tecla `F`; depois da nota vira **Tentar de novo**). Com chave da OpenAI a nota vem da transcrição (OpenAI, Gemini de reserva, depois o navegador); sem chave, do reconhecimento do navegador. Nota em anel; palavras verde/amarelo (quase)/vermelho, cada uma abre um painel com o que soou, IPA e ouvir a palavra (`domain/speech.mjs`). Barras da voz ao gravar; linha "Junto" e ligações ‿ da fala encadeada (`domain/linking.mjs`, regras pela escrita), com a regra e "Ouvir o trecho" no painel da palavra; som e vibração com 90+ (Ajustes). **Por que errei?** manda o WAV ao gpt-audio-mini ou ao Gemini. Tentativas em `users/{uid}/speech` (fora do backup); a nota nunca mexe no agendamento.
+- **Vídeos** (spec `specs/2026-12-18-videos-design.md`, plano e ledger em `plans/2026-12-18-videos*`): em **Vídeos**, cola-se o link do YouTube. A legenda vem do servidor na Cloudflare (`worker/src/handler.mjs`: pedido direto ao YouTube com cliente Android, biblioteca `youtube-transcript` de reserva, até 6 rodadas por pedido); o app repete o pedido até 4 vezes (`domain/retry.mjs`); se ainda falhar, o **Gemini** transcreve o vídeo pelo link (Firebase AI Logic, `domain/transcribe.mjs`, tempos em "MM:SS") e o app avisa que o texto veio da IA. Título pelo oEmbed do YouTube. A IA da lista de provedores só pontua e divide em frases, pedaços de 150 linhas, 3 ao mesmo tempo, conferindo que nenhuma palavra mudou (`domain/video-text.mjs`); parágrafo sem ponto final junta com o seguinte. Tempo de cada frase pela palavra (`wordClock`). No leitor: player fixo no alto, tocar numa frase leva o vídeo até ela, **Repetir frase**, voz e vídeo não tocam juntos. Card de vídeo: **Ouvir no vídeo** na Revisão. Colar a transcrição (texto de "Mostrar transcrição", .srt ou .vtt) é a saída manual.
 - **Ouvir em vídeos** (spec `specs/2026-12-18-ouvir-em-videos-design.md`, plano e ledger em `plans/2026-12-18-ouvir-em-videos*`): no leitor, no grifo e na barra de seleção, abre o widget do YouGlish com a expressão (sotaque lembrado em `localStorage` `titan-yg-accent`) e um **Falar** com nota por palavras (alvo: a legenda atual ou **Só a expressão**). Não cria card nem grava nada. Lógica em `domain/youglish.mjs` (a legenda do widget vem codificada como endereço), carregador em `data/youglish.ts`, painel em `screens/HearVideos.tsx`. Widget sem a legenda dele (components 84) e sem altura fixa (com altura o vídeo some); "Powered by YouGlish.com" é exigência dos termos (grátis para uso educacional não comercial). Publicado em 18/12 (`18f9661`).
 
 ## 6. Não verificado (importante)
@@ -69,11 +70,12 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - Teste offline e em duas abas no celular (o usuário pulou).
 - O nome do modelo `gemini-3.6-flash` (Firebase AI Logic) e os modelos sugeridos por provedor podem mudar; o campo é editável.
 
+- **Vídeos:** celular real; a troca automática para o Gemini na tela (o Gemini foi testado à parte, com a mesma chamada, no site real); vídeos longos no Gemini devem passar da cota gratuita (4 min ≈ 14 mil tokens; um sermão de 57 min daria ~850 mil). O sermão de teste ("John Piper: Don't Waste Your Life") guarda os tempos antigos, por linha.
 - **Ouvir em vídeos:** reconhecimento e nota reais (o microfone fica bloqueado na prévia), celular real, e o botão dentro do leitor com login (só o painel foi testado numa prévia). Pequenos pendentes: foco do teclado não entra no painel; a página atrás rola; seleção só de pontuação buscaria vazio.
 
 ## 7. Próximos passos (ordem sugerida)
 1. **Falar:** versão 2 publicada em 18/12. Próximo passo possível: o teste rápido da Pronunciada (nota por som no navegador), que destrava fluência, nota por som e a boca (fora da v2).
-2. **Vídeos** (estudar um vídeo do começo ao fim: legenda vira texto do leitor, com baralho por vídeo; em 18/12 o usuário disse que os tempos importam pouco e prefere puxar a legenda do YouTube e usar a IA só para ajustar — puxar direto exige um intermediário, porque o site não tem servidor: servidor gratuito na Cloudflare como o Subtify, botão no navegador do PC, ou Gemini pelo link) e **Biblioteca** (buscar, editar, lixeira de cards). Passa por brainstorming → desenho → aprovação.
+2. **Biblioteca** (buscar, editar, lixeira de cards). Passa por brainstorming → desenho → aprovação. (Vídeos: publicados em 18/12.)
 3. Testar o **Ouvir** com a voz real da OpenAI e no celular.
 4. Atualizar a tabela de etapas em `docs/superpowers/specs/2026-12-14-titan-english-design.md` (não reflete baralhos, leitor, Preparar, voz, Ouvir e Falar).
 5. **Ideia futura (o usuário disse "não agora" em 17/12):** voz local no navegador com Kokoro (kokoro-js) ou Piper web, grátis e sem limite; fazer antes um teste descartável de qualidade, velocidade e tamanho do download. Os plugins `obsidian-edge-voice` e `speech-kit` foram analisados: **não usam a voz do Edge**, rodam Kokoro/Piper ou Pocket TTS/Supertonic num programa local (Python ou Rust), só no desktop. Também dá para aproveitar a ideia de ajustar o texto antes de falar ("$4.99" → "4 dollars 99 cents").
@@ -94,6 +96,11 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
 - Restauração de textos grandes grava as partes em lotes de 5.
 - Cada tela temporária de prévia sem login (`app/preview.html` + `app/src/preview.tsx`) deve ser apagada antes do commit.
 - **Duas conversas na mesma pasta:** em 17/12 duas conversas mexiam em `D:\Sites_titan\Titan_english` ao mesmo tempo. Use `git add` só nos arquivos da sua tarefa (nunca `git add -A` às cegas) e confira o `git status` antes de cada commit.
+
+- **YouTube bloqueia servidores de nuvem (18/12):** da Cloudflare, parte dos pedidos recebe "LOGIN_REQUIRED Sign in to confirm you're not a bot"; varia por vídeo e hora (num teste: vídeo curto 7 de 8, sermão 2 de 8). Repetir dentro do mesmo pedido ajuda pouco (sai pelo mesmo caminho); pedidos novos ajudam. O 502 do servidor traz `detail` com o motivo. Extensões de navegador funcionam porque pedem de dentro da aba do YouTube, com o token "pot" do player e os cookies do usuário — o site não consegue fazer isso.
+- **Gemini só no site real:** no localhost o App Check recusa (401) sem o token de depuração.
+- **Cópias limpas de publicação:** depois de `git worktree remove`, o Windows às vezes nega apagar; remova a junção do `node_modules` primeiro, apague a pasta com `Remove-Item -Recurse -Force` e tire o somente leitura de `.git/worktrees/<nome>` antes de apagar.
+- **PWA:** depois de publicar, o navegador pode mostrar a versão antiga até atualizar o service worker e recarregar.
 
 ## 10. Primeira mensagem sugerida para a conversa nova
 > Leia `D:\Sites_titan\Titan_english\docs\superpowers\HANDOFF.md` e continue o desenvolvimento do Titan English. Comece conferindo o estado (`git log`, `npm test`) e me diga o que você entendeu antes de propor o próximo passo.
