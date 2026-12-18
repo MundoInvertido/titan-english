@@ -37,19 +37,24 @@ export async function createVideo(
   if (!cleanTitle) throw new Error('Dê um título ao vídeo.');
   if (!lines.length) throw new Error('A legenda está vazia.');
   const chunks = chunkLines(lines);
-  const polished: PolishedSentence[][][] = [];
-  let raw = 0;
+  const polished: PolishedSentence[][][] = new Array(chunks.length);
+  let raw = 0, done = 0, next = 0;
   onProgress(0, chunks.length, raw);
-  for (const chunk of chunks) {
-    let result: PolishedSentence[][] | null = null;
-    try {
-      const p = await polishWithLlm(chunk, providers);
-      if (acceptable(chunk, p)) result = p;
-    } catch { /* fica cru */ }
-    if (!result) { result = rawParagraphs(chunk) as PolishedSentence[][]; raw++; }
-    polished.push(result);
-    onProgress(polished.length, chunks.length, raw);
-  }
+  // Até 3 pedidos ao mesmo tempo: cada pedaço leva cerca de 40 s na IA.
+  const worker = async () => {
+    for (let i = next++; i < chunks.length; i = next++) {
+      const chunk = chunks[i];
+      let result: PolishedSentence[][] | null = null;
+      try {
+        const p = await polishWithLlm(chunk, providers);
+        if (acceptable(chunk, p)) result = p;
+      } catch { /* fica cru */ }
+      if (!result) { result = rawParagraphs(chunk) as PolishedSentence[][]; raw++; }
+      polished[i] = result;
+      onProgress(++done, chunks.length, raw);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
   const {parts, times} = assemble(lines, polished) as {parts: string[][]; times: {t: number[]}[][]};
   const deckId = await createDeck(cleanTitle, 'video');
   const id = doc(textsCol()).id;

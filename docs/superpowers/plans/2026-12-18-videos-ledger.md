@@ -11,3 +11,8 @@ Task 3: Ruling: assemble supõe parágrafo menor que 300 KB (splitParts não cor
 Task 3: complete (domain/video-text.mjs; 7 testes; npm test → 202/202).
 Task 4: Ruling: tipos CaptionLine e PolishedSentence ficam em llm.ts (junto de polishWithLlm) — custo: nenhum.
 Task 4: complete (data/videos.ts, polishWithLlm, TextDoc.video, loadPartsWithTimes; tsc sem erros; npm test → 202/202).
+Task 5: Ruling: um só botão "Adicionar vídeo" (título vazio usa o do YouTube) em vez de buscar e depois salvar — menos passos — custo: o título só aparece depois de salvo.
+Task 5: Ruling: a IA ajusta 3 partes ao mesmo tempo — na prévia cada parte levou ~40 s e o sermão de 5 partes levou ~4 min — custo: provedor com limite por minuto pode recusar e a parte cai na reserva crua.
+Task 5: Ruling: ícone Video do lucide (o lucide 1.x não tem mais o ícone Youtube) — custo: nenhum.
+Task 5: prévia real (logado): link inválido → "Link do YouTube inválido."; JHdB1dYAteA → legenda pelo servidor (CORS de localhost ok), 5 partes ajustadas pela IA, leitor abriu com o texto pontuado. Colar a transcrição não foi testado na prévia (parseCaptions coberto por teste).
+Task 5: complete (AddVideo.tsx, Study.tsx, main.tsx; tsc sem erros; npm test → 202/202).

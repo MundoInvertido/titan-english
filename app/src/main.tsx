@@ -71,7 +71,7 @@ function Workspace({user}: {user: User}) {
     <Shell route={route} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
       {needsBackup && route !== 'ajustes' && <p className="notice">Faça um backup. <a href="#/ajustes">Abrir Ajustes</a></p>}
       {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'estudar' && !param && <Study texts={texts} highlights={highlights} />}
+      {route === 'estudar' && !param && <Study texts={texts} highlights={highlights} providers={providers} />}
       {route === 'estudar' && param && (() => {
         const text = texts.find(t => t.id === param);
         return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Texto não encontrado. <a href="#/estudar">Voltar aos textos</a></p></section>;
