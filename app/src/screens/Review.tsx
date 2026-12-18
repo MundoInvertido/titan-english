@@ -6,10 +6,22 @@ import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import {Speak} from './Speak';
-import {Lightbulb, Sparkles} from 'lucide-react';
+import {Lightbulb, Sparkles, Video} from 'lucide-react';
+import {VideoPlayer} from './VideoPlayer';
 import {tipsWithLlm} from '../data/llm';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
+
+/** Card de vídeo: toca a frase no vídeo original (de 1 s antes até cerca de 10 s depois). */
+function CardVideo({video}: {video: {id: string; t: number}}) {
+  const [open, setOpen] = useState(false);
+  if (!open) return (
+    <p><button className="btn quiet" disabled={!navigator.onLine} title={navigator.onLine ? undefined : 'Precisa de internet'} onClick={() => setOpen(true)}>
+      <Video size={16} aria-hidden="true" />Ouvir no vídeo</button></p>
+  );
+  const start = Math.max(0, video.t - 1);
+  return <div className="card-video"><VideoPlayer videoId={video.id} seek={{start, end: video.t + 10, loop: false, n: 1}} stopAtEnd /></div>;
+}
 
 /** Converte **negrito** e _itálico_ em elementos, sem HTML bruto. */
 export function Marked({text}: {text: string}): ReactNode {
@@ -142,6 +154,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers}: {ca
           {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
           <p className="pt"><Marked text={card.back} /></p>
           <CardTips key={card.id} card={card} providers={providers} />
+          {card.video && <CardVideo key={card.id} video={card.video} />}
           {card.source && <p className="muted">Origem: {card.source}</p>}
           <label className="muted deck-move">Baralho{' '}
             <select value={decks.some(d => d.id === card.deckId && !d.deleted) ? card.deckId : NO_DECK} onChange={e => moveCard(card.id, e.target.value).catch(err => setError((err as Error).message))}>

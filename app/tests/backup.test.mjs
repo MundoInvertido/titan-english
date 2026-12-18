@@ -52,3 +52,9 @@ test('backup antigo sem texts/highlights traz listas vazias; novo preserva', () 
   assert.equal(n.texts[0].parts[0][0], 'a');
   assert.equal(n.highlights[0].id, 'h');
 });
+
+test('ida e volta preserva o vídeo e os tempos das partes', () => {
+  const texts = [{id: 't1', title: 'Sermão', video: {id: 'JHdB1dYAteA', lang: 'en', kind: 'manual'}, parts: [['Hi. Bye.']], partTimes: [[{t: [0, 3]}]]}];
+  const back = parseBackup(buildBackupJson({...data, texts}, 1));
+  assert.deepEqual(back.texts, texts);
+});

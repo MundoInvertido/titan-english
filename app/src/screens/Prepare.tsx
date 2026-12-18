@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {ExternalLink, PenLine, Plus, RefreshCw, Sparkles, Trash2, X} from 'lucide-react';
 import type {Highlight, TextDoc} from '../data/texts';
 import {retranslate} from '../data/texts';
-import {createCards, dismissHighlight} from '../data/prepare';
+import {createCards, dismissHighlight, videoMomentOf} from '../data/prepare';
 import {generateWithLlm} from '../data/llm';
 import {Marked} from './Review';
 import type {ProvidersDoc} from '../data/providers';
@@ -56,7 +56,7 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
 
   async function create() {
     setBusy(true); setError('');
-    try { await createCards(h, chosen, text.deckId, text.title); }
+    try { await createCards(h, chosen, text.deckId, text.title, await videoMomentOf(h, text).catch(() => null)); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }

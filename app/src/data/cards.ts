@@ -22,6 +22,8 @@ export interface Card {
   audioPending?: boolean;
   audioClaim?: {by: string; at: number};
   srs?: Record<string, unknown>;
+  /** Card criado num vídeo: o vídeo e o segundo da frase. */
+  video?: {id: string; t: number};
   deleted?: boolean;
   createdAt: number;
   updatedAt: number;

@@ -22,3 +22,6 @@ Task 6: Ruling: o VideoPlayer recebe pedidos (seek com contador n, pause com con
 Task 6: Ruling: tocar num grifo (mark) não move o vídeo — o toque abre o grifo — custo: nenhum.
 Task 6: prévia real: player no alto e fixo ao rolar; tocar em "I can almost pinpoint the class" levou o vídeo à frase; Repetir frase ficou 16 s em "Something came alive that has never died"; ligar o Ouvir pausou o vídeo.
 Task 6: complete (youtube-player.ts, VideoPlayer.tsx, Reader.tsx, styles.css, sentenceRange/videoMomentFor/sentenceAtTime com 3 testes; tsc sem erros; npm test → 205/205).
+Task 7: Ruling: o momento do card é lido da parte do grifo na hora de criar (videoMomentOf em data/prepare.ts), com o parágrafo da parte (o contexto do grifo é cortado em 600 caracteres) — custo: uma leitura a mais ao criar cards de vídeo.
+Task 7: Ruling: o teste de ida e volta do backup passou antes da mudança (o JSON já leva qualquer campo); a mudança real está em backup.ts (exporta partTimes e grava times ao restaurar), sem teste automático — custo: restauração de tempos só verificada pelo tipo.
+Task 7: complete (prepare.mjs com video, Card.video, CardVideo na Revisão, backup com partTimes; 2 testes; tsc sem erros; npm test → 207/207). Ouvir no vídeo na Revisão fica para o teste no site real (Tarefa 8).

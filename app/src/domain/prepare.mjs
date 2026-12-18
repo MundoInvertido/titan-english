@@ -33,8 +33,13 @@ export function cardId(highlightId, en) {
   return `h-${highlightId}-${hash.toString(36)}`;
 }
 
-/** Cards a gravar: descarta frases sem inglês ou sem português e repetidas. */
-export function buildCards(h, items, {deckId, title, now}) {
+/**
+ * Cards a gravar: descarta frases sem inglês ou sem português e repetidas. Com `video`, o card guarda o vídeo e o segundo.
+ * @param {any} h
+ * @param {any[]} items
+ * @param {{deckId: string, title: string, now: number, video?: {id: string, t: number} | null}} ctx
+ */
+export function buildCards(h, items, {deckId, title, now, video = null}) {
   const seen = new Set();
   const cards = [];
   for (const item of items) {
@@ -46,8 +51,9 @@ export function buildCards(h, items, {deckId, title, now}) {
     seen.add(id);
     cards.push({
       id, expression: h.text, front: markExpression(en, h.text), back: pt,
-      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: String(item.notes ?? '').trim(), source: `Texto: ${title}`,
-      deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now
+      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: String(item.notes ?? '').trim(), source: `${video ? 'Vídeo' : 'Texto'}: ${title}`,
+      deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now,
+      ...(video ? {video: {id: video.id, t: video.t}} : {})
     });
   }
   return cards;

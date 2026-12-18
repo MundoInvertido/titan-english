@@ -97,3 +97,11 @@ test('buildCards grava pronúncia, IPA e dicas de cada frase', () => {
   assert.equal(c.pronunciation, 'éks uái');
   assert.equal(c.notes, '"x" soa como _éks_.');
 });
+
+test('buildCards de vídeo guarda o vídeo e o segundo; sem vídeo, nada muda', () => {
+  const [c] = buildCards(h, [{en: 'He tends to put on an act.', pt: 'fingir'}], {...ctx, video: {id: 'JHdB1dYAteA', t: 42}});
+  assert.deepEqual(c.video, {id: 'JHdB1dYAteA', t: 42});
+  assert.equal(c.source, 'Vídeo: Texto1');
+  const [d] = buildCards(h, [{en: 'He tends to put on an act.', pt: 'fingir'}], ctx);
+  assert.equal('video' in d, false);
+});

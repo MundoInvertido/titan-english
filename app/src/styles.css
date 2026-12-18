@@ -337,3 +337,4 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .video-tools { margin-top: 8px; flex-wrap: wrap; }
 .video-tools .hint { margin-top: 0; }
 .btn.quiet.on { background: var(--surface-raised); }
+.card-video { max-width: 480px; margin: 12px 0; }
