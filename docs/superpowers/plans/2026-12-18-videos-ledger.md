@@ -3,3 +3,6 @@ Pre-flight: a Tarefa 2 consome pickTrack/json3ToLines da 1; a 3 consome splitSen
 Ruling: trabalhar na main, sem ramo — HANDOFF (seção 8) fixa commit por tarefa e push na main, e outra conversa usa a mesma pasta (trocar de ramo mexeria no trabalho dela) — custo: commit ruim direto na main (revertível).
 Ruling: ledger em docs/superpowers/plans (padrão do projeto) — custo: nenhum.
 Task 1: complete (domain/captions.mjs; 5 testes novos; npm test → 190/190).
+Task 2: Ruling: a biblioteca não diz se a legenda é manual ou automática — kind 'unknown' nesse caso — custo: o app não distingue a origem quando cai na reserva.
+Task 2: Ruling: pedido sem Origin recebe 403 (só o site usa o servidor) — custo: testar no navegador direto exige o cabeçalho.
+Task 2: complete (worker/ publicado como titan-legenda; 5 testes; curl com Origin → "John Piper: Don't Waste Your Life", 637 linhas manual en; sem origem/evil → 403; v=abc → 400; npm test → 195/195).
