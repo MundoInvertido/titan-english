@@ -40,8 +40,7 @@ export function AddVideo({providers, canCancel, onCancel}: {providers: Providers
             onRetry: n => setStep(`O YouTube recusou; tentando de novo (${n} de 4)…`)});
         } catch (e) {
           if (e instanceof FinalError) throw e;
-          setStep('O YouTube não entregou a legenda. O Gemini está transcrevendo o vídeo (pode levar alguns minutos)…');
-          c = await transcribeCaptions(id);
+          c = await transcribeCaptions(id, n => setStep(`O YouTube não entregou a legenda. O Gemini está transcrevendo o vídeo, 10 minutos por vez (trecho ${n})…`));
         }
         lines = c.lines;
         name = title.trim() || c.title;

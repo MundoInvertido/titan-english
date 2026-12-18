@@ -5,8 +5,9 @@ import {polishWithLlm, type CaptionLine, type PolishedSentence} from './llm';
 import type {ProvidersDoc} from './providers';
 import {acked, partsCol, textDoc, textsCol, type VideoInfo} from './texts';
 import {acceptable, assemble, chunkLines, rawParagraphs} from '../domain/video-text.mjs';
-import {parseTranscript} from '../domain/transcribe.mjs';
-import {transcribeYouTube} from './gemini';
+import {parseTranscript, placeSegment, SEGMENT} from '../domain/transcribe.mjs';
+import {Busy, PastEnd, transcribeYouTube} from './gemini';
+import {retry} from '../domain/retry.mjs';
 
 /** Servidor da legenda na Cloudflare (pasta worker/). */
 export const CAPTIONS_URL = 'https://titan-legenda.nathan-nathanael.workers.dev/legenda';
@@ -24,10 +25,29 @@ export async function videoTitle(videoId: string): Promise<string> {
   } catch { return ''; }
 }
 
-/** Reserva: o Gemini transcreve o vídeo (texto da IA, não a legenda do YouTube). */
-export async function transcribeCaptions(videoId: string): Promise<Captions> {
-  const lines = parseTranscript(await transcribeYouTube(videoId));
-  if (!lines) throw new Error('O Gemini respondeu em um formato inesperado. Tente de novo ou cole a transcrição.');
+/**
+ * Reserva: o Gemini transcreve o vídeo em trechos de 10 minutos, um depois do outro (texto da IA, não a legenda do YouTube).
+ * Para no trecho depois do fim do vídeo (ou sem fala); no máximo 3 horas. Erro passageiro: o trecho é pedido de novo
+ * (até 4 vezes, com 15, 30 e 45 s de pausa); qualquer outro erro interrompe tudo, para não entregar texto pela metade.
+ */
+export async function transcribeCaptions(videoId: string, onSegment: (n: number) => void = () => {}): Promise<Captions> {
+  const lines: CaptionLine[] = [];
+  for (let n = 0; n < 18; n++) {
+    onSegment(n + 1);
+    let part: CaptionLine[] | null;
+    try {
+      part = parseTranscript(await retry(() => transcribeYouTube(videoId, n * SEGMENT),
+        {times: 4, isFinal: e => !(e instanceof Busy), delay: k => (k - 1) * 15000}));
+    } catch (e) {
+      if (e instanceof PastEnd && n > 0) break;
+      throw e;
+    }
+    if (!part) {
+      if (n === 0) throw new Error('O Gemini respondeu em um formato inesperado. Tente de novo ou cole a transcrição.');
+      break;
+    }
+    lines.push(...placeSegment(part, n * SEGMENT));
+  }
   return {title: await videoTitle(videoId), lang: 'en', kind: 'gemini', lines};
 }
 

@@ -33,3 +33,22 @@ export function parseTranscript(text) {
   if (!lines.length) return null;
   return lines.sort((a, b) => a.start - b.start);
 }
+
+/** Vídeos longos vão em trechos de 10 minutos (com poucos quadros, ~20 mil tokens cada). */
+export const SEGMENT = 600;
+
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Pedido de um trecho: só a fala entre `from` e `to`, com tempos contados do começo do vídeo. */
+export const segmentPrompt = (from, to) => `${TRANSCRIBE_PROMPT}
+Only transcribe the speech between ${clock(from)} and ${clock(to)}. Timestamps are measured from the beginning of the full video, not from ${clock(from)}.`;
+
+/**
+ * Põe as linhas de um trecho no tempo do vídeo: se vierem contadas do início do trecho, soma `offset`;
+ * o que cai antes do trecho (repetido do anterior) sai.
+ */
+export function placeSegment(lines, offset) {
+  if (!lines.length) return [];
+  const shifted = offset > 0 && lines[0].start < offset - 60 ? lines.map(l => ({...l, start: l.start + offset})) : lines;
+  return shifted.filter(l => l.start >= offset - 3);
+}

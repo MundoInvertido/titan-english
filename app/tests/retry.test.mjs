@@ -24,3 +24,10 @@ test('retry não repete erro final e avisa cada nova tentativa', async () => {
   await retry(async () => { if (++m < 2) throw new Error('x'); return 1; }, {times: 3, onRetry: k => seen.push(k)});
   assert.deepEqual(seen, [2]);
 });
+
+test('retry espera delay(n) antes da tentativa n', async () => {
+  const waits = []; let n = 0;
+  const v = await retry(async () => { if (++n < 3) throw new Error('x'); return 'ok'; }, {times: 3, delay: k => k * 10, sleep: async ms => { waits.push(ms); }});
+  assert.equal(v, 'ok');
+  assert.deepEqual(waits, [20, 30]);
+});
