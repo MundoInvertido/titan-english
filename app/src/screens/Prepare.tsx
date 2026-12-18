@@ -8,14 +8,14 @@ import {Marked} from './Review';
 import type {ProvidersDoc} from '../data/providers';
 import {isPending, markExpression, sentenceOf} from '../domain/prepare.mjs';
 
-interface Row { en: string; pt: string; pron: string; ipa: string; on: boolean; auto: boolean }
+interface Row { en: string; pt: string; pron: string; ipa: string; notes: string; on: boolean; auto: boolean }
 
 const reversoUrl = (t: string) => `https://context.reverso.net/translation/english-portuguese/${encodeURIComponent(t)}`;
 
 function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: ProvidersDoc}) {
   const [rows, setRows] = useState<Row[]>(() => [
-    {en: sentenceOf(h.context, h.text), pt: h.translation || h.quick || '', pron: '', ipa: '', on: true, auto: true},
-    ...h.examples.map(e => ({en: e.en, pt: e.pt, pron: e.pron ?? '', ipa: e.ipa ?? '', on: false, auto: true}))
+    {en: sentenceOf(h.context, h.text), pt: h.translation || h.quick || '', pron: '', ipa: '', notes: '', on: true, auto: true},
+    ...h.examples.map(e => ({en: e.en, pt: e.pt, pron: e.pron ?? '', ipa: e.ipa ?? '', notes: '', on: false, auto: true}))
   ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +24,7 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
   const patch = (i: number, p: Partial<Row>) => setRows(rows.map((r, k) => k === i ? {...r, ...p} : r));
   const chosen = rows.filter(r => r.on);
 
-  const incomplete = (r: Row) => !!r.en.trim() && (!r.pron.trim() || !r.ipa.trim() || (r.auto && !r.pt.includes('**')));
+  const incomplete = (r: Row) => !!r.en.trim() && (!r.pron.trim() || !r.ipa.trim() || !r.notes.trim() || (r.auto && !r.pt.includes('**')));
 
   /** Gerar frases: completa as frases incompletas e, com `newCount`, cria frases novas, tudo num pedido só. */
   async function generate(newCount: number) {
@@ -39,9 +39,9 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
           const k = idx.indexOf(i);
           if (k < 0 || r.en !== sent[k]) return r;
           const a = out.items[k];
-          return {...r, pron: a.pron || r.pron, ipa: a.ipa || r.ipa, pt: r.auto && a.pt ? a.pt : r.pt};
+          return {...r, pron: a.pron || r.pron, ipa: a.ipa || r.ipa, notes: a.notes || r.notes, pt: r.auto && a.pt ? a.pt : r.pt};
         }),
-        ...out.examples.map(f => ({en: f.en, pt: f.pt, pron: f.pron, ipa: f.ipa, on: true, auto: false}))
+        ...out.examples.map(f => ({en: f.en, pt: f.pt, pron: f.pron, ipa: f.ipa, notes: f.notes, on: true, auto: false}))
       ]);
     } catch (e) { setError((e as Error).message); }
     finally { setAiBusy(false); }
@@ -84,6 +84,7 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
               <label className="prep-lab"><span>Inglês</span><input value={r.en} onChange={e => patch(i, {en: e.target.value})} placeholder="Frase em inglês" /></label>
               <label className="prep-lab"><span>IPA</span><input value={r.ipa} onChange={e => patch(i, {ipa: e.target.value})} placeholder="IPA da frase inteira" /></label>
               <label className="prep-lab"><span>Pronúncia</span><input value={r.pron} onChange={e => patch(i, {pron: e.target.value})} placeholder="Como se lê, em letras do português" /></label>
+              <label className="prep-lab"><span>Dicas</span><textarea rows={2} value={r.notes} onChange={e => patch(i, {notes: e.target.value})} placeholder='Sons difíceis, ex.: "dessert" soa como _dizârt_' /></label>
               <label className="prep-lab"><span>Português</span><textarea rows={2} value={r.pt} onChange={e => patch(i, {pt: e.target.value, auto: false})} placeholder="Frase em português (expressão entre ** **)" /></label>
               {r.pt.includes('**') && <p className="prep-preview pt"><Marked text={r.pt} /></p>}
             </div>
@@ -93,7 +94,7 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
       </ul>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn quiet" onClick={() => setRows([...rows, {en: '', pt: '', pron: '', ipa: '', on: true, auto: false}])}><Plus size={14} aria-hidden="true" />Adicionar frase</button>
+        <button className="btn quiet" onClick={() => setRows([...rows, {en: '', pt: '', pron: '', ipa: '', notes: '', on: true, auto: false}])}><Plus size={14} aria-hidden="true" />Adicionar frase</button>
         <button className="btn quiet" disabled={aiBusy} onClick={() => void generate(5)}>
           <Sparkles size={14} aria-hidden="true" />{aiBusy ? 'Gerando…' : 'Gerar frases'}</button>
         <button className="btn primary" disabled={busy || chosen.length === 0} onClick={() => void create()}>

@@ -1,5 +1,5 @@
 import {askGemini, type Translation} from './gemini';
-import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate} from '../domain/gemini-format.mjs';
+import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {chatComplete, fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
 import type {ProviderConfig, ProvidersDoc} from './providers';
@@ -26,8 +26,14 @@ async function ask<T>(prompt: string, parse: (text: string) => T | null, provide
 export const translateWithLlm = (expression: string, context: string, providers: ProvidersDoc): Promise<Translation> =>
   ask(buildTranslationPrompt(expression, context), t => parseTranslation(t) as Translation | null, providers);
 
-export interface Generated { items: {pt: string; pron: string; ipa: string}[]; examples: {en: string; pt: string; pron: string; ipa: string}[] }
+export interface Generated { items: {pt: string; pron: string; ipa: string; notes: string}[]; examples: {en: string; pt: string; pron: string; ipa: string; notes: string}[] }
 
-/** Um pedido: completa as frases dadas e cria `newCount` frases novas (até 5), cada uma com tradução marcada, IPA e pronúncia. */
+/** Um pedido: completa as frases dadas e cria `newCount` frases novas (até 5), cada uma com tradução marcada, IPA, pronúncia e dicas. */
 export const generateWithLlm = (expression: string, context: string, sentences: string[], newCount: number, providers: ProvidersDoc): Promise<Generated> =>
   ask(buildGeneratePrompt(expression, context, sentences, newCount), t => parseGenerate(t, sentences.length) as Generated | null, providers);
+
+export interface Tips { notes: string; pron: string; ipa: string }
+
+/** Dicas de pronúncia (e pronúncia e IPA) para um card que já existe. */
+export const tipsWithLlm = (front: string, back: string, providers: ProvidersDoc): Promise<Tips> =>
+  ask(buildTipsPrompt(front, back), t => parseTips(t) as Tips | null, providers);

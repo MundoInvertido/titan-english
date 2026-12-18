@@ -44,7 +44,7 @@ test('buildTranslationPrompt pede pronúncia e IPA', () => {
   assert.ok(p.includes('pronunciation') && p.includes('ipa'));
 });
 
-import {cleanPron, buildPronunciationPrompt, parsePronunciation, buildGeneratePrompt, parseGenerate} from '../src/domain/gemini-format.mjs';
+import {buildTipsPrompt, parseTips, cleanNotes, cleanPron, buildPronunciationPrompt, parsePronunciation, buildGeneratePrompt, parseGenerate} from '../src/domain/gemini-format.mjs';
 
 test('parsePronunciation exige ao menos um campo e corta o excesso', () => {
   assert.deepEqual(parsePronunciation(JSON.stringify({pronunciation: 'ráuf', ipa: '/rʌf/'})), {pronunciation: 'ráuf', ipa: '/rʌf/'});
@@ -92,8 +92,8 @@ test('buildGeneratePrompt pede para não repetir as frases existentes', () => {
 
 test('parseGenerate lê items e examples e completa items até count', () => {
   const out = parseGenerate('```json\n' + JSON.stringify({items: [{pt: 'Foi **difícil**.', pron: 'it uóz ráf', ipa: '/ɪt wəz rʌf/'}], examples: [{en: 'A rough day.', pt: 'Um dia **difícil**.', pron: 'a ráf dei', ipa: '/ə rʌf deɪ/'}, {en: 'x'}]}) + '\n```', 2);
-  assert.deepEqual(out.items, [{pt: 'Foi **difícil**.', pron: 'it uóz ráf', ipa: '/ɪt wəz rʌf/'}, {pt: '', pron: '', ipa: ''}]);
-  assert.deepEqual(out.examples, [{en: 'A rough day.', pt: 'Um dia **difícil**.', pron: 'a ráf dei', ipa: '/ə rʌf deɪ/'}]);
+  assert.deepEqual(out.items, [{pt: 'Foi **difícil**.', pron: 'it uóz ráf', ipa: '/ɪt wəz rʌf/', notes: ''}, {pt: '', pron: '', ipa: '', notes: ''}]);
+  assert.deepEqual(out.examples, [{en: 'A rough day.', pt: 'Um dia **difícil**.', pron: 'a ráf dei', ipa: '/ə rʌf deɪ/', notes: ''}]);
 });
 
 test('parseGenerate limita a 5 exemplos e descarta pronúncia com símbolos do IPA', () => {
@@ -108,4 +108,34 @@ test('parseGenerate devolve null fora do formato ou sem nada útil', () => {
   assert.equal(parseGenerate('nada', 1), null);
   assert.equal(parseGenerate(JSON.stringify({items: [], examples: []}), 1), null);
   assert.equal(parseGenerate(JSON.stringify({}), 0), null);
+});
+
+test('buildGeneratePrompt pede dicas de pronúncia em "notes"', () => {
+  const p = buildGeneratePrompt('rough', 'x', ['It was rough.'], 5);
+  assert.ok(p.includes('"notes"'));
+  assert.ok(p.includes('dicas de pronúncia'));
+});
+
+test('parseGenerate lê as dicas de items e examples', () => {
+  const out = parseGenerate(JSON.stringify({items: [{notes: '"rough" soa como _ráf_.'}], examples: [{en: 'A rough day.', pt: 'Um dia **difícil**.', notes: '- "day" soa como _dêi_.\n\n"a" é fraco.'}]}), 1);
+  assert.equal(out.items[0].notes, '"rough" soa como _ráf_.');
+  assert.equal(out.examples[0].notes, '"day" soa como _dêi_.\n"a" é fraco.');
+});
+
+test('cleanNotes limita a 3 linhas e ignora o que não é texto', () => {
+  assert.equal(cleanNotes('a\nb\nc\nd'), 'a\nb\nc');
+  assert.equal(cleanNotes(42), '');
+});
+
+test('buildTipsPrompt cita a frase sem ** e pede notes, pron e ipa', () => {
+  const p = buildTipsPrompt('She likes to **savor** it.', 'Ela gosta de **saborear**.');
+  assert.ok(p.includes('"She likes to savor it."'));
+  assert.ok(p.includes('"notes"') && p.includes('"pron"') && p.includes('"ipa"'));
+});
+
+test('parseTips exige dicas e limpa a pronúncia', () => {
+  assert.deepEqual(parseTips(JSON.stringify({notes: '"savor" soa como _sêi-vâr_.', pron: 'xí láiks', ipa: '/ʃi/'})), {notes: '"savor" soa como _sêi-vâr_.', pron: 'xí láiks', ipa: '/ʃi/'});
+  assert.equal(parseTips(JSON.stringify({notes: '', pron: 'x'})), null);
+  assert.equal(parseTips('nada'), null);
+  assert.equal(parseTips(JSON.stringify({notes: 'a', pron: 'ʃi'})).pron, '');
 });

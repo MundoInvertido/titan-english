@@ -5,11 +5,16 @@ const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
 /** Palavras comparáveis: sem marcação, pontuação e caixa; contrações abertas; 0–20 por extenso. O "'s" fica como está (ambíguo). */
+// Reduções da fala rápida contam como a forma escrita.
+const REDUCED = {wanna: 'want to', gonna: 'going to', gotta: 'got to', hafta: 'have to', hasta: 'has to', kinda: 'kind of',
+  sorta: 'sort of', outta: 'out of', gimme: 'give me', lemme: 'let me', lotta: 'lot of'};
+
 export function normalizeWords(text) {
   return String(text ?? '').replace(/\*\*/g, '').toLowerCase().replace(/[’‘]/g, "'")
     .replace(/\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/\blet's\b/g, 'let us')
     .replace(/n't\b/g, ' not').replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have')
     .replace(/'ll\b/g, ' will').replace(/'d\b/g, ' would')
+    .replace(/\b(wanna|gonna|gotta|hafta|hasta|kinda|sorta|outta|gimme|lemme|lotta)\b/g, w => REDUCED[w])
     .replace(/[^\p{L}\p{N}']+/gu, ' ')
     .split(' ')
     .map(w => w.replace(/^'+|'+$/g, ''))

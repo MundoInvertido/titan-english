@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {Mic, RotateCcw, Square, Turtle, Volume2} from 'lucide-react';
 import {askFeedback, listen, listenMode, markRemoteDown, markSpeechNoticeSeen, remoteScoring, saveAttempt, speechNoticeSeen, speechSupport, toWav, transcribe, watchAttempts, type Attempt, type Feedback} from '../data/speech';
 import {bestAlternative, nearlyPerfect, normalizeWords, scoreBand} from '../domain/speech.mjs';
+import {chunks, findLinks} from '../domain/linking.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import type {Card} from '../data/cards';
 
@@ -65,12 +66,20 @@ function cheer() {
   navigator.vibrate?.(30);
 }
 
-function sayWord(word: string, rate: number) {
+function sayWord(text: string, rate: number) {
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(word.replace(/[^\p{L}\p{N}'’-]/gu, ''));
+  const u = new SpeechSynthesisUtterance(text.replace(/[^\p{L}\p{N}'’\s-]/gu, '').trim());
   u.lang = 'en-US'; u.rate = rate;
   speechSynthesis.speak(u);
 }
+
+/** Texto com *ênfase* e **negrito** simples, como as notas das ligações. */
+function Marked({text}: {text: string}) {
+  return <>{text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).map((part, i) =>
+    part.startsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part.startsWith('*') ? <em key={i}>{part.slice(1, -1)}</em> : part)}</>;
+}
+
+const bare = (w: string) => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, '');
 
 /** IPA de cada palavra, quando o IPA do card tem o mesmo número de palavras da frase. */
 function ipaWords(ipa: string, count: number): string[] | null {
@@ -100,6 +109,8 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
   const empty = normalizeWords(card.front).length === 0;
   const blobUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob]);
   const live = phase === 'listening' || phase === 'recording';
+  const linking = useMemo(() => findLinks(card.front), [card.front]);
+  const joined = useMemo(() => chunks(card.front), [card.front]);
 
   useEffect(() => () => { alive.current = false; control.current?.stop(); }, []);
   useEffect(() => () => { if (blobUrl) URL.revokeObjectURL(blobUrl); }, [blobUrl]);
@@ -208,6 +219,10 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
   const misses = feedback?.words.filter(w => !w.ok) ?? [];
   const ipa = result ? ipaWords(card.ipa || '', result.words.length) : null;
   const picked = result && open !== null ? result.words[open] : null;
+  const aligned = !!result && linking.words.length === result.words.length;
+  const after = (i: number) => aligned && linking.links.some(l => l.start <= i && i < l.end);
+  const link = aligned && open !== null ? linking.links.find(l => l.start <= open && open <= l.end) ?? null : null;
+  const linkText = link ? linking.words.slice(link.start, link.end + 1).map(bare) : [];
   const verdict = result ? (result.score === 100 ? 'Perfeito!' : nearlyPerfect(result.words) ? 'Quase perfeito' : '') : '';
 
   return (
@@ -228,6 +243,17 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
         )}
       </div>
 
+      {!hideText && joined.length > 0 && (
+        <p className="muted speech-links">
+          Junto:{' '}
+          {joined.map((c, i) => (
+            <span key={i}>
+              <button className="speech-chunk" onClick={() => sayWord(c.text, 0.9)} title="Ouvir o trecho">{c.text.split(' ').join('‿')}</button>
+              {i < joined.length - 1 && ' · '}
+            </span>
+          ))}
+        </p>
+      )}
       {notice && (
         <p className="muted speech-note">
           {remote
@@ -259,7 +285,7 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
             <p className="en speech-words">
               {result.words.map((w, i) => (
                 <span key={i}>
-                  <button className={`speech-word speech-${w.status}${open === i ? ' is-open' : ''}`} onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>{w.word}</button>{' '}
+                  <button className={`speech-word speech-${w.status}${open === i ? ' is-open' : ''}`} onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>{w.word}</button>{after(i) ? <span className="speech-tie" aria-hidden="true">‿</span> : ' '}
                 </span>
               ))}
             </p>
@@ -274,6 +300,15 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
                 <button className="btn quiet" onClick={() => sayWord(picked.word, 0.9)}><Volume2 size={14} aria-hidden="true" />Ouvir</button>
                 <button className="btn quiet" onClick={() => sayWord(picked.word, 0.5)}><Turtle size={14} aria-hidden="true" />Devagar</button>
               </div>
+              {link && (
+                <>
+                  <p className="speech-link-note"><strong>{linkText.join('‿')}</strong> · <Marked text={link.note} /></p>
+                  <div className="row">
+                    <button className="btn quiet" onClick={() => sayWord(linkText.join(' '), 0.9)}><Volume2 size={14} aria-hidden="true" />Ouvir o trecho</button>
+                    <button className="btn quiet" onClick={() => sayWord(linkText.join(' '), 0.75)}><Turtle size={14} aria-hidden="true" />Trecho devagar</button>
+                  </div>
+                </>
+              )}
             </div>
           )}
           {!hideText && <p className="muted">Ouvi: “{result.heard}”{!picked && ' · toque numa palavra para ver o detalhe'}</p>}

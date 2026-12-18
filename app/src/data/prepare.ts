@@ -4,7 +4,7 @@ import {cardsCol} from './cards';
 import {acked, highlightDoc, type Highlight} from './texts';
 import {buildCards} from '../domain/prepare.mjs';
 
-export interface SentenceItem { en: string; pt: string }
+export interface SentenceItem { en: string; pt: string; pron?: string; ipa?: string; notes?: string }
 
 /** Grava os cards e marca o grifo como preparado, numa só gravação. Devolve quantos cards foram criados. */
 export async function createCards(h: Highlight, items: SentenceItem[], deckId: string, title: string): Promise<number> {

@@ -1,6 +1,6 @@
 # Fala encadeada no Falar: desenho curto
 
-Ainda não aprovado. Data: 18/12/2026.
+Aprovado pelo usuário em 18/12/2026.
 
 ## Para que serve
 Em inglês, as palavras mudam de som quando se juntam: em "but to", o *t* de *but* some. Hoje, tocar numa palavra toca só a palavra solta, e isso ensina a falar palavra por palavra. A ideia é mostrar onde as palavras se juntam, explicar como soa e deixar ouvir o trecho inteiro. Tudo é feito por regras no próprio app, sem IA e sem custo.

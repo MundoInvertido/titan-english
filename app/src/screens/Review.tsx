@@ -1,11 +1,13 @@
 import {withSlashes} from '../domain/prepare.mjs';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
-import {answerCard, loadAudio, prefetchAudio, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
+import {answerCard, loadAudio, prefetchAudio, saveCardText, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
 import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import {Speak} from './Speak';
+import {Lightbulb, Sparkles} from 'lucide-react';
+import {tipsWithLlm} from '../data/llm';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
 
@@ -14,6 +16,37 @@ export function Marked({text}: {text: string}): ReactNode {
   return text.split(/(\*\*[^*]+\*\*|(?<![\w])_[^_\n]+_(?![\w]))/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong>
       : part.length > 2 && part.startsWith('_') && part.endsWith('_') ? <em key={i}>{part.slice(1, -1)}</em> : part);
+}
+
+/** Dicas no verso; sem dicas, um botão pede à IA e grava no card (pronúncia e IPA só se faltarem). */
+function CardTips({card, providers}: {card: Card; providers: ProvidersDoc}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function generate() {
+    setBusy(true); setError('');
+    try {
+      const t = await tipsWithLlm(card.front, card.back, providers);
+      await saveCardText(card.id, {
+        notes: t.notes,
+        ...(!card.pronunciation?.trim() && t.pron ? {pronunciation: t.pron} : {}),
+        ...(!card.ipa?.trim() && t.ipa ? {ipa: withSlashes(t.ipa)} : {})
+      });
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  if (card.notes?.trim()) return (
+    <aside className="card-tips" aria-label="Dicas de pronúncia">
+      <span className="card-tips-label"><Lightbulb size={15} aria-hidden="true" />Dicas de pronúncia</span>
+      <p><Marked text={card.notes} /></p>
+    </aside>
+  );
+  return (
+    <div className="card-tips-empty">
+      <button className="btn quiet" disabled={busy} onClick={() => void generate()}>
+        <Sparkles size={14} aria-hidden="true" />{busy ? 'Gerando dicas…' : 'Gerar dicas de pronúncia'}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
 }
 
 const plain = (text: string) => text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
@@ -108,7 +141,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers}: {ca
           {card.ipa && <p className="muted">{withSlashes(card.ipa)}</p>}
           {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
           <p className="pt"><Marked text={card.back} /></p>
-          {card.notes && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.notes} /></p>}
+          <CardTips key={card.id} card={card} providers={providers} />
           {card.source && <p className="muted">Origem: {card.source}</p>}
           <label className="muted deck-move">Baralho{' '}
             <select value={decks.some(d => d.id === card.deckId && !d.deleted) ? card.deckId : NO_DECK} onChange={e => moveCard(card.id, e.target.value).catch(err => setError((err as Error).message))}>

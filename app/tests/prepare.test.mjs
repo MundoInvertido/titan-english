@@ -91,3 +91,9 @@ test('buildCards cria cards sem áudio e marcados como aguardando áudio', () =>
   assert.equal(c.audio, false);
   assert.equal(c.audioPending, true);
 });
+
+test('buildCards grava pronúncia, IPA e dicas de cada frase', () => {
+  const [c] = buildCards({id: 'h3', text: 'x'}, [{en: 'x y', pt: 'z', pron: 'éks uái', ipa: 'ɛks waɪ', notes: '"x" soa como _éks_.'}], ctx);
+  assert.equal(c.pronunciation, 'éks uái');
+  assert.equal(c.notes, '"x" soa como _éks_.');
+});

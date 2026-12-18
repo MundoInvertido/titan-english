@@ -109,6 +109,10 @@ main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 24px 32px 96px; 
 /* Revisão */
 .en { font-size: 1.45rem; line-height: 1.55; font-weight: 500; }
 .en strong { background: var(--mark); border-radius: 6px; font-weight: 600; padding: 0 5px; }
+.card-tips { margin: 16px 0; padding: 12px 16px; background: var(--soft); border-left: 3px solid var(--accent); border-radius: var(--control-radius); }
+.card-tips-label { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: var(--accent); }
+.card-tips-empty { margin: 16px 0; }
+.card-tips p { margin: 6px 0 0; white-space: pre-line; }
 .answers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 24px; }
 .answers .btn { padding: 12px 4px; display: flex; flex-direction: column; gap: 2px; align-items: center; border-radius: 14px; font-size: .9rem; background: var(--surface-raised); }
 .answers .btn:hover { background: var(--theme-button); color: var(--theme-on-button); }
@@ -279,6 +283,12 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .speech-word:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .word-panel { border: 1px solid var(--line); border-radius: var(--control-radius); padding: 12px 14px; margin: 4px 0 12px; }
 .word-panel p { margin: 0 0 6px; }
+.speech-link-note { margin-top: 12px !important; }
+.speech-links { margin: 8px 0 0; }
+.speech-chunk { font: inherit; color: var(--text); background: none; border: 0; border-bottom: 1px dashed var(--line); padding: 0 2px; cursor: pointer; }
+.speech-chunk:hover { color: var(--accent); }
+.speech-chunk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.speech-tie { color: var(--muted); margin: 0 1px; }
 .speech-listening { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .voice-bars { width: 160px; height: 36px; color: var(--accent); }
 .speech-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
