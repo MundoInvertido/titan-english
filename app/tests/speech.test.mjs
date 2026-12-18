@@ -24,9 +24,7 @@ test('frase idêntica vale 100', () => {
 
 test('palavra faltando ou trocada baixa a nota', () => {
   const r = compareSpeech('Take your time and savor the moment.', 'take your time and saver the moment');
-  assert.equal(r.score, 86);
   assert.deepEqual(r.words.filter(w => !w.ok).map(w => w.word), ['savor']);
-  assert.deepEqual(r.extra, ['saver']);
   assert.equal(compareSpeech('I am here now', 'i am now').score, 75);
 });
 
@@ -162,4 +160,44 @@ test('parseTranscript lê {"text"} e recusa o resto', () => {
   assert.equal(parseTranscript('{"texto": "x"}'), null);
   assert.equal(parseTranscript('oi'), null);
   assert.equal(parseTranscript('{"text": "' + 'a'.repeat(900) + '"}').length, 500);
+});
+
+import {wordSimilarity, scoreBand, nearlyPerfect} from '../src/domain/speech.mjs';
+
+test('wordSimilarity mede letras em comum', () => {
+  assert.equal(wordSimilarity('savor', 'savor'), 1);
+  assert.equal(wordSimilarity('savor', 'saver'), 0.8);
+  assert.equal(wordSimilarity('the', 'a'), 0);
+  assert.equal(wordSimilarity('', ''), 1);
+});
+
+test('palavra parecida vira quase, vale meio ponto e guarda o que soou', () => {
+  const r = compareSpeech('Take your time and savor the moment.', 'take your time and saver the moment');
+  assert.equal(r.score, 93);
+  const savor = r.words.find(w => w.word === 'savor');
+  assert.deepEqual(savor, {word: 'savor', ok: false, status: 'near', heard: 'saver'});
+  assert.deepEqual(r.extra, []);
+  assert.equal(r.words[0].status, 'ok');
+});
+
+test('palavra diferente continua erro e sobra como extra', () => {
+  const r = compareSpeech('I like the cat', 'i like a cat');
+  assert.equal(r.words[2].status, 'miss');
+  assert.deepEqual(r.extra, ['a']);
+  assert.equal(r.score, 75);
+});
+
+test('palavra que faltou é erro sem "soou como"', () => {
+  const r = compareSpeech('I am here now', 'i am now');
+  assert.deepEqual(r.words[2], {word: 'here', ok: false, status: 'miss', heard: ''});
+});
+
+test('scoreBand e nearlyPerfect', () => {
+  assert.equal(scoreBand(80), 'good');
+  assert.equal(scoreBand(79), 'mid');
+  assert.equal(scoreBand(60), 'mid');
+  assert.equal(scoreBand(59), 'low');
+  assert.equal(nearlyPerfect([{status: 'ok'}, {status: 'near'}]), true);
+  assert.equal(nearlyPerfect([{status: 'near'}, {status: 'near'}]), false);
+  assert.equal(nearlyPerfect([{status: 'ok'}, {status: 'miss'}]), false);
 });

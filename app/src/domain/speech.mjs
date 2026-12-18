@@ -32,25 +32,68 @@ function lcs(a, b) {
   return {inA, inB};
 }
 
-/** Nota = palavras do alvo reconhecidas ÷ palavras do alvo. `words` traz a palavra como está na frase. */
+/** Semelhança de letras: 1 − distância de edição ÷ maior tamanho. */
+export function wordSimilarity(a, b) {
+  const x = String(a ?? ''), y = String(b ?? '');
+  if (!x.length && !y.length) return 1;
+  let prev = Array.from({length: y.length + 1}, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= y.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return Math.round((1 - prev[y.length] / Math.max(x.length, y.length)) * 100) / 100;
+}
+
+const NEAR = 0.6;
+
+/** Nota = (certas + ½ quase) ÷ palavras do alvo. `words` traz a palavra como está na frase e o estado
+ * `ok`, `near` (quase: "savor" ouvido como "saver") ou `miss`. */
 export function compareSpeech(target, heard) {
   const pieces = String(target ?? '').replace(/\*\*/g, '').split(/\s+/).filter(Boolean)
     .map(word => ({word, norm: normalizeWords(word)})).filter(p => p.norm.length);
   const flat = pieces.flatMap(p => p.norm);
   const said = normalizeWords(heard);
   const {inA, inB} = lcs(flat, said);
+
+  // Entre duas palavras certas, pareia cada esperada sem par com a ouvida sem par mais parecida.
+  const near = new Map();
+  const usedB = new Set(inB);
+  const anchorsA = [...inA].sort((p, q) => p - q), anchorsB = [...inB].sort((p, q) => p - q);
+  for (let g = 0; g <= anchorsA.length; g++) {
+    const a0 = g ? anchorsA[g - 1] + 1 : 0, a1 = g < anchorsA.length ? anchorsA[g] : flat.length;
+    const b0 = g ? anchorsB[g - 1] + 1 : 0, b1 = g < anchorsB.length ? anchorsB[g] : said.length;
+    for (let i = a0; i < a1; i++) {
+      let best = -1, bestSim = 0;
+      for (let j = b0; j < b1; j++) {
+        if (usedB.has(j)) continue;
+        const sim = wordSimilarity(flat[i], said[j]);
+        if (sim > bestSim) { best = j; bestSim = sim; }
+      }
+      if (best >= 0 && bestSim >= NEAR) { near.set(i, said[best]); usedB.add(best); }
+    }
+  }
+
   let at = 0;
   const words = pieces.map(p => {
-    const ok = p.norm.every((_, k) => inA.has(at + k));
+    const idx = p.norm.map((_, k) => at + k);
     at += p.norm.length;
-    return {word: p.word, ok};
+    const status = idx.every(i => inA.has(i)) ? 'ok' : idx.every(i => inA.has(i) || near.has(i)) ? 'near' : 'miss';
+    return {word: p.word, ok: status === 'ok', status, heard: idx.filter(i => near.has(i)).map(i => near.get(i)).join(' ')};
   });
   return {
-    score: flat.length ? Math.round((100 * inA.size) / flat.length) : 0,
+    score: flat.length ? Math.round((100 * (inA.size + near.size / 2)) / flat.length) : 0,
     words,
-    extra: said.filter((_, j) => !inB.has(j))
+    extra: said.filter((_, j) => !usedB.has(j))
   };
 }
+
+/** Faixa da nota: boa (80+), média (60–79) ou baixa. */
+export const scoreBand = score => (score >= 80 ? 'good' : score >= 60 ? 'mid' : 'low');
+
+/** "Quase perfeito": no máximo uma palavra quase e nenhuma errada. */
+export const nearlyPerfect = words => !words.some(w => w.status === 'miss') && words.filter(w => w.status === 'near').length <= 1;
 
 /** A alternativa do reconhecedor com a maior nota; empate fica com a primeira. */
 export function bestAlternative(target, alternatives) {
