@@ -35,3 +35,5 @@ Final: Ruling: timesFor saiu (substituído por wordClock + assemble) e o teste a
 Final: fixed duplo clique para selecionar fazia o vídeo pular — o pulo espera 350 ms e desiste se o toque virou seleção; sem teste automático (componente).
 Final: minor (deferred): o sermão adicionado no teste guarda os tempos antigos (por linha); adicioná-lo de novo dá tempos melhores.
 Final: minor (deferred): na Revisão, a caixa "Dicas de pronúncia" apareceu duas vezes depois de abrir Ouvir no vídeo (não investigado; pode ser do CardTips).
+Final: publicado 3179150 (Firebase + push). Servidor de teste titan-legenda-teste apagado.
+Final: BLOQUEIO — depois de publicar, o servidor real acertou só 1 de 8 chamadas: o YouTube responde "LOGIN_REQUIRED Sign in to confirm you're not a bot" à Cloudflare (a biblioteca: "too many requests from this IP"/"Transcript is disabled"). No PC o mesmo código funciona. O 502 agora traz `detail` com o motivo (teste escrito depois do código). Teste de outros clientes do YouTube (spike/cf-legenda) montado, mas a publicação foi barrada pelo modo automático; não rodou.

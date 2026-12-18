@@ -26,7 +26,7 @@ async function direct(id, fetch) {
   const track = pickTrack(tracks);
   if (!track) {
     if (tracks.length) throw new NoEnglish();
-    throw new Error(`sem faixas (${j.playabilityStatus?.status || r.status})`);
+    throw new Error(`sem faixas (${j.playabilityStatus?.status || r.status} ${j.playabilityStatus?.reason || ''})`.trim());
   }
   const c = await fetch(track.baseUrl.replace(/&fmt=[^&]*/, '') + '&fmt=json3');
   const lines = json3ToLines(await c.json());
@@ -52,14 +52,17 @@ export async function handle(req, {fetch, library}) {
   const reply = (body, status = 200) => Response.json(body, {status, headers: cors});
   const id = new URL(req.url).searchParams.get('v') || '';
   if (!/^[\w-]{11}$/.test(id)) return reply({error: MSG.invalid}, 400);
+  const why = [];
   try {
     return reply({videoId: id, ...(await direct(id, fetch))});
   } catch (e) {
     if (e instanceof NoEnglish) return reply({error: MSG.noEnglish}, 404);
+    why.push(`direto: ${String(e?.message ?? e)}`);
   }
   try {
     return reply({videoId: id, ...(await viaLibrary(id, library))});
-  } catch {
-    return reply({error: MSG.failed}, 502);
+  } catch (e) {
+    why.push(`biblioteca: ${String(e?.message ?? e)}`);
+    return reply({error: MSG.failed, detail: why.join(' | ').slice(0, 300)}, 502);
   }
 }

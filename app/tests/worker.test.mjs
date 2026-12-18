@@ -41,7 +41,9 @@ test('pedido direto falha e a biblioteca socorre', async () => {
 test('os dois falham: 502', async () => {
   const r = await handle(req('JHdB1dYAteA'), {fetch: fakeFetch([], true), library: noLibrary});
   assert.equal(r.status, 502);
-  assert.match((await r.json()).error, /cole a transcrição/);
+  const body = await r.json();
+  assert.match(body.error, /cole a transcrição/);
+  assert.match(body.detail, /direto: rede \| biblioteca: sem biblioteca/);
 });
 
 test('origem fora da lista: 403; id inválido: 400; preflight', async () => {
