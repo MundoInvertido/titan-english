@@ -1,5 +1,6 @@
 import {askGemini, type Translation} from './gemini';
 import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
+import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
 import {chatComplete, fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
 import type {ProviderConfig, ProvidersDoc} from './providers';
@@ -37,3 +38,10 @@ export interface Tips { notes: string; pron: string; ipa: string }
 /** Dicas de pronúncia (e pronúncia e IPA) para um card que já existe. */
 export const tipsWithLlm = (front: string, back: string, providers: ProvidersDoc): Promise<Tips> =>
   ask(buildTipsPrompt(front, back), t => parseTips(t) as Tips | null, providers);
+
+export interface CaptionLine { start: number; text: string }
+export interface PolishedSentence { line: number; text: string }
+
+/** Pontua e divide um pedaço da legenda (a conferência das palavras fica com quem chama). */
+export const polishWithLlm = (chunk: {from: number; lines: CaptionLine[]}, providers: ProvidersDoc): Promise<PolishedSentence[][]> =>
+  ask(buildPolishPrompt(chunk), t => parsePolish(t) as PolishedSentence[][] | null, providers);

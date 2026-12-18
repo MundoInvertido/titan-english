@@ -9,3 +9,5 @@ Task 2: complete (worker/ publicado como titan-legenda; 5 testes; curl com Origi
 Task 3: Ruling: acrescentei acceptable(chunk, paragraphs) = sameWords + linhas dentro do pedaço e sem voltar atrás — número de linha errado daria tempo errado — custo: mais pedaços caem na reserva crua.
 Task 3: Ruling: assemble supõe parágrafo menor que 300 KB (splitParts não corta) — parágrafos de 3 a 6 frases — custo: tempos desalinhados num caso impossível na prática.
 Task 3: complete (domain/video-text.mjs; 7 testes; npm test → 202/202).
+Task 4: Ruling: tipos CaptionLine e PolishedSentence ficam em llm.ts (junto de polishWithLlm) — custo: nenhum.
+Task 4: complete (data/videos.ts, polishWithLlm, TextDoc.video, loadPartsWithTimes; tsc sem erros; npm test → 202/202).

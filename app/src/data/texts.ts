@@ -9,7 +9,13 @@ import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighligh
 export interface TextDoc {
   id: string; title: string; deckId: string; partCount: number;
   readPos: {part: number; para: number}; createdAt: number; updatedAt: number; deleted: boolean;
+  /** Só nos textos que vieram de um vídeo do YouTube. */
+  video?: VideoInfo;
 }
+
+export interface VideoInfo { id: string; lang: string; kind: string }
+/** Tempos (segundos) de cada frase de um parágrafo, alinhados com splitSentences. */
+export interface ParaTimes { t: number[] }
 
 export interface Highlight {
   id: string; textId: string; part: number; para: number; start: number; end: number;
@@ -43,6 +49,13 @@ export const watchHighlights = (cb: (h: Highlight[]) => void): Unsubscribe =>
 export async function loadParts(textId: string): Promise<string[][]> {
   const snap = await getDocs(query(partsCol(textId), orderBy('n')));
   return snap.docs.map(d => (d.data().paragraphs as string[]));
+}
+
+/** Partes com os tempos das frases (null nas partes sem tempos, como nos textos comuns). */
+export async function loadPartsWithTimes(textId: string): Promise<{paragraphs: string[][]; times: (ParaTimes[] | null)[]}> {
+  const snap = await getDocs(query(partsCol(textId), orderBy('n')));
+  const docs = snap.docs.map(d => d.data() as {paragraphs: string[]; times?: ParaTimes[]});
+  return {paragraphs: docs.map(d => d.paragraphs), times: docs.map(d => d.times ?? null)};
 }
 
 /** Cria o baralho, o texto e as partes. Recusa título vazio e texto sem parágrafos. */
