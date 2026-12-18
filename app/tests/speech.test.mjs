@@ -147,3 +147,19 @@ test('openaiFeedbackRequest manda texto e áudio WAV, com a chave só no cabeça
   assert.deepEqual(body.messages[0].content, [{type: 'text', text: 'avalie'}, {type: 'input_audio', input_audio: {data: 'QUJD', format: 'wav'}}]);
   assert.throws(() => openaiFeedbackRequest('', 'p', 'a'), e => e.kind === 'key');
 });
+
+import {buildTranscribePrompt, parseTranscript} from '../src/domain/speech.mjs';
+
+test('buildTranscribePrompt pede transcrição literal em JSON', () => {
+  const p = buildTranscribePrompt();
+  assert.match(p, /verbatim|literal/i);
+  assert.match(p, /"text"/);
+});
+
+test('parseTranscript lê {"text"} e recusa o resto', () => {
+  assert.equal(parseTranscript('```json\n{"text": " i think so "}\n```'), 'i think so');
+  assert.equal(parseTranscript('{"text": ""}'), '');
+  assert.equal(parseTranscript('{"texto": "x"}'), null);
+  assert.equal(parseTranscript('oi'), null);
+  assert.equal(parseTranscript('{"text": "' + 'a'.repeat(900) + '"}').length, 500);
+});

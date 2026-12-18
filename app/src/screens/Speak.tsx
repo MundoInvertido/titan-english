@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Mic, Square, Volume2} from 'lucide-react';
-import {askFeedback, listen, listenMode, markSpeechNoticeSeen, saveAttempt, setSpeechOpenAI, speechNoticeSeen, speechOpenAIOn, speechSupport, toWav, transcribeOpenAI, watchAttempts, type Attempt, type Feedback} from '../data/speech';
-import {bestAlternative, normalizeWords, openaiKey} from '../domain/speech.mjs';
+import {askFeedback, listen, listenMode, markRemoteDown, markSpeechNoticeSeen, remoteScoring, saveAttempt, speechNoticeSeen, speechSupport, toWav, transcribe, watchAttempts, type Attempt, type Feedback} from '../data/speech';
+import {bestAlternative, normalizeWords} from '../domain/speech.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import type {Card} from '../data/cards';
 
@@ -11,9 +11,8 @@ interface Result {heard: string; score: number; words: {word: string; ok: boolea
 export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; onPlayCard: () => void}) {
   const support = useMemo(speechSupport, []);
   const browserMode = useMemo(listenMode, []);
-  const hasKey = !!openaiKey(providers);
-  const [openaiOn, setOpenaiOn] = useState(speechOpenAIOn);
-  const viaOpenAI = hasKey && openaiOn && support.recording;
+  const [remote, setRemote] = useState(() => remoteScoring(providers));
+  const viaOpenAI = remote;
   const mode = viaOpenAI ? 'record' : browserMode;
   const [phase, setPhase] = useState<'idle' | 'listening' | 'recording' | 'analyzing'>('idle');
   const [result, setResult] = useState<Result | null>(null);
@@ -74,13 +73,21 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
   async function scoreWithOpenAI(audio: Blob) {
     setPhase('analyzing');
     try {
-      const text = await transcribeOpenAI(providers, audio);
+      const {text, via} = await transcribe(providers, audio);
       if (!alive.current) return;
       const r = bestAlternative(card.front, [text]) as Result;
       setResult(r);
-      saveAttempt(card.id, r.score, 'openai');
-    } catch (e) {
-      if (alive.current) setError((e as Error).message || 'Não consegui transcrever a fala.');
+      saveAttempt(card.id, r.score, via === 'openai' ? 'openai' : 'ai');
+    } catch {
+      // Nem a OpenAI nem o Gemini transcreveram: o resto da sessão usa o reconhecimento do navegador.
+      markRemoteDown();
+      if (!alive.current) return;
+      if (support.recognition) {
+        setRemote(false);
+        setError('Não consegui transcrever pela OpenAI nem pelo Gemini. Toque em Falar de novo: agora uso o reconhecimento do navegador.');
+      } else {
+        setError('Não consegui transcrever pela OpenAI nem pelo Gemini. Tente de novo mais tarde.');
+      }
     } finally {
       if (alive.current) setPhase('idle');
     }
@@ -133,17 +140,11 @@ export function Speak({card, providers, revealed, hideText, onPlayCard}: {card: 
       {notice && (
         <p className="muted speech-note">
           {viaOpenAI
-            ? 'Ao tocar em Falar, a sua voz é gravada e enviada à OpenAI para a nota.'
+            ? 'Ao tocar em Falar, a sua voz é gravada e enviada à OpenAI (ou ao Gemini, se ela falhar) para a nota.'
             : support.recognition
             ? 'Ao tocar em Falar, a sua voz é enviada ao serviço de reconhecimento do navegador (o Google, no Chrome).'
             : 'Este navegador não reconhece voz: a nota virá do Gemini e usa a cota de IA.'}
         </p>
-      )}
-      {hasKey && support.recording && (
-        <label className="row muted speech-note" style={{gap: 6}}>
-          <input type="checkbox" checked={openaiOn} disabled={phase !== 'idle'} onChange={e => { setOpenaiOn(e.target.checked); setSpeechOpenAI(e.target.checked); }} />
-          Nota pela OpenAI (paga, mais precisa)
-        </label>
       )}
       {phase === 'listening' && <p className="muted" role="status">{mode === 'record' ? 'Gravando… leia a frase em voz alta; paro sozinho quando você terminar.' : 'Ouvindo… leia a frase em voz alta.'}</p>}
       {phase === 'recording' && <p className="muted" role="status">Gravando para a IA… leia a frase de novo e toque em Parar.</p>}

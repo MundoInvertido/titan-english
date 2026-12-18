@@ -5,7 +5,7 @@ import {app, db, currentUid} from '../firebase';
 import {GEMINI_MODEL} from './gemini';
 import {acked} from './texts';
 import type {ProvidersDoc} from './providers';
-import {buildFeedbackPrompt, encodeWav, geminiAudioRequest, openaiFeedbackRequest, openaiKey, parseFeedback, OPENAI_FEEDBACK_MODEL, OPENAI_TRANSCRIBE_MODEL} from '../domain/speech.mjs';
+import {buildFeedbackPrompt, buildTranscribePrompt, encodeWav, geminiAudioRequest, openaiFeedbackRequest, openaiKey, parseFeedback, parseTranscript, OPENAI_FEEDBACK_MODEL, OPENAI_TRANSCRIBE_MODEL} from '../domain/speech.mjs';
 import {fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
 
@@ -232,6 +232,31 @@ async function viaKey(config: {key?: string; model?: string}, prompt: string, wa
 
 const state = {exhausted: new Map<string, string>(), notices: [] as string[]};
 
+// Nesta sessão: a OpenAI recusou a chave ou ficou sem saldo; e se nenhuma transcrição remota funcionou.
+let openaiDown = false;
+let remoteDown = false;
+/** A nota vem da transcrição remota (OpenAI, com o Gemini de reserva) quando há chave da OpenAI e o aparelho grava. */
+export const remoteScoring = (providers: ProvidersDoc): boolean =>
+  !remoteDown && !!openaiKey(providers) && speechSupport().recording;
+export const markRemoteDown = (): void => { remoteDown = true; };
+
+/** Transcreve a fala: OpenAI primeiro; se falhar, o Gemini (Firebase e chave do usuário). */
+export async function transcribe(providers: ProvidersDoc, blob: Blob): Promise<{text: string; via: 'openai' | 'gemini'}> {
+  if (!openaiDown && openaiKey(providers)) {
+    try { return {text: await transcribeOpenAI(providers, blob), via: 'openai'}; }
+    catch (e) { if ((e as {kind?: string}).kind === 'key' || (e as {kind?: string}).kind === 'quota') openaiDown = true; }
+  }
+  const wav = await toWav(blob);
+  const prompt = buildTranscribePrompt();
+  const gemini = initialOrder(providers).filter((id: string) => id === 'firebase' || id === 'gemini');
+  const {value} = await runChain(gemini.length ? gemini : ['firebase'], providers.configs, async (id: string) => {
+    const text = parseTranscript(id === 'firebase' ? await viaFirebase(prompt, wav) : await viaKey(providers.configs.gemini ?? {}, prompt, wav));
+    if (text === null) throw fail('other', 'O Gemini respondeu em um formato inesperado.');
+    return text;
+  }, state, today(Date.now()));
+  return {text: value as string, via: 'gemini'};
+}
+
 /** Explicação da IA sobre a fala: a OpenAI primeiro, quando há chave; depois o Gemini (Firebase e chave do usuário). */
 export async function askFeedback(providers: ProvidersDoc, wav: string, card: {front: string; ipa: string; pronunciation: string}): Promise<Feedback> {
   const prompt = buildFeedbackPrompt({sentence: card.front, ipa: card.ipa, pron: card.pronunciation});
@@ -264,10 +289,6 @@ export function watchAttempts(cardId: string, cb: (a: Attempt[]) => void): Unsub
     return () => {};
   }
 }
-
-const OPENAI_KEY = 'titan.speechOpenAI';
-export const speechOpenAIOn = (): boolean => localStorage.getItem(OPENAI_KEY) === '1';
-export const setSpeechOpenAI = (on: boolean): void => localStorage.setItem(OPENAI_KEY, on ? '1' : '0');
 
 const NOTICE_KEY = 'titan.speechNoticeSeen';
 export const speechNoticeSeen = (): boolean => localStorage.getItem(NOTICE_KEY) === '1';

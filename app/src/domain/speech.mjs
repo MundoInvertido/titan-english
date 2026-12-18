@@ -160,3 +160,22 @@ export function openaiFeedbackRequest(key, prompt, wavB64, model = OPENAI_FEEDBA
     }
   };
 }
+
+/** Pedido de transcrição ao Gemini (reserva quando a OpenAI não está disponível). */
+export function buildTranscribePrompt() {
+  return [
+    'Transcribe verbatim, in English, exactly what the speaker says in the attached audio.',
+    'Do not correct pronunciation or grammar, do not complete missing words, do not add anything.',
+    'If you cannot understand a word, leave it out.',
+    'Respond ONLY with JSON in this format, with no extra text: {"text": "..."}'
+  ].join('\n');
+}
+
+/** Lê {"text": "..."}; devolve null fora do formato. */
+export function parseTranscript(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  const body = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  let data;
+  try { data = JSON.parse(body); } catch { return null; }
+  return data && typeof data.text === 'string' ? data.text.trim().slice(0, 500) : null;
+}
