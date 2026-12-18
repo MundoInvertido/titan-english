@@ -34,3 +34,10 @@ test('fetchMessage avisa quando não há vídeos', () => {
   assert.equal(fetchMessage(3), '');
   assert.equal(fetchMessage(0), 'Nenhum vídeo com essa expressão.');
 });
+
+test('captionSegments decodifica a legenda que o widget manda como endereço', () => {
+  assert.deepEqual(captionSegments('we%20almost%20%5B%5B%5Btake%5D%5D%5D%20%5B%5B%5Bit%5D%5D%5D.'),
+    [{text: 'we almost ', query: false}, {text: 'take', query: true}, {text: ' ', query: false}, {text: 'it', query: true}, {text: '.', query: false}]);
+  assert.equal(captionText('100%25%20sure'), '100% sure');
+  assert.equal(captionText('50% off'), '50% off');
+});

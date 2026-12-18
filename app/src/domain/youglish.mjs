@@ -30,9 +30,15 @@ export function queryOf(text) {
 const ENTITIES = {'&amp;': '&', '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>'};
 const decode = s => s.replace(/&(amp|quot|#39|lt|gt);/g, m => ENTITIES[m]);
 
+/** O widget manda a legenda codificada como endereço (%20, %5B…); texto comum, como "50% off", passa intacto. */
+function unescapeUrl(s) {
+  if (!/%[0-9a-f]{2}/i.test(s)) return s;
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
 /** Legenda do widget dividida nas marcas [[[ ]]] que cercam a busca. */
 export function captionSegments(raw) {
-  const text = decode(String(raw ?? '')).replace(/\s+/g, ' ');
+  const text = decode(unescapeUrl(String(raw ?? ''))).replace(/\s+/g, ' ');
   const out = [];
   text.split(/(\[\[\[[\s\S]*?\]\]\])/).forEach(part => {
     if (!part) return;

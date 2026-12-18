@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Settings2, SkipBack, SkipForward, Trash2, Volume2, X} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
 import {addHighlightTo, loadParts, removeHighlight, retranslate, saveReadPos, type Highlight, type TextDoc} from '../data/texts';
 import {segmentsOf, normalizeSelection} from '../domain/texts.mjs';
 import {quickTranslate} from '../domain/quick-translate.mjs';
@@ -7,6 +7,7 @@ import type {ProvidersDoc} from '../data/providers';
 import {splitSentences, sentenceAt, firstPos, nextPos, prevPos, progressOf} from '../domain/sentences.mjs';
 import {ReaderPlayer, openaiVoiceReady, type PlayerState, type Pos} from '../data/reader-audio';
 import {voiceConfig} from '../data/voice';
+import {HearVideos} from './HearVideos';
 
 const RATES = [0.8, 1, 1.2];
 type Sentence = {start: number; end: number; text: string};
@@ -75,6 +76,7 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   const [crossed, setCrossed] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const [hearing, setHearing] = useState<string | null>(null);
   const [quick, setQuick] = useState<Quick | null>(null);
   const [locked, setLocked] = useState<Quick | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -223,6 +225,11 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
 
   const open = mine.find(h => h.id === openId);
   const shown = locked ?? quick;
+
+  function hear(text: string) {
+    if (!navigator.onLine) { setMessage('Ouvir em vídeos precisa de internet.'); return; }
+    setHearing(text);
+  }
   const paragraphs = parts?.[part] ?? [];
 
   return (
@@ -307,6 +314,7 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
             <div className="row hl-links">
               <a className="btn quiet" href={googleUrl(open.text)} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Google Tradutor</a>
               <a className="btn quiet" href={reversoUrl(open.text)} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Context Reverso</a>
+              <button className="btn quiet" onClick={() => hear(open.text)}><Video size={14} aria-hidden="true" />Ouvir em vídeos</button>
               <button className="btn quiet" onClick={() => { void removeHighlight(open.id); setOpenId(null); }}><Trash2 size={14} aria-hidden="true" />Remover grifo</button>
             </div>
           </div>
@@ -339,12 +347,14 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
                 <button className="icon" title="Copiar tradução" aria-label="Copiar tradução" onClick={() => void navigator.clipboard.writeText(shown.translation).catch(() => setMessage('Não consegui copiar.'))}><Copy size={16} /></button>
               </>
             )}
+            {(pending?.text || shown?.text) && <button className="btn quiet" onClick={() => hear(pending?.text || shown?.text || '')}><Video size={16} aria-hidden="true" />Ouvir em vídeos</button>}
             {pending && <button className="btn primary" onClick={() => void mark()}><Highlighter size={16} aria-hidden="true" />Grifar</button>}
           </div>
           {!pending && crossed && <span>Selecione dentro de um único parágrafo.</span>}
           {message && <span className="error">{message}</span>}
         </div>
       )}
+      {hearing && <HearVideos query={hearing} onClose={() => setHearing(null)} />}
     </div>
   );
 }

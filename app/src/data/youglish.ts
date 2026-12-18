@@ -15,7 +15,7 @@ export interface YGEvents {
   onError?(e: {code: number}): void;
 }
 
-export interface YGWidgetOptions {width?: number; components?: number; autoStart?: number; events?: YGEvents}
+export interface YGWidgetOptions {width?: number; height?: number; components?: number; autoStart?: number; events?: YGEvents}
 export interface YGNamespace {Widget: new (id: string, opts: YGWidgetOptions) => YGWidget}
 
 type YGWindow = Window & {YG?: YGNamespace; onYouglishAPIReady?: () => void};

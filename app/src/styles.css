@@ -308,3 +308,22 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 }
 .speech-tips { margin: 8px 0 0; padding-left: 20px; }
 .speech-tips li { margin-bottom: 4px; }
+
+/* Ouvir em vídeos (YouGlish) */
+.hear-backdrop { z-index: 30; }
+.hear-sheet { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; width: min(94vw, 720px); max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-float); }
+.hear-head { display: flex; align-items: center; gap: 12px; }
+.hear-head h2 { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.hear-accent { display: flex; align-items: center; gap: 6px; }
+.hear-sheet > * { flex-shrink: 0; }
+.hear-widget { min-height: 200px; }
+.hear-widget[hidden] { display: none; }
+.hear-say { display: flex; flex-direction: column; gap: 10px; }
+.hear-caption strong { color: var(--accent); }
+.hear-result { display: flex; align-items: center; gap: 16px; }
+.hear-credit { margin: -6px 0 0; font-size: .8rem; }
+@media (max-width: 600px) {
+  .hear-sheet { width: 100vw; max-height: 100dvh; top: auto; bottom: 0; transform: translateX(-50%); border-radius: var(--radius) var(--radius) 0 0; }
+  .hear-head { flex-wrap: wrap; }
+  .hear-head h2 { flex-basis: 100%; order: -1; }
+}
