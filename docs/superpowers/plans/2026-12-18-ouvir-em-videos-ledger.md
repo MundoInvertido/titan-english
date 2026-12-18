@@ -12,3 +12,8 @@ Task 3: Ruling: anel da nota copiado (componente Ring) em vez de exportar o Scor
 Task 3: complete (HearVideos.tsx, botão no Reader, CSS hear-*; npm test 185/185, tsc e build ok).
 Verificação (prévia sem login, apagada): "take it for granted" com 1552 vídeos, vídeo tocando e legenda acompanhando; sotaque Reino Unido lembrado e aplicado ("British English, 1 de 124"); "qzxv wplk" → "Nenhum vídeo com essa expressão." sem Falar; script bloqueado → erro em 5 s e Tentar de novo carrega; abrir/fechar rápido → um widget e um script só; 375 px claro sem rolagem lateral; Falar sem microfone → mensagem de permissão.
 Não verificado: reconhecimento real e a nota no Falar (microfone bloqueado na prévia), celular real, botão dentro do leitor com login (testado só o painel).
+Final review: self-review (sem subagente; o usuário não pediu).
+Final: minor (deferred): o foco do teclado não entra no painel ao abrir (nem volta ao botão ao fechar).
+Final: minor (deferred): a página atrás do painel continua rolando.
+Final: minor (deferred): seleção só de pontuação buscaria texto vazio no YouGlish.
+Ruling: publicar a partir de uma cópia limpa do commit (git worktree), não da pasta de trabalho — a outra conversa tem gemini-format.mjs sem commit, que entraria no build — custo: nenhum.
