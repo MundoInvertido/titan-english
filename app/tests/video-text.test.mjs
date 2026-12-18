@@ -53,3 +53,30 @@ test('assemble junta frases em parágrafos e alinha os tempos', () => {
   assert.deepEqual(parts, [['Hello there. How are you? Fine.']]);
   assert.deepEqual(times, [[{t: [0, 0, 9]}]]);
 });
+
+import {sentenceRange, videoMomentFor, sentenceAtTime} from '../src/domain/video-text.mjs';
+
+const T = [[{t: [0, 4]}, {t: [9]}], [{t: [15, 20]}]];
+
+test('sentenceRange vai até o começo da frase seguinte, atravessando parágrafo e parte', () => {
+  assert.deepEqual(sentenceRange(T, 0, 0, 0), {start: 0, end: 4});
+  assert.deepEqual(sentenceRange(T, 0, 0, 1), {start: 4, end: 9});
+  assert.deepEqual(sentenceRange(T, 0, 1, 0), {start: 9, end: 15});
+  assert.deepEqual(sentenceRange(T, 1, 0, 1), {start: 20, end: null});
+  assert.equal(sentenceRange([null], 0, 0, 0), null);
+  assert.equal(sentenceRange([], 0, 0, 0), null);
+});
+
+test('videoMomentFor dá o tempo da frase do grifo; sem tempos, null', () => {
+  assert.deepEqual(videoMomentFor(T, 0, 0, 'Hello there. How are you?', 15), {t: 4});
+  assert.deepEqual(videoMomentFor(T, 0, 0, 'Hello there. How are you?', 0), {t: 0});
+  assert.equal(videoMomentFor([null], 0, 0, 'Hello.', 0), null);
+  assert.equal(videoMomentFor(undefined, 0, 0, 'Hello.', 0), null);
+});
+
+test('sentenceAtTime acha a frase que está tocando', () => {
+  assert.deepEqual(sentenceAtTime(T, 5), {part: 0, para: 0, index: 1});
+  assert.deepEqual(sentenceAtTime(T, 16), {part: 1, para: 0, index: 0});
+  assert.deepEqual(sentenceAtTime(T, 0), {part: 0, para: 0, index: 0});
+  assert.equal(sentenceAtTime([null], 3), null);
+});

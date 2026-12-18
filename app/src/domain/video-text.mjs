@@ -86,3 +86,38 @@ export function assemble(lines, polished) {
   const times = parts.map(part => { const slice = all.slice(k, k + part.length); k += part.length; return slice; });
   return {parts, times};
 }
+
+const at = (times, part, para) => times?.[part]?.[para]?.t;
+
+/** Trecho de uma frase: do início dela ao início da seguinte (no parágrafo, no próximo ou na próxima parte); null sem tempos. */
+export function sentenceRange(times, part, para, index) {
+  const list = at(times, part, para);
+  const start = list?.[index];
+  if (start === undefined) return null;
+  const end = list[index + 1] ?? at(times, part, para + 1)?.[0] ?? at(times, part + 1, 0)?.[0] ?? null;
+  return {start, end};
+}
+
+/** Momento do vídeo para um grifo: o início da frase que contém o offset; null sem tempos. */
+export function videoMomentFor(times, part, para, paragraph, offset) {
+  const list = at(times, part, para);
+  if (!list) return null;
+  const sentences = splitSentences(paragraph);
+  let i = sentences.findIndex(s => offset < s.end);
+  if (i === -1) i = sentences.length - 1;
+  const t = list[Math.max(0, i)];
+  return t === undefined ? null : {t};
+}
+
+/**
+ * Frase que está tocando no segundo `sec`: a última que começa até ele; null sem tempos.
+ * @returns {{part: number, para: number, index: number} | null}
+ */
+export function sentenceAtTime(times, sec) {
+  /** @type {{part: number, para: number, index: number} | null} */
+  let found = null;
+  (times || []).forEach((paras, part) => (paras || []).forEach((p, para) => (p?.t || []).forEach((t, index) => {
+    if (t <= sec || found === null) found = {part, para, index};
+  })));
+  return found;
+}

@@ -1,6 +1,8 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
-import {addHighlightTo, loadParts, removeHighlight, retranslate, saveReadPos, type Highlight, type TextDoc} from '../data/texts';
+import {ChevronLeft, ChevronRight, Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Repeat, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
+import {addHighlightTo, loadParts, loadPartsWithTimes, removeHighlight, retranslate, saveReadPos, type Highlight, type ParaTimes, type TextDoc} from '../data/texts';
+import {sentenceAtTime, sentenceRange} from '../domain/video-text.mjs';
+import {VideoPlayer, type Seek} from './VideoPlayer';
 import {segmentsOf, normalizeSelection} from '../domain/texts.mjs';
 import {quickTranslate} from '../domain/quick-translate.mjs';
 import type {ProvidersDoc} from '../data/providers';
@@ -71,6 +73,12 @@ function readSelection(root: HTMLElement): {pending?: Pending; crossed?: boolean
 
 export function Reader({text, highlights, providers, load = loadParts}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; load?: (textId: string) => Promise<string[][]>}) {
   const [parts, setParts] = useState<string[][] | null>(null);
+  const [times, setTimes] = useState<(ParaTimes[] | null)[]>([]);
+  const [seek, setSeek] = useState<Seek | null>(null);
+  const [looping, setLooping] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [pauseVideo, setPauseVideo] = useState(0);
+  const videoNow = useRef(0);
   const [part, setPart] = useState(text.readPos?.part ?? 0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [crossed, setCrossed] = useState(false);
@@ -145,17 +153,46 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   const many = (parts?.length ?? 0) > 1;
 
   // Com o player ativo, tocar numa frase continua a leitura dali (sem atrapalhar a seleção para grifar).
+  // Num vídeo, com a voz parada, tocar numa frase leva o vídeo até ela.
   function jump(e: React.MouseEvent) {
-    if (playing === 'stopped' || !player.current) return;
+    const video = Boolean(text.video) && playing === 'stopped';
+    if (!video && (playing === 'stopped' || !player.current)) return;
     if (getSelection()?.isCollapsed === false) return;
+    if ((e.target as HTMLElement).closest('mark')) return;
     const hit = offsetAt(e.clientX, e.clientY);
     if (!hit) return;
     const para = Number(hit.para.dataset.para);
     const sent = sentenceAt(sents[part]?.[para] ?? [], hit.offset);
-    if (sent >= 0) player.current.play({part, para, sent});
+    if (sent < 0) return;
+    if (video) playSentence(part, para, sent, looping);
+    else player.current?.play({part, para, sent});
   }
 
-  useEffect(() => { let alive = true; load(text.id).then(p => alive && setParts(p)).catch(e => setMessage((e as Error).message)); return () => { alive = false; }; }, [text.id, load]);
+  function playSentence(pt: number, para: number, sent: number, loop: boolean) {
+    const r = sentenceRange(times, pt, para, sent);
+    if (r) setSeek(n => ({start: loop ? r.start : Math.max(0, r.start - 1), end: r.end, loop, n: (n?.n ?? 0) + 1}));
+  }
+
+  function toggleLoop() {
+    if (looping) { setLooping(false); setSeek(n => n && {...n, loop: false, end: null, n: n.n + 1, start: videoNow.current}); return; }
+    const at = sentenceAtTime(times, videoNow.current + 0.3);
+    if (!at) return;
+    setLooping(true);
+    playSentence(at.part, at.para, at.index, true);
+  }
+
+  // Voz e vídeo não tocam juntos.
+  useEffect(() => { if (playing !== 'stopped') setPauseVideo(n => n + 1); }, [playing]);
+  useEffect(() => { if (videoPlaying) player.current?.stop(); }, [videoPlaying]);
+
+  useEffect(() => {
+    let alive = true;
+    const job = text.video && load === loadParts
+      ? loadPartsWithTimes(text.id).then(r => { if (alive) { setTimes(r.times); setParts(r.paragraphs); } })
+      : load(text.id).then(p => { if (alive) setParts(p); });
+    job.catch(e => setMessage((e as Error).message));
+    return () => { alive = false; };
+  }, [text.id, text.video, load]);
 
   // Retoma de onde parou, uma vez, quando as partes chegam.
   useEffect(() => {
@@ -277,6 +314,17 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
       </div>
       <div className="reader-text" ref={root} onClick={jump}>
         <p className="muted"><a className="quiet-link" href="#/estudar">← Textos</a> · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
+        {text.video && (
+          <div className="video-dock" onClick={e => e.stopPropagation()}>
+            <VideoPlayer videoId={text.video.id} seek={seek} pause={pauseVideo} onPlayingChange={setVideoPlaying} onTime={sec => { videoNow.current = sec; }} />
+            <div className="row video-tools">
+              <button className={'btn quiet' + (looping ? ' on' : '')} aria-pressed={looping} onClick={toggleLoop}>
+                <Repeat size={16} aria-hidden="true" />{looping ? 'Repetindo a frase' : 'Repetir frase'}
+              </button>
+              <span className="muted hint">Toque numa frase do texto para o vídeo ir até ela.</span>
+            </div>
+          </div>
+        )}
         {!parts && !message && <p className="muted">Carregando o texto…</p>}
         {paragraphs.map((p, i) => (
           <p key={i} data-para={i} className="para">

@@ -327,3 +327,13 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .hear-head { flex-wrap: wrap; }
   .hear-head h2 { flex-basis: 100%; order: -1; }
 }
+
+/* Vídeos: player no alto do leitor */
+.video-dock { position: sticky; top: 0; z-index: 5; background: var(--card); padding-bottom: 10px; margin-bottom: 8px; }
+.video-box { width: 100%; }
+.video-frame { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--control-radius); overflow: hidden; background: #000; }
+.video-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.video-off { aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: var(--control-radius); background: var(--surface-raised); }
+.video-tools { margin-top: 8px; flex-wrap: wrap; }
+.video-tools .hint { margin-top: 0; }
+.btn.quiet.on { background: var(--surface-raised); }

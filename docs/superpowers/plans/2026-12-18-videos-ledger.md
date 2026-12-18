@@ -16,3 +16,9 @@ Task 5: Ruling: a IA ajusta 3 partes ao mesmo tempo — na prévia cada parte le
 Task 5: Ruling: ícone Video do lucide (o lucide 1.x não tem mais o ícone Youtube) — custo: nenhum.
 Task 5: prévia real (logado): link inválido → "Link do YouTube inválido."; JHdB1dYAteA → legenda pelo servidor (CORS de localhost ok), 5 partes ajustadas pela IA, leitor abriu com o texto pontuado. Colar a transcrição não foi testado na prévia (parseCaptions coberto por teste).
 Task 5: complete (AddVideo.tsx, Study.tsx, main.tsx; tsc sem erros; npm test → 202/202).
+Task 6: Ruling: videoMomentFor recebe também o texto do parágrafo (videoMomentFor(times, part, para, paragraph, offset)) — sem ele não dá para achar a frase do offset — custo: nenhum.
+Task 6: Ruling: acrescentei sentenceAtTime(times, sec) — Repetir frase repete a frase que está tocando no vídeo — custo: com tempos aproximados pode pegar a frase vizinha.
+Task 6: Ruling: o VideoPlayer recebe pedidos (seek com contador n, pause com contador) em vez de expor métodos — segue o estilo de props do app — custo: nenhum.
+Task 6: Ruling: tocar num grifo (mark) não move o vídeo — o toque abre o grifo — custo: nenhum.
+Task 6: prévia real: player no alto e fixo ao rolar; tocar em "I can almost pinpoint the class" levou o vídeo à frase; Repetir frase ficou 16 s em "Something came alive that has never died"; ligar o Ouvir pausou o vídeo.
+Task 6: complete (youtube-player.ts, VideoPlayer.tsx, Reader.tsx, styles.css, sentenceRange/videoMomentFor/sentenceAtTime com 3 testes; tsc sem erros; npm test → 205/205).
