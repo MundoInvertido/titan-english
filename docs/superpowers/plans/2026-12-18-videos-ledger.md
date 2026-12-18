@@ -41,3 +41,4 @@ Pedido 18/12 (após o bloqueio): servidor repete até 6 rodadas (direto + biblio
 Ruling: a reserva do Gemini usa sempre o Firebase AI Logic (não a lista de provedores), porque só ele aceita o link do YouTube — custo: se a cota do Gemini acabar, sobra colar a transcrição.
 Ruling: tempos pedidos ao Gemini em "MM:SS" (no teste, números vieram como 103 = 1:03) — custo: nenhum, o leitor já entendia MM:SS.
 Medido: vídeo de 4 min (CIMZH7DEPPQ) ≈ 14 mil tokens e 66 s no Gemini; um sermão de 57 min daria perto de 850 mil tokens e deve passar da cota gratuita.
+Ruling: as 6 rodadas dentro de um pedido ao servidor deram só 2 de 5 no sermão (o pedido inteiro sai pelo mesmo caminho da Cloudflare); o app também repete o pedido até 4 vezes antes do Gemini — custo: até ~1 min de espera antes da reserva.

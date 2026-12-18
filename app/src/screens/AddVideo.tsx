@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {createVideo, fetchCaptions, FinalError, transcribeCaptions, type Captions} from '../data/videos';
 import type {ProvidersDoc} from '../data/providers';
 import {parseCaptions, youtubeId} from '../domain/captions.mjs';
+import {retry} from '../domain/retry.mjs';
 
 /**
  * Formulário de Vídeos: link do YouTube → legenda (servidor; se falhar, o Gemini transcreve) → texto ajustado pela IA,
@@ -34,7 +35,9 @@ export function AddVideo({providers, canCancel, onCancel}: {providers: Providers
         setStep('Buscando a legenda no YouTube…');
         let c: Captions;
         try {
-          c = await fetchCaptions(id);
+          // Cada pedido novo sai da Cloudflare por outro caminho; o YouTube recusa parte deles.
+          c = await retry(() => fetchCaptions(id), {times: 4, isFinal: e => e instanceof FinalError,
+            onRetry: n => setStep(`O YouTube recusou; tentando de novo (${n} de 4)…`)});
         } catch (e) {
           if (e instanceof FinalError) throw e;
           setStep('O YouTube não entregou a legenda. O Gemini está transcrevendo o vídeo (pode levar alguns minutos)…');
