@@ -15,12 +15,13 @@ interface Preview {key: AnswerKey; label: string; intervalMs: number}
 /** Card de vídeo: toca a frase no vídeo original (de 1 s antes até cerca de 10 s depois). */
 function CardVideo({video}: {video: {id: string; t: number}}) {
   const [open, setOpen] = useState(false);
+  // Pedido fixo: a Revisão redesenha a cada 30 s e um pedido novo faria o vídeo voltar ao começo.
+  const [seek] = useState(() => ({start: Math.max(0, video.t - 1), end: video.t + 10, loop: false, n: 1}));
   if (!open) return (
     <p><button className="btn quiet" disabled={!navigator.onLine} title={navigator.onLine ? undefined : 'Precisa de internet'} onClick={() => setOpen(true)}>
       <Video size={16} aria-hidden="true" />Ouvir no vídeo</button></p>
   );
-  const start = Math.max(0, video.t - 1);
-  return <div className="card-video"><VideoPlayer videoId={video.id} seek={{start, end: video.t + 10, loop: false, n: 1}} stopAtEnd /></div>;
+  return <div className="card-video"><VideoPlayer videoId={video.id} seek={seek} stopAtEnd /></div>;
 }
 
 /** Converte **negrito** e _itálico_ em elementos, sem HTML bruto. */
