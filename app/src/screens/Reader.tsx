@@ -194,11 +194,11 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
   useEffect(() => {
     let alive = true;
     const job = text.video && load === loadParts
-      ? loadPartsWithTimes(text.id).then(r => { if (alive) { setTimes(r.times); setParts(r.paragraphs); } })
+      ? loadPartsWithTimes(text.id, text.music?.offset ?? 0).then(r => { if (alive) { setTimes(r.times); setParts(r.paragraphs); } })
       : load(text.id).then(p => { if (alive) setParts(p); });
     job.catch(e => setMessage((e as Error).message));
     return () => { alive = false; };
-  }, [text.id, text.video, load]);
+  }, [text.id, text.video, text.music?.offset, load]);
 
   // Retoma de onde parou, uma vez, quando as partes chegam.
   useEffect(() => {
@@ -319,7 +319,7 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
         </div>
       </div>
       <div className="reader-text" ref={root} onClick={jump}>
-        <p className="muted">{text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>} · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
+        <p className="muted">{text.music ? <a className="quiet-link" href="#/musicas">← Music</a> : text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>} · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
         {text.video && (
           <div className="video-dock" onClick={e => e.stopPropagation()}>
             <VideoPlayer videoId={text.video.id} seek={seek} pause={pauseVideo} onPlayingChange={setVideoPlaying} onTime={sec => { videoNow.current = sec; }} />
