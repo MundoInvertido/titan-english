@@ -2,10 +2,10 @@
 
 /** Níveis: porcentagem de versos com lacuna e quantas palavras por verso. */
 export const LEVELS = [
-  {id: 'easy', label: 'Fácil', lineRatio: 0.3, min: 1, max: 1},
-  {id: 'medium', label: 'Médio', lineRatio: 0.65, min: 1, max: 2},
-  {id: 'hard', label: 'Difícil', lineRatio: 0.9, min: 2, max: 3},
-  {id: 'extreme', label: 'Extremo', lineRatio: 1, min: 2, max: 4},
+  {id: 'easy', label: 'Fácil', wordRatio: 0.15},
+  {id: 'medium', label: 'Médio', wordRatio: 0.3},
+  {id: 'hard', label: 'Difícil', wordRatio: 0.6},
+  {id: 'extreme', label: 'Extremo', wordRatio: 1},
 ];
 
 /** Folga (s) antes do verso seguinte para pausar, sem cortar a última sílaba demais. */
@@ -57,18 +57,14 @@ export const isRight = (answer, word) => normalizeWord(answer) !== '' && normali
 export function buildBlanks(verses, level, seed) {
   const lv = LEVELS.find(l => l.id === level) ?? LEVELS[1];
   const rand = rng(`${seed}|${lv.id}`);
-  let previous = new Set();
-  return verses.map((verse, para) => {
-    const candidates = wordsIn(verse).filter(w => normalizeWord(w.word).length >= 3);
-    const blankLine = rand() < lv.lineRatio;
-    const want = lv.min + Math.floor(rand() * (lv.max - lv.min + 1));
-    if (!blankLine || !candidates.length) { previous = new Set(); return []; }
-    const fresh = candidates.filter(w => !previous.has(normalizeWord(w.word)));
-    const pool = shuffle(fresh.length ? fresh : candidates, rand);
-    const picked = pool.slice(0, Math.min(want, pool.length)).sort((a, b) => a.start - b.start);
-    previous = new Set(picked.map(w => normalizeWord(w.word)));
-    return picked.map(w => ({para, start: w.start, end: w.end, word: w.word}));
-  });
+  const all = verses.flatMap((verse, para) => wordsIn(verse)
+    .filter(w => normalizeWord(w.word))
+    .map(w => ({para, start: w.start, end: w.end, word: w.word})));
+  const target = Math.round(all.length * lv.wordRatio);
+  const long = shuffle(all.filter(w => normalizeWord(w.word).length >= 3), rand);
+  const short = shuffle(all.filter(w => normalizeWord(w.word).length < 3), rand);
+  const picked = new Set([...long, ...short].slice(0, target));
+  return verses.map((_, para) => all.filter(w => w.para === para && picked.has(w)));
 }
 
 /**

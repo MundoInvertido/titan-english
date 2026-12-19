@@ -4,10 +4,9 @@ import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseA
 
 const longVerse = i => `alpha${i} bravo${i} charlie${i} delta${i} echo${i}`;
 
-test('LEVELS tem os 4 níveis do desenho', () => {
+test('LEVELS: parte de todas as palavras da letra, como no LyricsTraining (15/30/60/100%)', () => {
   assert.deepEqual(LEVELS.map(l => l.id), ['easy', 'medium', 'hard', 'extreme']);
-  assert.deepEqual(LEVELS.map(l => l.lineRatio), [0.3, 0.65, 0.9, 1]);
-  assert.deepEqual(LEVELS.map(l => l.max), [1, 2, 3, 4]);
+  assert.deepEqual(LEVELS.map(l => l.wordRatio), [0.15, 0.3, 0.6, 1]);
 });
 
 test('wordsIn mantém contrações', () => {
@@ -19,20 +18,33 @@ test('buildBlanks é determinístico', () => {
   assert.deepEqual(buildBlanks(verses, 'medium', 'song-1'), buildBlanks(verses, 'medium', 'song-1'));
 });
 
-test('buildBlanks extreme põe lacuna em todo verso com candidata e respeita max', () => {
-  const verses = Array.from({length: 10}, (_, i) => longVerse(i));
-  for (const blanks of buildBlanks(verses, 'extreme', 's')) assert.ok(blanks.length >= 2 && blanks.length <= 4);
+const mixed = Array.from({length: 20}, (_, i) => `I love the night${i} and you are so in to me`); // 11 palavras: 6 longas, 5 curtas
+
+test('buildBlanks esconde a parte certa de todas as palavras em cada nível', () => {
+  const total = 220;
+  const count = level => buildBlanks(mixed, level, 'song').flat().length;
+  assert.equal(count('easy'), Math.round(total * 0.15));
+  assert.equal(count('medium'), Math.round(total * 0.3));
+  assert.equal(count('hard'), Math.round(total * 0.6));
+  assert.equal(count('extreme'), total);
 });
 
-test('buildBlanks easy fica perto de 30%', () => {
+test('buildBlanks prefere palavras de 3 letras ou mais e só usa as curtas quando faltam', () => {
+  const blanks = buildBlanks(mixed, 'medium', 'song').flat();
+  for (const b of blanks) assert.ok(normalizeWord(b.word).length >= 3, b.word);
+  const hard = buildBlanks(mixed, 'hard', 'song').flat();
+  assert.ok(hard.some(b => normalizeWord(b.word).length < 3));
+});
+
+test('buildBlanks extreme inclui palavras curtas, em ordem dentro do verso', () => {
+  const [first] = buildBlanks(['I am so in'], 'extreme', 's');
+  assert.deepEqual(first.map(b => b.word), ['I', 'am', 'so', 'in']);
+});
+
+test('buildBlanks espalha as lacunas pela música no nível fácil', () => {
   const verses = Array.from({length: 100}, (_, i) => longVerse(i));
-  const withBlank = buildBlanks(verses, 'easy', 'x').filter(b => b.length);
-  assert.ok(withBlank.length >= 15 && withBlank.length <= 45, String(withBlank.length));
-  for (const b of withBlank) assert.equal(b.length, 1);
-});
-
-test('buildBlanks ignora palavras curtas', () => {
-  assert.deepEqual(buildBlanks(['I am so in'], 'extreme', 's'), [[]]);
+  const withBlank = buildBlanks(verses, 'easy', 'x').filter(b => b.length).length;
+  assert.ok(withBlank >= 40, String(withBlank));
 });
 
 test('cada lacuna aponta para a palavra no verso', () => {
