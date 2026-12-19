@@ -20,3 +20,4 @@
 - Final: minor (deferred): legendas do YouTube ligadas no player mostram a resposta; a IFrame API só força ligar (cc_load_policy=1), não desligar.
 - Final: minor (deferred): resultados repetidos do LRCLIB (mesma faixa várias vezes) aparecem todos na lista.
 - Teste com login (19/12): "Melhor anterior" mostrava o resultado recém-salvo (o banco atualiza o texto) — corrigido guardando o melhor no início da partida; conferido na tela (43%).
+- Visual (19/12, a pedido do usuário após comparar com o LingoClip): letra em lista (2 anteriores, atual, 2 próximos), opções grandes 2×2 com cores do tema (vermelho, verde, coral, azul), barra de progresso por verso e "Lacunas N", cartões de nível com "X palavras de Y"; resultado sem respostas diz "Você terminou antes da primeira lacuna." Fora: tela cheia sem menu e pontos/bônus.

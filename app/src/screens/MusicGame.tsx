@@ -62,6 +62,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   }, [text.id, load]);
 
   const blanks = useMemo<Blank[][]>(() => (verses ? buildBlanks(verses, level, text.id) : []), [verses, level, text.id]);
+  /** Lacunas de cada nível nesta letra, para os cartões de nível ("48 palavras de 213"). */
+  const perLevel = useMemo(() => Object.fromEntries(LEVELS.map(l => [l.id, verses ? buildBlanks(verses, l.id, text.id).flat().length : 0])), [verses, text.id]);
   const allWords = useMemo(() => (verses ?? []).flatMap(v => wordsIn(v).map(w => w.word)), [verses]);
   const starts = useMemo(() => (rawStarts ?? []).map(s => s + offset), [rawStarts, offset]);
   const live = useRef({blanks, status, starts, waiting, phase});
@@ -196,6 +198,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     );
   }
 
+  const totalBlanks = blanks.reduce((n, v) => n + v.length, 0);
   const misses = blanks.flatMap((v, i) => v.filter((_, k) => status[i]?.[k] === 'wrong' || (i <= reached && status[i]?.[k] === 'pending')));
   const best = text.music?.best?.[level];
 
@@ -205,8 +208,13 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 
       {phase === 'setup' && (
         <>
-          <div className="music-options" role="group" aria-label="Nível">
-            {LEVELS.map(l => <button key={l.id} className={'btn' + (level === l.id ? ' primary' : '')} aria-pressed={level === l.id} onClick={() => setLevel(l.id as LevelId)}>{l.label}</button>)}
+          <div className="music-levels" role="group" aria-label="Nível">
+            {LEVELS.map((l, i) => (
+              <button key={l.id} className={`music-level level-${i + 1}` + (level === l.id ? ' selected' : '')} aria-pressed={level === l.id} onClick={() => setLevel(l.id as LevelId)}>
+                <strong>{l.label}</strong>
+                <span>{perLevel[l.id]} palavras de {allWords.length}</span>
+              </button>
+            ))}
           </div>
           <div className="music-options" role="group" aria-label="Como responder">
             <button className={'btn' + (mode === 'choice' ? ' primary' : '')} aria-pressed={mode === 'choice'} onClick={() => setMode('choice')}>4 opções</button>
@@ -219,15 +227,27 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 
       {phase === 'playing' && (
         <>
-          <div className="music-bar">
-            <span className="muted">{index < 0 ? 'A música vai começar…' : `Verso ${index + 1} de ${verses.length}`}{waiting ? ' · esperando sua resposta' : ''}</span>
-            <span className="music-score" aria-live="polite"><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong}</span></span>
+          <div className="music-hud">
+            <div className="music-bar">
+              <span className="muted">{index < 0 ? 'A música vai começar…' : `Verso ${index + 1} de ${verses.length}`}{waiting ? ' · esperando sua resposta' : ''}</span>
+              <span className="music-score" aria-live="polite"><span className="muted">Lacunas {totalBlanks}</span><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong}</span></span>
+            </div>
+            <div className="music-progress" role="progressbar" aria-label="Progresso da música" aria-valuemin={0} aria-valuemax={verses.length} aria-valuenow={index + 1}>
+              <span style={{width: `${100 * (index + 1) / verses.length}%`}} />
+            </div>
           </div>
-          <p className={'music-verse' + (index < 0 ? ' muted' : '')}>{index < 0 ? '♪' : renderVerse(verses[index], blanks[index] ?? [], status[index] ?? [], activeK)}</p>
+          <ol className="music-lyrics" aria-live="polite">
+            {index < 0 && <li className="music-line current muted">♪</li>}
+            {[-2, -1, 0, 1, 2].map(d => index + d).filter(i => i >= 0 && i < verses.length).map(i => (
+              <li key={i} className={'music-line ' + (i === index ? 'current' : i < index ? 'past' : 'next')}>
+                {renderVerse(verses[i], blanks[i] ?? [], status[i] ?? [], i === index ? activeK : -1)}
+              </li>
+            ))}
+          </ol>
           {flash && <p className="error" role="status">A palavra era: <strong>{flash}</strong></p>}
           {active && !flash && (mode === 'choice' ? (
             <div className="music-choices">
-              {choices.map((c, i) => <button key={c + i} className="btn" onClick={() => answer(c)}><span className="muted">{i + 1}</span> {c}</button>)}
+              {choices.map((c, i) => <button key={c + i} className={`music-choice choice-${i + 1}`} onClick={() => answer(c)}><span className="music-key">{i + 1}</span>{c}</button>)}
             </div>
           ) : (
             <form className="music-type" onSubmit={e => { e.preventDefault(); answer(typed); }}>
@@ -277,7 +297,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
               </ul>
               <p className="muted hint">Os grifos vão para o Preparar, onde viram cards.</p>
             </>
-          ) : <p className="muted">Nenhuma palavra errada. Tente um nível acima.</p>}
+          ) : totals.right ? <p className="muted">Nenhuma palavra errada. Tente um nível acima.</p> : <p className="muted">Você terminou antes da primeira lacuna.</p>}
           <div className="row">
             <button className="btn primary" onClick={start}><RotateCcw size={16} aria-hidden="true" />Jogar de novo</button>
             <button className="btn quiet" onClick={() => setPhase('setup')}>Mudar o nível</button>
