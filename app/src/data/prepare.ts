@@ -4,6 +4,7 @@ import {cardsCol} from './cards';
 import {acked, highlightDoc, partsCol, type Highlight, type ParaTimes, type TextDoc} from './texts';
 import {buildCards} from '../domain/prepare.mjs';
 import {videoMomentFor} from '../domain/video-text.mjs';
+import {shiftTimes} from '../domain/lyrics.mjs';
 
 export interface SentenceItem { en: string; pt: string; pron?: string; ipa?: string; notes?: string }
 
@@ -30,7 +31,7 @@ export async function videoMomentOf(h: Highlight, text: TextDoc): Promise<{id: s
   const snap = await getDoc(doc(partsCol(text.id), String(h.part)));
   const data = snap.data() as {paragraphs?: string[]; times?: ParaTimes[]} | undefined;
   const times: (ParaTimes[] | null)[] = [];
-  times[h.part] = data?.times ?? null;
+  times[h.part] = shiftTimes([data?.times ?? null], text.music?.offset ?? 0)[0];
   const m = videoMomentFor(times, h.part, h.para, data?.paragraphs?.[h.para] ?? h.context, h.start);
   return m ? {id: text.video.id, t: m.t} : null;
 }

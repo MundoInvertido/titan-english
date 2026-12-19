@@ -1,3 +1,4 @@
+import {shiftTimes} from '../domain/lyrics.mjs';
 import {collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch, type Unsubscribe} from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {createDeck} from './decks';
@@ -11,6 +12,16 @@ export interface TextDoc {
   readPos: {part: number; para: number}; createdAt: number; updatedAt: number; deleted: boolean;
   /** Só nos textos que vieram de um vídeo do YouTube. */
   video?: VideoInfo;
+  /** Só nas músicas (Music): artista, faixa, deslocamento da letra e melhor resultado por nível. */
+  music?: MusicInfo;
+}
+
+export type LevelId = 'easy' | 'medium' | 'hard' | 'extreme';
+export interface MusicInfo {
+  artist: string; track: string; lrclibId?: number;
+  /** Segundos somados aos tempos da letra ao tocar (positivo = letra mais tarde). */
+  offset: number;
+  best?: Partial<Record<LevelId, {right: number; wrong: number; at: number}>>;
 }
 
 export interface VideoInfo { id: string; lang: string; kind: string }
@@ -52,10 +63,10 @@ export async function loadParts(textId: string): Promise<string[][]> {
 }
 
 /** Partes com os tempos das frases (null nas partes sem tempos, como nos textos comuns). */
-export async function loadPartsWithTimes(textId: string): Promise<{paragraphs: string[][]; times: (ParaTimes[] | null)[]}> {
+export async function loadPartsWithTimes(textId: string, offset = 0): Promise<{paragraphs: string[][]; times: (ParaTimes[] | null)[]}> {
   const snap = await getDocs(query(partsCol(textId), orderBy('n')));
   const docs = snap.docs.map(d => d.data() as {paragraphs: string[]; times?: ParaTimes[]});
-  return {paragraphs: docs.map(d => d.paragraphs), times: docs.map(d => d.times ?? null)};
+  return {paragraphs: docs.map(d => d.paragraphs), times: shiftTimes(docs.map(d => d.times ?? null), offset)};
 }
 
 /** Cria o baralho, o texto e as partes. Recusa título vazio e texto sem parágrafos. */
