@@ -1,17 +1,20 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Highlighter, Play, RotateCcw, SkipForward, X} from 'lucide-react';
+import {Heart, Highlighter, Play, RotateCcw, SkipForward, X} from 'lucide-react';
 import {addHighlightTo, loadPartsWithTimes, type Highlight, type LevelId, type TextDoc} from '../data/texts';
-import {saveBest, saveOffset} from '../data/music';
+import {saveBest, saveOffset, saveTop} from '../data/music';
 import type {ProvidersDoc} from '../data/providers';
 import {VideoPlayer, type Seek} from './VideoPlayer';
 import {buildBlanks, choicesFor, isRight, LEVELS, typedComplete, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
+import {bonusProgress, drainLife, newScore, scoreAnswer} from '../domain/music-score.mjs';
 
 interface Blank { para: number; start: number; end: number; word: string }
-type Status = 'pending' | 'right' | 'wrong';
+/** `late` = acertou depois de errar a mesma lacuna (conta como palavra que faltou). */
+type Status = 'pending' | 'right' | 'wrong' | 'late';
 type Mode = 'choice' | 'type';
 
 const LEVEL_KEY = 'titan-music-level';
 const MODE_KEY = 'titan-music-mode';
+const LIFE_KEY = 'titan-music-life';
 const savedLevel = (): LevelId => (LEVELS.some(l => l.id === localStorage.getItem(LEVEL_KEY)) ? localStorage.getItem(LEVEL_KEY) as LevelId : 'medium');
 const savedMode = (): Mode => (localStorage.getItem(MODE_KEY) === 'type' ? 'type' : 'choice');
 const pct = (right: number, wrong: number) => Math.round(100 * right / Math.max(1, right + wrong));
@@ -27,6 +30,14 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const [loadError, setLoadError] = useState('');
   const [level, setLevel] = useState<LevelId>(savedLevel);
   const [mode, setMode] = useState<Mode>(savedMode);
+  const [lifeOn, setLifeOn] = useState(() => localStorage.getItem(LIFE_KEY) !== 'off');
+  const [score, setScore] = useState(newScore);
+  /** Opções já erradas na lacuna ativa (ficam desativadas). */
+  const [tried, setTried] = useState<string[]>([]);
+  const [gain, setGain] = useState<{n: number; value: number} | null>(null);
+  /** Fim de jogo visto: o usuário escolheu seguir treinando. */
+  const [overSeen, setOverSeen] = useState(false);
+  const [prevTop, setPrevTop] = useState(0);
   const [phase, setPhase] = useState<'setup' | 'playing' | 'result'>('setup');
   const [status, setStatus] = useState<Status[][]>([]);
   const [index, setIndex] = useState(-1);
@@ -41,6 +52,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const [marked, setMarked] = useState<Record<string, string>>({});
   /** Melhor resultado guardado antes desta partida (o resultado novo chega pelo banco logo depois de salvo). */
   const [prevBest, setPrevBest] = useState<{right: number; wrong: number} | undefined>(undefined);
+  const overlay = phase === 'playing' && score.over && !overSeen;
   const now = useRef(0);
   const last = useRef(-1);
   /** Verso que o usuário mandou seguir pelo player sem responder: não pausa de novo. */
@@ -74,12 +86,13 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const active = activeK >= 0 ? blanks[index][activeK] : null;
   const totals = useMemo(() => {
     let right = 0, wrong = 0, open = 0;
-    status.forEach((v, i) => v.forEach(s => { if (s === 'right') right++; else if (s === 'wrong') wrong++; else if (i <= reached) open++; }));
+    status.forEach((v, i) => v.forEach(s => { if (s === 'right') right++; else if (s === 'wrong' || s === 'late') wrong++; else if (i <= reached) open++; }));
     return {right, wrong, open};
   }, [status, reached]);
 
   function start() {
-    localStorage.setItem(LEVEL_KEY, level); localStorage.setItem(MODE_KEY, mode);
+    localStorage.setItem(LEVEL_KEY, level); localStorage.setItem(MODE_KEY, mode); localStorage.setItem(LIFE_KEY, lifeOn ? 'on' : 'off');
+    setScore(newScore()); setTried([]); setGain(null); setOverSeen(false); setPrevTop(text.music?.top?.[level] ?? 0);
     setStatus(blanks.map(v => v.map(() => 'pending' as Status)));
     setPrevBest(text.music?.best?.[level]);
     setIndex(-1); setReached(-1); last.current = -1; released.current = -1; setWaiting(false); setMarked({}); setFlash('');
@@ -111,7 +124,16 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     setSeek(s => ({start: now.current, end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
 
+  function award(kind: 'right' | 'retry' | 'wrong' | 'skip') {
+    setScore(s => {
+      const next = scoreAnswer(s, kind);
+      if (next.points > s.points) setGain(g => ({n: (g?.n ?? 0) + 1, value: next.points - s.points}));
+      return next;
+    });
+  }
+
   function mark(k: number, result: Status) {
+    setTried([]);
     const next = status.map(v => [...v]);
     next[index][k] = result;
     setStatus(next);
@@ -125,9 +147,24 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   }
 
   function answer(value: string) {
-    if (!active || flash) return;
-    mark(activeK, isRight(value, active.word) ? 'right' : 'wrong');
+    if (!active || flash || tried.includes(value)) return;
+    const ok = isRight(value, active.word);
+    if (mode === 'choice' && !ok) { setTried(t => [...t, value]); award('wrong'); return; }
+    award(ok ? (tried.length ? 'retry' : 'right') : 'wrong');
+    mark(activeK, ok ? (tried.length ? 'late' : 'right') : 'wrong');
   }
+
+  function skip() {
+    award('skip');
+    mark(activeK, 'wrong');
+  }
+
+  // A vida só cai enquanto a música espera uma resposta.
+  useEffect(() => {
+    if (phase !== 'playing' || !waiting || !lifeOn || score.over) return;
+    const id = window.setInterval(() => setScore(s => drainLife(s, 0.25)), 250);
+    return () => clearInterval(id);
+  }, [phase, waiting, lifeOn, score.over]);
 
   function repeatVerse() {
     const i = Math.max(0, index);
@@ -150,6 +187,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     setPhase('result');
     const wrong = totals.wrong + totals.open;
     saveBest(text.id, level, {right: totals.right, wrong}).catch(() => {});
+    saveTop(text.id, level, score.points).catch(() => {});
   }
 
   // Teclas 1–4 escolhem a opção (fora de campos de texto).
@@ -159,7 +197,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const on = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea')) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= choices.length) { e.preventDefault(); answer(choices[n - 1]); }
+      if (n >= 1 && n <= choices.length && !overlay) { e.preventDefault(); answer(choices[n - 1]); }
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
@@ -199,8 +237,9 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   }
 
   const totalBlanks = blanks.reduce((n, v) => n + v.length, 0);
-  const misses = blanks.flatMap((v, i) => v.filter((_, k) => status[i]?.[k] === 'wrong' || (i <= reached && status[i]?.[k] === 'pending')));
+  const misses = blanks.flatMap((v, i) => v.filter((_, k) => status[i]?.[k] === 'wrong' || status[i]?.[k] === 'late' || (i <= reached && status[i]?.[k] === 'pending')));
   const best = text.music?.best?.[level];
+  const top = text.music?.top?.[level];
 
   return (
     <div className="music-game">
@@ -220,14 +259,39 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
             <button className={'btn' + (mode === 'choice' ? ' primary' : '')} aria-pressed={mode === 'choice'} onClick={() => setMode('choice')}>4 opções</button>
             <button className={'btn' + (mode === 'type' ? ' primary' : '')} aria-pressed={mode === 'type'} onClick={() => setMode('type')}>Digitar</button>
           </div>
-          {best && <p className="muted">Melhor neste nível: {pct(best.right, best.wrong)}%</p>}
+          <div className="music-options" role="group" aria-label="Vida">
+            <button className={'btn' + (lifeOn ? ' primary' : '')} aria-pressed={lifeOn} onClick={() => setLifeOn(true)}><Heart size={16} aria-hidden="true" />Com vida</button>
+            <button className={'btn' + (!lifeOn ? ' primary' : '')} aria-pressed={!lifeOn} onClick={() => setLifeOn(false)}>Sem vida</button>
+          </div>
+          <p className="muted hint">{lifeOn ? 'A vida cai enquanto a música espera sua resposta e volta um pouco a cada acerto. Se acabar, a partida para de contar pontos.' : 'Sem pressa: a música espera o tempo que for preciso.'}</p>
+          {(best || top) && <p className="muted">Neste nível: {top ? `recorde de ${top} pontos` : ''}{top && best ? ' · ' : ''}{best ? `melhor acerto ${pct(best.right, best.wrong)}%` : ''}</p>}
           <div className="row"><button className="btn primary" onClick={start}><Play size={16} aria-hidden="true" />Começar</button></div>
         </>
       )}
 
       {phase === 'playing' && (
         <>
+          {overlay && (
+            <div className="music-over" role="alertdialog" aria-labelledby="music-over-title">
+              <strong id="music-over-title">Fim de jogo</strong>
+              <p>A vida acabou. Você fez {score.points} pontos.</p>
+              <div className="row">
+                <button className="btn primary" onClick={start}><RotateCcw size={16} aria-hidden="true" />Tentar de novo</button>
+                <button className="btn" autoFocus onClick={() => setOverSeen(true)}>Continuar treinando</button>
+                <button className="btn quiet" onClick={finish}>Ver resultado</button>
+              </div>
+            </div>
+          )}
           <div className="music-hud">
+            <div className="music-scoreboard">
+              <span className="music-points" aria-label={`${score.points} pontos`}>{String(score.points).padStart(5, '0')}{gain && <span key={gain.n} className="music-gain" aria-hidden="true">+{gain.value}</span>}</span>
+              {lifeOn && (
+                <span className={'music-life' + (score.life < 25 ? ' low' : '')} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(score.life)}>
+                  <Heart size={16} aria-hidden="true" /><span className="music-life-bar"><span style={{width: `${score.life}%`}} /></span>
+                </span>
+              )}
+              <span className="music-bonus" style={{'--fill': `${bonusProgress(score) * 100}%`} as React.CSSProperties} aria-label={`Bônus vezes ${score.multiplier}`} title="Bônus: sobe a cada 5 acertos seguidos">×{score.multiplier}</span>
+            </div>
             <div className="music-bar">
               <span className="muted">{index < 0 ? 'A música vai começar…' : `Verso ${index + 1} de ${verses.length}`}{waiting ? ' · esperando sua resposta' : ''}</span>
               <span className="music-score" aria-live="polite"><span className="muted">Lacunas {totalBlanks}</span><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong}</span></span>
@@ -252,7 +316,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
           {flash && <p className="error" role="status">A palavra era: <strong>{flash}</strong></p>}
           {active && !flash && (mode === 'choice' ? (
             <div className="music-choices">
-              {choices.map((c, i) => <button key={c + i} className={`music-choice choice-${i + 1}`} onClick={() => answer(c)}><span className="music-key">{i + 1}</span>{c}</button>)}
+              {choices.map((c, i) => <button key={c + i} className={`music-choice choice-${i + 1}`} disabled={tried.includes(c)} onClick={() => answer(c)}><span className="music-key">{i + 1}</span>{c}</button>)}
             </div>
           ) : (
             <p className="muted hint music-type-hint">Digite a palavra direto no verso. Ela é conferida sozinha quando você completa as letras (Enter confere antes).</p>
@@ -260,7 +324,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
           <div className="music-bar">
             <div className="music-options">
               <button className="btn" onClick={repeatVerse}><RotateCcw size={16} aria-hidden="true" />Repetir verso</button>
-              {active && !flash && <button className="btn quiet" onClick={() => mark(activeK, 'wrong')}><SkipForward size={16} aria-hidden="true" />Pular</button>}
+              {active && !flash && <button className="btn quiet" onClick={skip}><SkipForward size={16} aria-hidden="true" />Pular</button>}
               <button className="btn quiet" onClick={finish}><X size={16} aria-hidden="true" />Terminar</button>
             </div>
             <div className="music-sync" role="group" aria-label="Sincronia da letra">
@@ -276,10 +340,14 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
       {phase === 'result' && (
         <>
           <div className="music-bar">
-            <strong>{pct(totals.right, totals.wrong + totals.open)}% de acerto</strong>
+            <strong className="music-final">{score.points} pontos</strong>
+            <span className="muted">{pct(totals.right, totals.wrong + totals.open)}% de acerto</span>
             <span className="music-score"><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong + totals.open}</span></span>
           </div>
-          {prevBest && <p className="muted">Melhor anterior neste nível: {pct(prevBest.right, prevBest.wrong)}%</p>}
+          {score.over && <p className="muted">A vida acabou no meio da música: os pontos pararam de contar ali.</p>}
+          {score.points > prevTop && prevTop > 0 && <p className="ok">Novo recorde neste nível (antes: {prevTop} pontos).</p>}
+          {prevTop > 0 && score.points <= prevTop && <p className="muted">Recorde neste nível: {prevTop} pontos.</p>}
+          {prevBest && <p className="muted">Melhor acerto anterior neste nível: {pct(prevBest.right, prevBest.wrong)}%</p>}
           {misses.length > 0 ? (
             <>
               <div className="row deck-head">

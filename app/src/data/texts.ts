@@ -22,6 +22,8 @@ export interface MusicInfo {
   /** Segundos somados aos tempos da letra ao tocar (positivo = letra mais tarde). */
   offset: number;
   best?: Partial<Record<LevelId, {right: number; wrong: number; at: number}>>;
+  /** Recorde de pontos por nível. */
+  top?: Partial<Record<LevelId, number>>;
 }
 
 export interface VideoInfo { id: string; lang: string; kind: string }

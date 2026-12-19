@@ -42,3 +42,12 @@ export async function saveBest(textId: string, level: LevelId, score: {right: nu
   if (old && pct(old) >= pct(score)) return;
   await updateDoc(textDoc(textId), {[`music.best.${level}`]: {...score, at: Date.now()}, updatedAt: Date.now()});
 }
+
+/** Grava o recorde de pontos do nível só se passar o guardado. */
+export async function saveTop(textId: string, level: LevelId, points: number): Promise<void> {
+  if (points <= 0) return;
+  const snap = await getDoc(textDoc(textId));
+  const old = (snap.data()?.music as MusicInfo | undefined)?.top?.[level] ?? 0;
+  if (old >= points) return;
+  await updateDoc(textDoc(textId), {[`music.top.${level}`]: points, updatedAt: Date.now()});
+}

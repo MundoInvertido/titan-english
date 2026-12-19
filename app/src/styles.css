@@ -479,3 +479,24 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .lib-table td.lib-col-due { grid-column: 3; }
   .lib-table td:last-child { padding-top: 2px; }
 }
+
+/* Music: pontos, bônus e vida */
+.music-scoreboard { display: flex; align-items: center; gap: 14px; }
+.music-points { position: relative; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .04em; color: var(--text); }
+.music-gain { position: absolute; left: 100%; top: -4px; margin-left: 6px; font-size: .95rem; color: var(--success); animation: music-gain .9s ease-out forwards; pointer-events: none; }
+@keyframes music-gain { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-18px); } }
+.music-life { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--danger); }
+.music-life-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-raised); overflow: hidden; }
+.music-life-bar span { display: block; height: 100%; background: var(--danger); border-radius: inherit; transition: width .25s linear; }
+.music-life.low .music-life-bar span { animation: music-low 1s ease-in-out infinite; }
+@keyframes music-low { 50% { opacity: .45; } }
+.music-bonus { --fill: 0%; margin-left: auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; font-weight: 700; color: var(--text);
+  background: radial-gradient(closest-side, var(--card) 76%, transparent 78% 100%), conic-gradient(var(--accent) var(--fill), var(--surface-raised) 0); }
+.music-choice:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+.music-blank.late { color: var(--accent); border-color: var(--accent); }
+.music-line.past .music-blank.late { opacity: 1; }
+.music-game { position: relative; }
+.music-over { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; border-radius: inherit; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(3px); }
+.music-over strong { font-size: 1.6rem; }
+.music-final { font-size: 1.4rem; }
+@media (prefers-reduced-motion: reduce) { .music-gain, .music-life.low .music-life-bar span { animation: none; } }
