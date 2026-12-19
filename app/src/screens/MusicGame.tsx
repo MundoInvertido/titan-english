@@ -1,10 +1,10 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Check, Highlighter, Play, RotateCcw, SkipForward, X} from 'lucide-react';
+import {Highlighter, Play, RotateCcw, SkipForward, X} from 'lucide-react';
 import {addHighlightTo, loadPartsWithTimes, type Highlight, type LevelId, type TextDoc} from '../data/texts';
 import {saveBest, saveOffset} from '../data/music';
 import type {ProvidersDoc} from '../data/providers';
 import {VideoPlayer, type Seek} from './VideoPlayer';
-import {buildBlanks, choicesFor, isRight, LEVELS, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
+import {buildBlanks, choicesFor, isRight, LEVELS, typedComplete, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
 
 interface Blank { para: number; start: number; end: number; word: string }
 type Status = 'pending' | 'right' | 'wrong';
@@ -236,11 +236,16 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
               <span style={{width: `${100 * (index + 1) / verses.length}%`}} />
             </div>
           </div>
-          <ol className="music-lyrics" aria-live="polite">
+          <ol className="music-lyrics" aria-live="polite" onClick={e => (e.currentTarget.querySelector('.music-inline') as HTMLInputElement | null)?.focus()}>
             {index < 0 && <li className="music-line current muted">♪</li>}
             {[-2, -1, 0, 1, 2].map(d => index + d).filter(i => i >= 0 && i < verses.length).map(i => (
               <li key={i} className={'music-line ' + (i === index ? 'current' : i < index ? 'past' : 'next')}>
-                {renderVerse(verses[i], blanks[i] ?? [], status[i] ?? [], i === index ? activeK : -1)}
+                {renderVerse(verses[i], blanks[i] ?? [], status[i] ?? [], i === index ? activeK : -1, i === index && mode === 'type' && active && !flash ? (
+                  <input className="music-inline" value={typed} style={{width: `${Math.max(3, active.word.length) + 1}ch`}}
+                    onChange={e => { const v = e.target.value.replace(/\s/g, ''); setTyped(v); if (typedComplete(v, active.word)) answer(v); }}
+                    onKeyDown={e => { if (e.key === 'Enter' && typed) { e.preventDefault(); answer(typed); } }}
+                    aria-label="Palavra que falta" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus />
+                ) : null)}
               </li>
             ))}
           </ol>
@@ -250,10 +255,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
               {choices.map((c, i) => <button key={c + i} className={`music-choice choice-${i + 1}`} onClick={() => answer(c)}><span className="music-key">{i + 1}</span>{c}</button>)}
             </div>
           ) : (
-            <form className="music-type" onSubmit={e => { e.preventDefault(); answer(typed); }}>
-              <input value={typed} onChange={e => setTyped(e.target.value)} aria-label="Palavra que falta" autoComplete="off" autoCapitalize="off" spellCheck={false} autoFocus />
-              <button className="btn primary" type="submit"><Check size={16} aria-hidden="true" />Conferir</button>
-            </form>
+            <p className="muted hint music-type-hint">Digite a palavra direto no verso. Ela é conferida sozinha quando você completa as letras (Enter confere antes).</p>
           ))}
           <div className="music-bar">
             <div className="music-options">
@@ -309,12 +311,13 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 }
 
 /** Verso com as lacunas: pendentes como traço (a ativa destacada), respondidas com a palavra em verde ou vermelho. */
-function renderVerse(verse: string, blanks: Blank[], status: Status[], activeK: number) {
+function renderVerse(verse: string, blanks: Blank[], status: Status[], activeK: number, slot: React.ReactNode = null) {
   const out: React.ReactNode[] = [];
   let pos = 0;
   blanks.forEach((b, k) => {
     out.push(verse.slice(pos, b.start));
     const s = status[k] ?? 'pending';
+    if (k === activeK && slot) { out.push(<span key={k} className="music-blank active typing">{slot}</span>); pos = b.end; return; }
     out.push(<span key={k} className={'music-blank ' + (s === 'pending' ? (k === activeK ? 'active' : '') : s)} aria-label={s === 'pending' ? 'lacuna' : b.word}>{b.word}</span>);
     pos = b.end;
   });

@@ -388,8 +388,6 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .music-level.level-2 { --tint: #c9a227; }
 .music-level.level-3 { --tint: var(--accent); }
 .music-level.level-4 { --tint: var(--danger); }
-.music-type { display: flex; gap: 10px; }
-.music-type input { flex: 1; font: inherit; font-size: 1.1rem; padding: 10px 12px; border: 0; border-radius: var(--control-radius); background: var(--surface-raised); color: inherit; }
 .music-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .music-score { display: flex; gap: 14px; font-weight: 600; }
 .music-score .ok { color: var(--success); }
@@ -401,3 +399,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .music-levels { grid-template-columns: repeat(2, 1fr); }
   .music-choice { min-height: 56px; padding: 12px 38px; font-size: 1.05rem; }
 }
+
+.music-blank.typing { color: inherit; min-width: 0; }
+.music-inline { width: 6ch; padding: 0 2px; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; text-align: center; caret-color: var(--accent); outline: none; }
+.music-type-hint { text-align: center; margin: 0; }

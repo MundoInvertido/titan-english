@@ -114,3 +114,6 @@ export function waitHere({starts, prev, cur, sec, prevPending, released}) {
   if (cur === prev) return shouldPause(starts, cur, sec);
   return cur === prev + 1 && sec - starts[cur] < 1;
 }
+
+/** No modo Digitar, a resposta é conferida sozinha quando as letras digitadas chegam ao tamanho da palavra. */
+export const typedComplete = (typed, word) => normalizeWord(typed).length >= normalizeWord(word).length;

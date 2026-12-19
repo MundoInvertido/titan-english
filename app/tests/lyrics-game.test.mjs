@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseAt, shouldPause, waitHere} from '../src/domain/lyrics-game.mjs';
+import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseAt, shouldPause, waitHere, typedComplete} from '../src/domain/lyrics-game.mjs';
 
 const longVerse = i => `alpha${i} bravo${i} charlie${i} delta${i} echo${i}`;
 
@@ -80,4 +80,12 @@ test('waitHere pausa no fim do verso pendente, também logo depois de passar del
 test('waitHere não pausa de novo o verso que o usuário mandou seguir pelo player', () => {
   assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 1, sec: 5.2, prevPending: true, released: 0}), false);
   assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 0, sec: 4.9, prevPending: true, released: 0}), false);
+});
+
+test('typedComplete: confere sozinho quando as letras digitadas chegam ao tamanho da palavra', () => {
+  assert.equal(typedComplete('loo', 'Look'), false);
+  assert.equal(typedComplete('look', 'Look'), true);
+  assert.equal(typedComplete("I'", 'I’m'), false);
+  assert.equal(typedComplete('im', 'I’m'), true);
+  assert.equal(typedComplete('xxxx', 'Look'), true);
 });
