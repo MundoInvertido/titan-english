@@ -16,6 +16,8 @@ import {startAudioQueue} from './data/audio-queue';
 import {Voice} from './screens/Voice';
 import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
+import {Music} from './screens/Music';
+import {MusicPage} from './screens/MusicPage';
 import {Review} from './screens/Review';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
@@ -76,6 +78,12 @@ function Workspace({user}: {user: User}) {
         const text = texts.find(t => t.id === param);
         const back = route === 'videos' ? <a href="#/videos">Voltar aos vídeos</a> : <a href="#/estudar">Voltar aos textos</a>;
         return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
+      })()}
+      {route === 'musicas' && !param && <Music texts={texts} highlights={highlights} />}
+      {route === 'musicas' && param && (() => {
+        const text = texts.find(t => t.id === param && t.music);
+        const tab = /\/estudar$/.test(location.hash) ? 'study' : 'play';
+        return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} />}
       {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}

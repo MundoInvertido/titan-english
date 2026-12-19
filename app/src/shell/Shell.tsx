@@ -1,7 +1,7 @@
 import {useEffect, useState, type ReactNode} from 'react';
-import {BookOpen, ChevronRight, Cloud, Home, Layers, Library, LogOut, Menu, Moon, PenLine, RefreshCw, Settings as Gear, Sun, Video, type LucideIcon} from 'lucide-react';
+import {BookOpen, ChevronRight, Cloud, Home, Layers, Library, LogOut, Menu, Moon, Music, PenLine, RefreshCw, Settings as Gear, Sun, Video, type LucideIcon} from 'lucide-react';
 
-export const ROUTES = ['inicio', 'estudar', 'videos', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
+export const ROUTES = ['inicio', 'estudar', 'videos', 'musicas', 'preparar', 'revisar', 'biblioteca', 'ajustes', 'importar'] as const;
 export type Route = (typeof ROUTES)[number];
 
 /** `#/revisar/<baralho>` → rota "revisar" com parâmetro "<baralho>". */
@@ -27,6 +27,7 @@ const HOME: Item = {route: 'inicio', label: 'Início', Icon: Home};
 const STAGES: Item[] = [
   {route: 'estudar', label: 'Textos', Icon: BookOpen},
   {route: 'videos', label: 'Vídeos', Icon: Video},
+  {route: 'musicas', label: 'Music', Icon: Music},
   {route: 'preparar', label: 'Preparar', Icon: PenLine},
   {route: 'revisar', label: 'Revisar', Icon: RefreshCw}
 ];
@@ -39,6 +40,7 @@ const HEADINGS: Record<Route, [string, string]> = {
   inicio: ['Seu inglês, em perspectiva.', 'Cada card conta. Veja o caminho percorrido e escolha o próximo passo.'],
   estudar: ['Estudar textos', 'Leia grifando o que você ainda não domina.'],
   videos: ['Estudar vídeos', 'Assista com a legenda em texto, grifando o que você ainda não domina.'],
+  musicas: ['Music', 'Treine o ouvido completando a letra das músicas de que você gosta.'],
   preparar: ['Preparar', 'Transforme o que você grifou em cards com frase, IPA, pronúncia e áudio.'],
   revisar: ['Revisar', 'Responda cada card pelo esforço que precisou para lembrar.'],
   biblioteca: ['Biblioteca', 'Seus textos, vídeos e cards, em um só lugar.'],

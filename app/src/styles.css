@@ -344,3 +344,34 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .video-tools .hint { margin-top: 0; }
 .btn.quiet.on { background: var(--surface-raised); }
 .card-video { max-width: 480px; margin: 12px 0; }
+
+/* Music */
+.grow { flex: 1 1 220px; }
+.music-search { align-items: end; flex-wrap: wrap; }
+.music-results li { padding: 0; }
+.music-result { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--control-radius); }
+.music-result:hover, .music-result:focus-visible { background: var(--surface-raised); }
+.tag { padding: 2px 10px; border-radius: 999px; background: var(--surface-raised); color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.tag.tag-ok { background: var(--soft); color: var(--accent); }
+.music-tabs { display: flex; gap: 8px; margin: 0 0 14px; }
+.music-game { display: grid; gap: 14px; }
+.music-verse { font-size: clamp(1.25rem, 3.2vw, 1.7rem); line-height: 1.5; text-align: center; margin: 6px 0; min-height: 2.6em; }
+.music-verse.muted { font-size: 1rem; min-height: 0; }
+.music-blank { display: inline-block; min-width: 3.2em; border-bottom: 3px solid var(--line); color: transparent; }
+.music-blank.active { border-color: var(--accent); }
+.music-blank.right { color: var(--success); border-color: var(--success); }
+.music-blank.wrong { color: var(--danger); border-color: var(--danger); }
+.music-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.music-choices .btn { justify-content: center; font-size: 1.05rem; padding: 12px; }
+.music-type { display: flex; gap: 10px; }
+.music-type input { flex: 1; font: inherit; font-size: 1.1rem; padding: 10px 12px; border: 0; border-radius: var(--control-radius); background: var(--surface-raised); color: inherit; }
+.music-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.music-score { display: flex; gap: 14px; font-weight: 600; }
+.music-score .ok { color: var(--success); }
+.music-score .bad { color: var(--danger); }
+.music-sync { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.music-options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.music-misses li { align-items: flex-start; }
+@media (max-width: 640px) {
+  .music-choices { grid-template-columns: repeat(2, 1fr); }
+}

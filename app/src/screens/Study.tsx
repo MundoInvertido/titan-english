@@ -6,7 +6,7 @@ import {AddVideo} from './AddVideo';
 
 /** Lista de Estudar: `kind` separa os textos colados (#/estudar) dos vídeos (#/videos). */
 export function Study({kind, texts: all, highlights, providers}: {kind: 'text' | 'video'; texts: TextDoc[]; highlights: Highlight[]; providers: ProvidersDoc}) {
-  const texts = all.filter(t => Boolean(t.video) === (kind === 'video'));
+  const texts = all.filter(t => Boolean(t.video) === (kind === 'video') && !t.music);
   const base = kind === 'video' ? '#/videos' : '#/estudar';
   const [adding, setAdding] = useState<false | 'text' | 'video'>(texts.length === 0 ? kind : false);
   const [title, setTitle] = useState('');
