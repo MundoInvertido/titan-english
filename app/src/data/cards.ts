@@ -1,10 +1,11 @@
 import {
   collection, doc, getDoc, onSnapshot, query, updateDoc, where, writeBatch, setDoc,
-  onSnapshotsInSync, type Unsubscribe
+  onSnapshotsInSync, deleteField, type Unsubscribe
 } from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {scheduleAnswer, DEFAULT_SRS} from '../domain/scheduler.mjs';
 import {reconcile} from '../domain/reconcile.mjs';
+import {chunks} from '../domain/library.mjs';
 
 export type AnswerKey = 'veryHard' | 'hard' | 'medium' | 'easy' | 'veryEasy';
 
@@ -104,6 +105,37 @@ export const saveCardText = (id: string, text: Partial<Pick<Card, 'front' | 'bac
 
 export const softDelete = (id: string) => updateDoc(doc(cardsCol(), id), {deleted: true, updatedAt: Date.now()});
 export const restoreCard = (id: string) => updateDoc(doc(cardsCol(), id), {deleted: false, updatedAt: Date.now()});
+
+/** Card criado à mão na Biblioteca. */
+export const createCard = (card: Card) => { const {id, ...data} = card; return setDoc(doc(cardsCol(), id), data); };
+
+/** Aplica a mesma mudança a vários cards, em lotes de até 200. */
+async function inBatches(ids: string[], op: (b: ReturnType<typeof writeBatch>, id: string) => void): Promise<void> {
+  for (const part of chunks(ids) as string[][]) {
+    const batch = writeBatch(db);
+    part.forEach(id => op(batch, id));
+    await batch.commit();
+  }
+}
+
+export const moveCards = (ids: string[], deckId: string) =>
+  inBatches(ids, (b, id) => b.update(doc(cardsCol(), id), {deckId, updatedAt: Date.now()}));
+export const trashCards = (ids: string[]) =>
+  inBatches(ids, (b, id) => b.update(doc(cardsCol(), id), {deleted: true, updatedAt: Date.now()}));
+export const restoreCards = (ids: string[]) =>
+  inBatches(ids, (b, id) => b.update(doc(cardsCol(), id), {deleted: false, updatedAt: Date.now()}));
+
+/** Apaga de vez o card e o áudio dele. As revisões ficam: são histórico (e as regras não deixam apagá-las). */
+export const purgeCards = (ids: string[]) =>
+  inBatches(ids, (b, id) => { b.delete(doc(cardsCol(), id)); b.delete(audioDoc(id)); });
+
+/** Joga fora o áudio do card e o põe de volta na fila da voz. */
+export async function redoAudio(id: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(cardsCol(), id), {audio: false, audioPending: true, audioClaim: deleteField(), updatedAt: Date.now()});
+  batch.delete(audioDoc(id));
+  await batch.commit();
+}
 
 export async function loadAudio(cardId: string): Promise<string | null> {
   const snap = await getDoc(audioDoc(cardId));

@@ -43,7 +43,7 @@ const HEADINGS: Record<Route, [string, string]> = {
   musicas: ['Music', 'Treine o ouvido completando a letra das músicas de que você gosta.'],
   preparar: ['Preparar', 'Transforme o que você grifou em cards com frase, IPA, pronúncia e áudio.'],
   revisar: ['Revisar', 'Responda cada card pelo esforço que precisou para lembrar.'],
-  biblioteca: ['Biblioteca', 'Seus textos, vídeos e cards, em um só lugar.'],
+  biblioteca: ['Biblioteca', 'Todos os seus cards: busque, corrija e organize.'],
   ajustes: ['Ajustes', 'Conta, limites de estudo, voz e backup.'],
   importar: ['Importar do Obsidian', 'Traga seus cards e áudios sem duplicar nada.']
 };

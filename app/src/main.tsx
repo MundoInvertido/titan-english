@@ -19,6 +19,7 @@ import {Reader} from './screens/Reader';
 import {Music} from './screens/Music';
 import {MusicPage} from './screens/MusicPage';
 import {Review} from './screens/Review';
+import {Library} from './screens/Library';
 import {SettingsScreen} from './screens/Settings';
 import {ImportScreen} from './screens/Import';
 import {migrateDecks, watchDecks, type Deck} from './data/decks';
@@ -86,7 +87,7 @@ function Workspace({user}: {user: User}) {
         return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} />}
-      {route === 'biblioteca' && <section className="card page-card"><Soon /></section>}
+      {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
       {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} providers={providers} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
