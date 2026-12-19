@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseLrc, plainToLines, isLrc, cleanVideoTitle, rankResults, lyricsToPart, shiftTimes} from '../src/domain/lyrics.mjs';
+import {parseLrc, plainToLines, isLrc, cleanVideoTitle, rankResults, matchByDuration, MATCH_TOLERANCE, lyricsToPart, shiftTimes} from '../src/domain/lyrics.mjs';
 
 test('parseLrc ignora metadados e linhas vazias', () => {
   assert.deepEqual(parseLrc('[ar:X]\n[00:01.50] Hello\n[00:03.00]\n[00:04.00] ♪\n[00:05.25]World'),
@@ -34,6 +34,26 @@ test('cleanVideoTitle tira os enfeites do título do YouTube', () => {
 test('rankResults põe os com tempo antes e mantém a ordem', () => {
   const r = rankResults([{id: 1, syncedLyrics: null}, {id: 2, syncedLyrics: '[00:01]a'}, {id: 3, syncedLyrics: null}, {id: 4, syncedLyrics: '[00:01]b'}]);
   assert.deepEqual(r.map(x => x.id), [2, 4, 1, 3]);
+});
+
+test('rankResults com a duração do vídeo: com tempo primeiro, depois a duração mais próxima; sem duração no fim', () => {
+  const r = rankResults([
+    {id: 1, syncedLyrics: '[00:01]a', duration: 300},
+    {id: 2, syncedLyrics: null, duration: 269},
+    {id: 3, syncedLyrics: '[00:01]b', duration: 270},
+    {id: 4, syncedLyrics: '[00:01]c', duration: 0},
+    {id: 5, syncedLyrics: '[00:01]d', duration: 262},
+  ], 273);
+  assert.deepEqual(r.map(x => x.id), [3, 5, 1, 4, 2]);
+});
+
+test('matchByDuration sugere o primeiro com tempo dentro da tolerância; senão nada', () => {
+  assert.equal(MATCH_TOLERANCE, 5);
+  const list = [{id: 3, syncedLyrics: 'x', duration: 270}, {id: 2, syncedLyrics: null, duration: 273}];
+  assert.equal(matchByDuration(list, 273)?.id, 3);
+  assert.equal(matchByDuration(list, 280), null);
+  assert.equal(matchByDuration([{id: 2, syncedLyrics: null, duration: 273}], 273), null);
+  assert.equal(matchByDuration(list, null), null);
 });
 
 test('lyricsToPart com tempos reparte as frases do verso', () => {

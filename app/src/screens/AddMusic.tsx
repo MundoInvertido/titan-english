@@ -1,12 +1,15 @@
-import {useState} from 'react';
-import {Search} from 'lucide-react';
+import {useRef, useState} from 'react';
+import {Check, Search} from 'lucide-react';
 import {searchLyrics, type LrclibItem} from '../data/lrclib';
 import {createMusic} from '../data/music';
 import {videoTitle} from '../data/videos';
+import {videoDuration} from '../data/youtube-player';
 import {youtubeId} from '../domain/captions.mjs';
-import {cleanVideoTitle} from '../domain/lyrics.mjs';
+import {cleanVideoTitle, matchByDuration} from '../domain/lyrics.mjs';
 
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+/** Diferença da letra para o vídeo: "igual", "+4 s", "−12 s". */
+const diff = (d: number) => (Math.round(d) === 0 ? 'igual' : `${d > 0 ? '+' : '−'}${Math.abs(Math.round(d))} s`);
 
 /** Nova música: link do YouTube → letra no LRCLIB (escolher uma) ou colar a letra. Sem IA. */
 export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: () => void}) {
@@ -19,12 +22,24 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
   const [lyrics, setLyrics] = useState('');
   const [step, setStep] = useState('');
   const [error, setError] = useState('');
+  const [duration, setDuration] = useState<number | null>(null);
+  /** Duração do vídeo por id, lida uma vez (o player escondido leva alguns segundos). */
+  const durations = useRef(new Map<string, Promise<number | null>>());
   const busy = Boolean(step);
+  const suggested = results ? matchByDuration(results, duration) as LrclibItem | null : null;
+
+  function durationOf(id: string) {
+    let p = durations.current.get(id);
+    if (!p) { p = videoDuration(id); durations.current.set(id, p); }
+    return p;
+  }
 
   async function search(query = q) {
     setError('');
     if (!youtubeId(link)) { setError('Cole primeiro o link do clipe no YouTube.'); return; }
     let text = query.trim();
+    const vid = youtubeId(link)!;
+    const lengthP = durationOf(vid);
     try {
       if (!text) {
         setStep('Lendo o título do vídeo…');
@@ -32,8 +47,10 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
         setQ(text);
         if (!text) { setError('Não consegui ler o título do vídeo. Escreva artista e música na busca.'); return; }
       }
-      setStep('Buscando a letra…');
-      setResults(await searchLyrics(text));
+      setStep('Buscando a letra e medindo o vídeo…');
+      const [secs, found] = await Promise.all([lengthP, searchLyrics(text)]);
+      setDuration(secs);
+      setResults(secs ? await searchLyrics(text, secs) : found);
     } catch (e) { setError((e as Error).message); }
     finally { setStep(''); }
   }
@@ -64,7 +81,7 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
   return (
     <div className="new-text">
       <label>Link do YouTube
-        <input value={link} onChange={e => { setLink(e.target.value); setResults(null); setQ(''); }}
+        <input value={link} onChange={e => { setLink(e.target.value); setResults(null); setQ(''); setDuration(null); }}
           onBlur={() => { if (youtubeId(link) && !q && !results && !pasting) void search(''); }}
           placeholder="https://www.youtube.com/watch?v=…" inputMode="url" />
       </label>
@@ -79,18 +96,31 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
       )}
 
       {!pasting && results && !results.length && <p className="muted">Nenhuma letra encontrada. Mude a busca ou cole a letra.</p>}
+      {!pasting && suggested && (
+        <div className="music-suggested">
+          <span className="tag tag-ok"><Check size={14} aria-hidden="true" />Combina com o vídeo</span>
+          <strong>{suggested.artistName} – {suggested.trackName}</strong>
+          <span className="muted">Vídeo {mmss(duration!)} · letra {mmss(suggested.duration)}, com tempo. Se a letra ficar adiantada ou atrasada, ajuste em Sincronia durante o jogo.</span>
+          <div className="row">
+            <button className="btn primary" disabled={busy} onClick={() => pick(suggested)}>Usar esta letra</button>
+          </div>
+        </div>
+      )}
       {!pasting && results && results.length > 0 && (
+        <>
+        <p className="muted hint">{suggested ? 'Ou escolha outra versão:' : duration ? `Vídeo de ${mmss(duration)}; nenhuma letra com tempo tem duração parecida. As mais próximas vêm primeiro.` : 'Escolha a letra:'}</p>
         <ul className="text-list music-results">
-          {results.map(r => (
+          {results.filter(r => r !== suggested).map(r => (
             <li key={r.id}>
               <button className="music-result" disabled={busy} onClick={() => pick(r)}>
                 <span className="text-title">{r.artistName} – {r.trackName}</span>
-                <span className="muted">{r.duration ? mmss(r.duration) : ''}</span>
+                <span className="muted">{r.duration ? mmss(r.duration) : ''}{duration && r.duration ? ` (${diff(r.duration - duration)})` : ''}</span>
                 <span className={'tag' + (r.syncedLyrics ? ' tag-ok' : '')}>{r.syncedLyrics ? 'com tempo' : 'sem tempo'}</span>
               </button>
             </li>
           ))}
         </ul>
+        </>
       )}
 
       {pasting && (

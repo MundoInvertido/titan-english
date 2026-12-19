@@ -2,7 +2,7 @@
 
 export interface YTPlayer {
   playVideo(): void; pauseVideo(): void; seekTo(seconds: number, allowSeekAhead: boolean): void;
-  getCurrentTime(): number; getPlayerState(): number; destroy(): void;
+  getCurrentTime(): number; getDuration(): number; getPlayerState(): number; destroy(): void;
 }
 interface YTNamespace {
   Player: new (el: HTMLElement, opts: {
@@ -31,4 +31,44 @@ export function loadYouTubeApi(): Promise<YTNamespace> {
     document.head.appendChild(s);
   });
   return loading;
+}
+
+/**
+ * Duração do vídeo (s), lida com um player escondido que é desfeito em seguida; null se não der em `timeoutMs`
+ * (sem internet, vídeo bloqueado para incorporar, etc.).
+ */
+export async function videoDuration(videoId: string, timeoutMs = 8000): Promise<number | null> {
+  let YT: YTNamespace;
+  try { YT = await loadYouTubeApi(); } catch { return null; }
+  const box = document.createElement('div');
+  box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:120px;pointer-events:none;';
+  const el = document.createElement('div');
+  box.appendChild(el);
+  document.body.appendChild(box);
+  let player: YTPlayer | null = null;
+  try {
+    return await new Promise<number | null>(resolve => {
+      const give = setTimeout(() => resolve(null), timeoutMs);
+      const done = (v: number | null) => { clearTimeout(give); resolve(v); };
+      player = new YT.Player(el, {
+        videoId, width: '200', height: '120', playerVars: {autoplay: 0, controls: 0},
+        events: {
+          onReady: () => {
+            const t0 = Date.now();
+            const look = () => {
+              const d = player?.getDuration() ?? 0;
+              if (d > 0) done(d);
+              else if (Date.now() - t0 < timeoutMs) setTimeout(look, 200);
+            };
+            look();
+          },
+          onError: () => done(null),
+        },
+      });
+    });
+  } finally {
+    try { (player as YTPlayer | null)?.destroy(); } catch { /* já saiu */ }
+    box.remove();
+  }
 }

@@ -48,10 +48,31 @@ export function cleanVideoTitle(title) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/** Resultados do LRCLIB: os com tempo primeiro, ordem original em cada grupo. */
-export function rankResults(results) {
+/**
+ * Resultados do LRCLIB: os com tempo primeiro. Com a duração do vídeo (s), cada grupo vai da duração mais próxima
+ * para a mais distante (sem duração no fim); sem ela, fica a ordem original.
+ * @param {any[] | null | undefined} results
+ * @param {number | null} [videoDuration]
+ */
+export function rankResults(results, videoDuration = null) {
   const list = results || [];
-  return [...list.filter(r => r.syncedLyrics), ...list.filter(r => !r.syncedLyrics)];
+  const gap = r => (r.duration > 0 ? Math.abs(r.duration - videoDuration) : Infinity);
+  const order = group => (videoDuration > 0 ? [...group].sort((a, b) => gap(a) - gap(b)) : group);
+  return [...order(list.filter(r => r.syncedLyrics)), ...order(list.filter(r => !r.syncedLyrics))];
+}
+
+/** Diferença máxima (s) entre a faixa e o vídeo para sugerir a letra sozinho (clipes costumam ter alguns segundos a mais). */
+export const MATCH_TOLERANCE = 5;
+
+/**
+ * A letra com tempo que combina com o vídeo pela duração (a mais próxima, até MATCH_TOLERANCE), ou null.
+ * @param {any[]} results
+ * @param {number | null} videoDuration
+ */
+export function matchByDuration(results, videoDuration) {
+  if (!(videoDuration > 0)) return null;
+  const best = rankResults(results, videoDuration)[0];
+  return best?.syncedLyrics && best.duration > 0 && Math.abs(best.duration - videoDuration) <= MATCH_TOLERANCE ? best : null;
 }
 
 /**

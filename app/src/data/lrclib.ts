@@ -6,8 +6,11 @@ export interface LrclibItem {
   plainLyrics: string | null; syncedLyrics: string | null;
 }
 
-/** Busca letras no LRCLIB (grátis, sem chave, chamado direto do navegador); com tempo primeiro, no máximo 20. */
-export async function searchLyrics(q: string): Promise<LrclibItem[]> {
+/**
+ * Busca letras no LRCLIB (grátis, sem chave, chamado direto do navegador); com tempo primeiro e, com a duração do
+ * vídeo, a mais próxima primeiro; no máximo 20.
+ */
+export async function searchLyrics(q: string, videoDuration: number | null = null): Promise<LrclibItem[]> {
   const query = q.replace(/\s+/g, ' ').trim();
   if (!query) return [];
   let r: Response;
@@ -18,5 +21,5 @@ export async function searchLyrics(q: string): Promise<LrclibItem[]> {
   }
   if (!r.ok) throw new Error('Não consegui falar com o LRCLIB. Tente de novo ou cole a letra.');
   const list = await r.json().catch(() => []) as LrclibItem[];
-  return (rankResults(Array.isArray(list) ? list : []) as LrclibItem[]).slice(0, 20);
+  return (rankResults(Array.isArray(list) ? list : [], videoDuration) as LrclibItem[]).slice(0, 20);
 }
