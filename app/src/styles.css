@@ -500,3 +500,64 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .music-over strong { font-size: 1.6rem; }
 .music-final { font-size: 1.4rem; }
 @media (prefers-reduced-motion: reduce) { .music-gain, .music-life.low .music-life-bar span { animation: none; } }
+
+/* Music: palco de tela inteira durante a partida */
+.music-game.stage { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px max(16px, calc((100vw - 1000px) / 2)) 16px; overflow-y: auto; background: var(--bg); }
+.music-game.stage .music-hud { order: -1; }
+.music-game.stage > .video-box { flex: none; width: min(100%, max(300px, calc((100dvh - 440px) * 16 / 9))); margin: 0 auto; }
+.music-game.stage .music-lyrics { margin: 0; }
+.music-game.stage .music-over { position: fixed; border-radius: 0; }
+.music-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 999px; background: var(--card); }
+.music-ctl { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; transition: background .15s ease; }
+.music-ctl:hover:not(:disabled) { background: var(--surface-raised); }
+.music-ctl:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.music-ctl:disabled { opacity: .4; cursor: not-allowed; }
+.music-ctl.on { background: var(--surface-raised); color: var(--accent); }
+.music-ctl.icon { width: 40px; padding: 0; justify-content: center; }
+.music-ctl.exit { color: var(--danger); }
+.music-sync { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border-radius: 16px; background: var(--card); }
+.music-sync .music-ctl { height: 34px; padding: 0 12px; background: var(--surface-raised); }
+@media (max-width: 640px) {
+  .music-game.stage { padding: 10px 12px 12px; gap: 10px; }
+  .music-game.stage > .video-box { width: 100%; }
+  .music-ctl span { display: none; }
+  .music-ctl { width: 44px; padding: 0; justify-content: center; }
+  .music-controls { justify-content: space-between; }
+}
+
+/* Music: gamificação */
+.music-combo { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--accent); font-weight: 700; animation: music-pop .35s ease-out; }
+.music-toast-slot { height: 30px; display: grid; place-items: center; margin: -4px 0; }
+.music-toast { padding: 4px 16px; border-radius: 999px; font-weight: 700; font-size: 1.05rem; animation: music-toast 1.4s ease-out forwards; }
+.music-toast.cheer { background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--accent); }
+.music-toast.bonus { background: color-mix(in srgb, #c9a227 26%, var(--card)); color: #e2bd3c; }
+.music-toast.perfect { background: color-mix(in srgb, var(--success) 24%, var(--card)); color: var(--success); }
+@keyframes music-toast { 0% { opacity: 0; transform: scale(.7); } 15% { opacity: 1; transform: scale(1.08); } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes music-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.music-line.current .music-blank.right, .music-line.current .music-blank.late { animation: music-pop .3s ease-out; }
+.music-choice:disabled { animation: music-shake .35s ease-in-out; }
+@keyframes music-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.music-summary { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 12px; padding: 20px 16px; border-radius: var(--radius); background: var(--surface-raised); text-align: center; }
+.music-grade { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; font-size: 2.8rem; font-weight: 800; color: #fff; background: var(--muted); animation: music-pop .5s ease-out; }
+.music-grade.grade-S { background: linear-gradient(135deg, #e2bd3c, #c98a12); }
+.music-grade.grade-A { background: var(--success); }
+.music-grade.grade-B { background: var(--accent); }
+.music-grade.grade-C { background: #3b82c4; }
+.music-stars { display: flex; gap: 6px; color: var(--line); }
+.music-stars .on { color: #e2bd3c; fill: #e2bd3c; animation: music-pop .4s ease-out backwards; }
+.music-stars .on:nth-child(2) { animation-delay: .15s; } .music-stars .on:nth-child(3) { animation-delay: .3s; }
+.music-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; margin: 0; }
+.music-stats div { padding: 10px 6px; border-radius: 12px; background: var(--card); }
+.music-stats dt { font-size: .78rem; color: var(--muted); }
+.music-stats dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; }
+.music-xp { display: grid; gap: 6px; width: 100%; text-align: left; }
+.music-xp .row { justify-content: space-between; }
+.music-xp.compact { margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface-raised); }
+.music-xp-bar { height: 10px; border-radius: 999px; background: var(--card); overflow: hidden; }
+.music-xp.compact .music-xp-bar { background: var(--card); }
+.music-xp-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #e2bd3c); transition: width .8s ease-out; }
+.music-confetti { position: absolute; inset: 0; pointer-events: none; }
+.music-confetti i { --i: 0; position: absolute; top: -12px; left: calc(var(--i) * 4.2%); width: 8px; height: 12px; border-radius: 2px; background: hsl(calc(var(--i) * 47deg) 80% 60%); animation: music-confetti 1.8s calc(var(--i) * 40ms) ease-in forwards; }
+@keyframes music-confetti { to { transform: translateY(420px) rotate(calc(var(--i) * 95deg)); opacity: 0; } }
+@media (max-width: 640px) { .music-stats { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .music-combo, .music-toast, .music-grade, .music-stars .on, .music-confetti i, .music-choice:disabled, .music-line.current .music-blank.right, .music-line.current .music-blank.late { animation: none; } }

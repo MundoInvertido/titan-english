@@ -1,6 +1,8 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Music as MusicIcon, Plus, Trash2} from 'lucide-react';
 import {deleteText, type Highlight, type TextDoc} from '../data/texts';
+import {watchMusicXp} from '../data/music';
+import {levelFromXp} from '../domain/music-score.mjs';
 import {LEVELS} from '../domain/lyrics-game.mjs';
 import {AddMusic} from './AddMusic';
 
@@ -19,6 +21,9 @@ export function Music({texts: all, highlights}: {texts: TextDoc[]; highlights: H
   const songs = all.filter(t => t.music);
   const [adding, setAdding] = useState(songs.length === 0);
   const [error, setError] = useState('');
+  const [xp, setXp] = useState(0);
+  useEffect(() => watchMusicXp(setXp), []);
+  const lv = levelFromXp(xp);
 
   async function remove(t: TextDoc) {
     if (!confirm(`Apagar a música "${t.title}"? Os grifos somem, mas os cards já criados e o baralho continuam.`)) return;
@@ -35,6 +40,12 @@ export function Music({texts: all, highlights}: {texts: TextDoc[]; highlights: H
         {!adding && <button className="btn primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Nova música</button>}
       </div>
 
+      {xp > 0 && (
+        <div className="music-xp compact">
+          <div className="row"><strong>Nível {lv.level}</strong><span className="muted">{xp} XP · faltam {lv.need - lv.into} para o nível {lv.level + 1}</span></div>
+          <div className="music-xp-bar" role="progressbar" aria-label="XP até o próximo nível" aria-valuemin={0} aria-valuemax={lv.need} aria-valuenow={lv.into}><span style={{width: `${100 * lv.into / lv.need}%`}} /></div>
+        </div>
+      )}
       {adding && <AddMusic canCancel={songs.length > 0} onCancel={() => setAdding(false)} />}
       {error && <p className="error" role="alert">{error}</p>}
       {!songs.length && !adding && <p className="muted">Adicione o link de um clipe do YouTube para começar.</p>}

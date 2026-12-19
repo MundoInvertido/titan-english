@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SCORE, LIFE, newScore, scoreAnswer, bonusProgress, drainLife} from '../src/domain/music-score.mjs';
+import {SCORE, LIFE, newScore, scoreAnswer, bonusProgress, drainLife, perfectVerse, cheer, rank, levelFromXp} from '../src/domain/music-score.mjs';
 
 const play = (kinds, s = newScore()) => kinds.reduce(scoreAnswer, s);
 
@@ -60,4 +60,41 @@ test('depois do fim de jogo os pontos e o bônus ficam parados (treino)', () => 
 test('bonusProgress: fração até o próximo bônus; cheia no máximo', () => {
   assert.equal(bonusProgress(play(['right', 'right'])), 2 / 5);
   assert.equal(bonusProgress(play(Array(40).fill('right'))), 1);
+});
+
+test('maior sequência fica guardada mesmo depois de errar', () => {
+  const s = play([...Array(7).fill('right'), 'wrong', 'right']);
+  assert.equal(s.maxStreak, 7);
+  assert.equal(s.streak, 1);
+});
+
+test('verso perfeito vale +20 e conta; parado depois do fim de jogo', () => {
+  const s = perfectVerse(newScore());
+  assert.equal(SCORE.perfectVerse, 20);
+  assert.equal(s.points, 20);
+  assert.equal(s.perfect, 1);
+  const over = {...newScore(), over: true};
+  assert.deepEqual(perfectVerse(over), over);
+});
+
+test('cheer: frases só nos marcos da sequência', () => {
+  assert.equal(cheer(2), null);
+  assert.equal(cheer(3), 'Boa!');
+  assert.equal(cheer(10), 'Em chamas!');
+  assert.equal(cheer(11), null);
+});
+
+test('rank: nota e estrelas pela porcentagem de acerto', () => {
+  assert.deepEqual(rank(0.97), {grade: 'S', stars: 3});
+  assert.deepEqual(rank(0.9), {grade: 'A', stars: 3});
+  assert.deepEqual(rank(0.75), {grade: 'B', stars: 2});
+  assert.deepEqual(rank(0.55), {grade: 'C', stars: 1});
+  assert.deepEqual(rank(0.2), {grade: 'D', stars: 0});
+});
+
+test('levelFromXp: cada nível pede 100 XP a mais que o anterior', () => {
+  assert.deepEqual(levelFromXp(0), {level: 1, into: 0, need: 100});
+  assert.deepEqual(levelFromXp(99), {level: 1, into: 99, need: 100});
+  assert.deepEqual(levelFromXp(100), {level: 2, into: 0, need: 200});
+  assert.deepEqual(levelFromXp(350), {level: 3, into: 50, need: 300});
 });

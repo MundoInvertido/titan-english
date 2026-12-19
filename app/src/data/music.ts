@@ -1,4 +1,5 @@
-import {doc, getDoc, setDoc, updateDoc} from 'firebase/firestore';
+import {doc, getDoc, increment, onSnapshot, setDoc, updateDoc, type Unsubscribe} from 'firebase/firestore';
+import {db, currentUid} from '../firebase';
 import {createDeck} from './decks';
 import {acked, partsCol, textDoc, textsCol, type LevelId, type MusicInfo} from './texts';
 import {isLrc, lyricsToPart, parseLrc, plainToLines} from '../domain/lyrics.mjs';
@@ -50,4 +51,16 @@ export async function saveTop(textId: string, level: LevelId, points: number): P
   const old = (snap.data()?.music as MusicInfo | undefined)?.top?.[level] ?? 0;
   if (old >= points) return;
   await updateDoc(textDoc(textId), {[`music.top.${level}`]: points, updatedAt: Date.now()});
+}
+
+/** XP do Music (soma dos pontos de todas as partidas), num documento próprio em settings. */
+const musicStatsDoc = () => doc(db, `users/${currentUid()}/settings`, 'music');
+
+export function watchMusicXp(cb: (xp: number) => void): Unsubscribe {
+  return onSnapshot(musicStatsDoc(), snap => cb((snap.data()?.xp as number | undefined) ?? 0), () => cb(0));
+}
+
+export async function addMusicXp(points: number): Promise<void> {
+  if (points <= 0) return;
+  await setDoc(musicStatsDoc(), {xp: increment(points), updatedAt: Date.now()}, {merge: true});
 }

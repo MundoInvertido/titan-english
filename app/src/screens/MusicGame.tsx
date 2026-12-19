@@ -1,11 +1,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Heart, Highlighter, Play, RotateCcw, SkipForward, X} from 'lucide-react';
+import {Flame, Heart, Highlighter, Maximize2, Minimize2, Play, RotateCcw, SkipForward, Star, Timer, Volume2, VolumeX, X} from 'lucide-react';
 import {addHighlightTo, loadPartsWithTimes, type Highlight, type LevelId, type TextDoc} from '../data/texts';
-import {saveBest, saveOffset, saveTop} from '../data/music';
+import {addMusicXp, saveBest, saveOffset, saveTop, watchMusicXp} from '../data/music';
+import {sfx} from './music-sfx';
 import type {ProvidersDoc} from '../data/providers';
 import {VideoPlayer, type Seek} from './VideoPlayer';
 import {buildBlanks, choicesFor, isRight, LEVELS, typedComplete, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
-import {bonusProgress, drainLife, newScore, scoreAnswer} from '../domain/music-score.mjs';
+import {bonusProgress, cheer, drainLife, levelFromXp, newScore, perfectVerse, rank, scoreAnswer} from '../domain/music-score.mjs';
 
 interface Blank { para: number; start: number; end: number; word: string }
 /** `late` = acertou depois de errar a mesma lacuna (conta como palavra que faltou). */
@@ -15,6 +16,7 @@ type Mode = 'choice' | 'type';
 const LEVEL_KEY = 'titan-music-level';
 const MODE_KEY = 'titan-music-mode';
 const LIFE_KEY = 'titan-music-life';
+const SOUND_KEY = 'titan-music-sound';
 const savedLevel = (): LevelId => (LEVELS.some(l => l.id === localStorage.getItem(LEVEL_KEY)) ? localStorage.getItem(LEVEL_KEY) as LevelId : 'medium');
 const savedMode = (): Mode => (localStorage.getItem(MODE_KEY) === 'type' ? 'type' : 'choice');
 const pct = (right: number, wrong: number) => Math.round(100 * right / Math.max(1, right + wrong));
@@ -38,6 +40,15 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   /** Fim de jogo visto: o usuário escolheu seguir treinando. */
   const [overSeen, setOverSeen] = useState(false);
   const [prevTop, setPrevTop] = useState(0);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off');
+  /** Recado rápido no meio da tela: incentivo, bônus, verso perfeito. */
+  const [toast, setToast] = useState<{n: number; text: string; kind: 'cheer' | 'bonus' | 'perfect'} | null>(null);
+  const [xp, setXp] = useState(0);
+  /** XP antes de somar esta partida (para mostrar quanto subiu e se passou de nível). */
+  const [xpBefore, setXpBefore] = useState<number | null>(null);
+  const scoreRef = useRef(score);
+  const [fullscreen, setFullscreen] = useState(false);
   const [phase, setPhase] = useState<'setup' | 'playing' | 'result'>('setup');
   const [status, setStatus] = useState<Status[][]>([]);
   const [index, setIndex] = useState(-1);
@@ -92,11 +103,13 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 
   function start() {
     localStorage.setItem(LEVEL_KEY, level); localStorage.setItem(MODE_KEY, mode); localStorage.setItem(LIFE_KEY, lifeOn ? 'on' : 'off');
-    setScore(newScore()); setTried([]); setGain(null); setOverSeen(false); setPrevTop(text.music?.top?.[level] ?? 0);
+    scoreRef.current = newScore(); setScore(scoreRef.current); setToast(null); setXpBefore(null); setTried([]); setGain(null); setOverSeen(false); setPrevTop(text.music?.top?.[level] ?? 0);
     setStatus(blanks.map(v => v.map(() => 'pending' as Status)));
     setPrevBest(text.music?.best?.[level]);
     setIndex(-1); setReached(-1); last.current = -1; released.current = -1; setWaiting(false); setMarked({}); setFlash('');
     setPhase('playing');
+    setSyncOpen(false);
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     setSeek(s => ({start: 0, end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
 
@@ -124,12 +137,23 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     setSeek(s => ({start: now.current, end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
 
+  function play(name: keyof typeof sfx) { if (soundOn) sfx[name](); }
+  function say(text: string, kind: 'cheer' | 'bonus' | 'perfect') { setToast(t => ({n: (t?.n ?? 0) + 1, text, kind})); }
+  function commit(next: typeof score) {
+    const cur = scoreRef.current;
+    if (next.points > cur.points) setGain(g => ({n: (g?.n ?? 0) + 1, value: next.points - cur.points}));
+    scoreRef.current = next;
+    setScore(next);
+  }
+
   function award(kind: 'right' | 'retry' | 'wrong' | 'skip') {
-    setScore(s => {
-      const next = scoreAnswer(s, kind);
-      if (next.points > s.points) setGain(g => ({n: (g?.n ?? 0) + 1, value: next.points - s.points}));
-      return next;
-    });
+    const cur = scoreRef.current;
+    const next = scoreAnswer(cur, kind);
+    commit(next);
+    if (cur.over) { play(kind === 'right' || kind === 'retry' ? 'right' : 'wrong'); return; }
+    if (kind === 'right' && next.multiplier > cur.multiplier) { play('bonus'); say(`Bônus ×${next.multiplier}!`, 'bonus'); }
+    else if (kind === 'right' || kind === 'retry') { play('right'); const c = kind === 'right' && cheer(next.streak); if (c) say(c, 'cheer'); }
+    else play('wrong');
   }
 
   function mark(k: number, result: Status) {
@@ -139,6 +163,11 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     setStatus(next);
     setTyped('');
     const done = !pendingIn(index, next);
+    if (done && result === 'right' && (blanks[index] ?? []).length && next[index].every(x => x === 'right') && !scoreRef.current.over) {
+      commit(perfectVerse(scoreRef.current));
+      play('perfect');
+      say(`Verso perfeito! +20`, 'perfect');
+    }
     if (result === 'wrong') {
       setFlash(blanks[index][k].word);
       clearTimeout(flashTimer.current);
@@ -159,10 +188,39 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     mark(activeK, 'wrong');
   }
 
+  // Durante a partida o jogo ocupa a tela (palco): sem rolagem da página por trás; ao sair, deixa a tela cheia.
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, [phase]);
+  useEffect(() => {
+    const on = () => setFullscreen(!!document.fullscreenElement);
+    on();
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  useEffect(() => watchMusicXp(setXp), []);
+  useEffect(() => { if (score.over && phase === 'playing') play('over'); }, [score.over]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 1400);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
   // A vida só cai enquanto a música espera uma resposta.
   useEffect(() => {
     if (phase !== 'playing' || !waiting || !lifeOn || score.over) return;
-    const id = window.setInterval(() => setScore(s => drainLife(s, 0.25)), 250);
+    const id = window.setInterval(() => setScore(s => { const n = drainLife(s, 0.25); scoreRef.current = n; return n; }), 250);
     return () => clearInterval(id);
   }, [phase, waiting, lifeOn, score.over]);
 
@@ -188,6 +246,9 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const wrong = totals.wrong + totals.open;
     saveBest(text.id, level, {right: totals.right, wrong}).catch(() => {});
     saveTop(text.id, level, score.points).catch(() => {});
+    setXpBefore(xp);
+    addMusicXp(score.points).catch(() => {});
+    if (score.points > prevTop && prevTop > 0) play('record');
   }
 
   // Teclas 1–4 escolhem a opção (fora de campos de texto).
@@ -240,9 +301,15 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const misses = blanks.flatMap((v, i) => v.filter((_, k) => status[i]?.[k] === 'wrong' || status[i]?.[k] === 'late' || (i <= reached && status[i]?.[k] === 'pending')));
   const best = text.music?.best?.[level];
   const top = text.music?.top?.[level];
+  const accuracy = pct(totals.right, totals.wrong + totals.open);
+  const grade = rank(accuracy / 100);
+  const xpNow = xpBefore === null ? xp : Math.max(xp, xpBefore + score.points);
+  const lv = levelFromXp(xpNow);
+  const leveled = xpBefore !== null && score.points > 0 && levelFromXp(xpBefore).level < lv.level;
+  const celebrate = phase === 'result' && ((score.points > prevTop && prevTop > 0) || grade.grade === 'S' || leveled);
 
   return (
-    <div className="music-game">
+    <div className={'music-game' + (phase === 'playing' ? ' stage' : '')}>
       {player}
 
       {phase === 'setup' && (
@@ -290,6 +357,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
                   <Heart size={16} aria-hidden="true" /><span className="music-life-bar"><span style={{width: `${score.life}%`}} /></span>
                 </span>
               )}
+              {score.streak >= 3 && !score.over && <span key={score.streak} className="music-combo" title="Acertos seguidos"><Flame size={16} aria-hidden="true" />{score.streak}</span>}
               <span className="music-bonus" style={{'--fill': `${bonusProgress(score) * 100}%`} as React.CSSProperties} aria-label={`Bônus vezes ${score.multiplier}`} title="Bônus: sobe a cada 5 acertos seguidos">×{score.multiplier}</span>
             </div>
             <div className="music-bar">
@@ -300,6 +368,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
               <span style={{width: `${100 * (index + 1) / verses.length}%`}} />
             </div>
           </div>
+          <div className="music-toast-slot" aria-live="polite">{toast && <span key={toast.n} className={`music-toast ${toast.kind}`}>{toast.text}</span>}</div>
           <ol className="music-lyrics" aria-live="polite" onClick={e => (e.currentTarget.querySelector('.music-inline') as HTMLInputElement | null)?.focus()}>
             {index < 0 && <li className="music-line current muted">♪</li>}
             {[-2, -1, 0, 1, 2].map(d => index + d).filter(i => i >= 0 && i < verses.length).map(i => (
@@ -321,28 +390,51 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
           ) : (
             <p className="muted hint music-type-hint">Digite a palavra direto no verso. Ela é conferida sozinha quando você completa as letras (Enter confere antes).</p>
           ))}
-          <div className="music-bar">
-            <div className="music-options">
-              <button className="btn" onClick={repeatVerse}><RotateCcw size={16} aria-hidden="true" />Repetir verso</button>
-              {active && !flash && <button className="btn quiet" onClick={skip}><SkipForward size={16} aria-hidden="true" />Pular</button>}
-              <button className="btn quiet" onClick={finish}><X size={16} aria-hidden="true" />Terminar</button>
-            </div>
+          {syncOpen && (
             <div className="music-sync" role="group" aria-label="Sincronia da letra">
               <span className="muted">Letra {offset > 0 ? '+' : ''}{offset.toFixed(2).replace('.', ',')} s</span>
-              <button className="btn quiet" onClick={() => changeOffset(offset - 0.5)} title="A letra está atrasada">−0,5 s</button>
-              <button className="btn quiet" onClick={() => changeOffset(offset + 0.5)} title="A letra está adiantada">+0,5 s</button>
-              <button className="btn quiet" onClick={() => changeOffset(now.current - (rawStarts[Math.max(0, index)] ?? 0))} title="Alinha o verso mostrado com o ponto atual do vídeo">O verso começa agora</button>
+              <button className="music-ctl" onClick={() => changeOffset(offset - 0.5)} aria-label="Adiantar a letra meio segundo">−0,5 s</button>
+              <button className="music-ctl" onClick={() => changeOffset(offset + 0.5)} aria-label="Atrasar a letra meio segundo">+0,5 s</button>
+              <button className="music-ctl" onClick={() => changeOffset(now.current - (rawStarts[Math.max(0, index)] ?? 0))}>O verso começa agora</button>
             </div>
+          )}
+          <div className="music-controls" role="toolbar" aria-label="Controles do jogo">
+            <button className="music-ctl" onClick={repeatVerse}><RotateCcw size={18} aria-hidden="true" /><span>Repetir verso</span></button>
+            <button className="music-ctl" onClick={skip} disabled={!active || !!flash}><SkipForward size={18} aria-hidden="true" /><span>Pular</span></button>
+            <button className={'music-ctl' + (syncOpen ? ' on' : '')} aria-expanded={syncOpen} onClick={() => setSyncOpen(o => !o)}><Timer size={18} aria-hidden="true" /><span>Sincronia</span></button>
+            <span className="grow" />
+            <button className="music-ctl icon" onClick={() => { const v = !soundOn; setSoundOn(v); localStorage.setItem(SOUND_KEY, v ? 'on' : 'off'); }} aria-label={soundOn ? 'Desligar os sons' : 'Ligar os sons'} title={soundOn ? 'Desligar os sons' : 'Ligar os sons'}>
+              {soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+            </button>
+            {document.fullscreenEnabled && (
+              <button className="music-ctl icon" onClick={toggleFullscreen} aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'} title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}>
+                {fullscreen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
+              </button>
+            )}
+            <button className="music-ctl exit" onClick={finish}><X size={18} aria-hidden="true" /><span>Terminar</span></button>
           </div>
         </>
       )}
 
       {phase === 'result' && (
         <>
-          <div className="music-bar">
-            <strong className="music-final">{score.points} pontos</strong>
-            <span className="muted">{pct(totals.right, totals.wrong + totals.open)}% de acerto</span>
-            <span className="music-score"><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong + totals.open}</span></span>
+          <div className={'music-summary' + (celebrate ? ' party' : '')}>
+            {celebrate && <div className="music-confetti" aria-hidden="true">{Array.from({length: 24}, (_, n) => <i key={n} style={{'--i': n} as React.CSSProperties} />)}</div>}
+            <div className={`music-grade grade-${grade.grade}`} aria-label={`Nota ${grade.grade}`}>{grade.grade}</div>
+            <div className="music-stars" aria-label={`${grade.stars} de 3 estrelas`}>
+              {[1, 2, 3].map(n => <Star key={n} size={26} className={n <= grade.stars ? 'on' : ''} aria-hidden="true" />)}
+            </div>
+            <dl className="music-stats">
+              <div><dt>Pontos</dt><dd>{score.points}</dd></div>
+              <div><dt>Acerto</dt><dd>{accuracy}%</dd></div>
+              <div><dt>Maior sequência</dt><dd>{score.maxStreak}</dd></div>
+              <div><dt>Versos perfeitos</dt><dd>{score.perfect}</dd></div>
+            </dl>
+            <div className="music-xp">
+              <div className="row"><strong>Nível {lv.level}</strong><span className="muted">+{score.points} XP{leveled ? ` · subiu para o nível ${lv.level}!` : ''}</span></div>
+              <div className="music-xp-bar" role="progressbar" aria-label="XP até o próximo nível" aria-valuemin={0} aria-valuemax={lv.need} aria-valuenow={lv.into}><span style={{width: `${100 * lv.into / lv.need}%`}} /></div>
+              <span className="muted hint">{lv.need - lv.into} XP para o nível {lv.level + 1}</span>
+            </div>
           </div>
           {score.over && <p className="muted">A vida acabou no meio da música: os pontos pararam de contar ali.</p>}
           {score.points > prevTop && prevTop > 0 && <p className="ok">Novo recorde neste nível (antes: {prevTop} pontos).</p>}
