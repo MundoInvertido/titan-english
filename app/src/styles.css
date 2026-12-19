@@ -518,14 +518,15 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .music-ctl.on { background: var(--surface-raised); color: var(--accent); }
 .music-ctl.icon { width: 40px; padding: 0; justify-content: center; }
 .music-ctl.exit { color: var(--danger); }
+.music-ctl span.short { display: none; }
 .music-sync { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border-radius: 16px; background: var(--card); }
 .music-sync .music-ctl { height: 34px; padding: 0 12px; background: var(--surface-raised); }
 @media (max-width: 640px) {
   .music-game.stage { padding: 10px 12px 12px; gap: 10px; }
-  .music-ctl span { display: none; }
-  .music-ctl { width: 40px; flex: none; padding: 0; justify-content: center; }
-  .music-controls { flex-wrap: nowrap; justify-content: space-between; gap: 2px; padding: 6px; }
-  .music-controls .grow { display: none; }
+  .music-controls { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 4px; border-radius: 18px; }
+  .music-controls .grow, .music-ctl .long { display: none; }
+  .music-ctl, .music-ctl.icon { flex-direction: column; justify-content: center; gap: 3px; width: auto; height: 54px; padding: 0; border-radius: 14px; font-size: .7rem; font-weight: 600; }
+  .music-ctl span.short { display: inline; }
 }
 
 /* Music: gamificação */

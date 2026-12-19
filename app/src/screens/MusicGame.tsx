@@ -399,19 +399,19 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
             </div>
           )}
           <div className="music-controls" role="toolbar" aria-label="Controles do jogo">
-            <button className="music-ctl" onClick={repeatVerse}><RotateCcw size={18} aria-hidden="true" /><span>Repetir verso</span></button>
+            <button className="music-ctl" onClick={repeatVerse}><RotateCcw size={18} aria-hidden="true" /><span>Repetir<span className="long"> verso</span></span></button>
             <button className="music-ctl" onClick={skip} disabled={!active || !!flash}><SkipForward size={18} aria-hidden="true" /><span>Pular</span></button>
             <button className={'music-ctl' + (syncOpen ? ' on' : '')} aria-expanded={syncOpen} onClick={() => setSyncOpen(o => !o)}><Timer size={18} aria-hidden="true" /><span>Sincronia</span></button>
             <span className="grow" />
             <button className="music-ctl icon" onClick={() => { const v = !soundOn; setSoundOn(v); localStorage.setItem(SOUND_KEY, v ? 'on' : 'off'); }} aria-label={soundOn ? 'Desligar os sons' : 'Ligar os sons'} title={soundOn ? 'Desligar os sons' : 'Ligar os sons'}>
-              {soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+              {soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}<span className="short" aria-hidden="true">Som</span>
             </button>
             {document.fullscreenEnabled && (
               <button className="music-ctl icon" onClick={toggleFullscreen} aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'} title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}>
-                {fullscreen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
+                {fullscreen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}<span className="short" aria-hidden="true">Tela</span>
               </button>
             )}
-            <button className="music-ctl exit" onClick={finish}><X size={18} aria-hidden="true" /><span>Terminar</span></button>
+            <button className="music-ctl exit" onClick={finish}><X size={18} aria-hidden="true" /><span>Sair</span></button>
           </div>
         </>
       )}
