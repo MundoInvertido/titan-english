@@ -103,3 +103,14 @@ export function shouldPause(starts, index, sec) {
   const next = starts[index + 1];
   return next !== undefined && sec >= next - PAUSE_LEAD;
 }
+
+/**
+ * O jogo deve parar e esperar a resposta do verso `prev`? Sim no fim natural dele (ou até 1 s depois de passar
+ * para o seguinte, já que o relógio do player anda de 250 em 250 ms), se ainda tem lacuna e o usuário não mandou
+ * seguir pelo próprio player (`released`).
+ */
+export function waitHere({starts, prev, cur, sec, prevPending, released}) {
+  if (!prevPending || prev < 0 || prev === released) return false;
+  if (cur === prev) return shouldPause(starts, cur, sec);
+  return cur === prev + 1 && sec - starts[cur] < 1;
+}

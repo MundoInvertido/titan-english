@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseAt, shouldPause} from '../src/domain/lyrics-game.mjs';
+import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseAt, shouldPause, waitHere} from '../src/domain/lyrics-game.mjs';
 
 const longVerse = i => `alpha${i} bravo${i} charlie${i} delta${i} echo${i}`;
 
@@ -67,4 +67,17 @@ test('shouldPause no fim do verso, com folga', () => {
   assert.equal(shouldPause([2, 5, 9], 0, 4.84), false);
   assert.equal(shouldPause([2, 5, 9], 0, 4.86), true);
   assert.equal(shouldPause([2, 5, 9], 2, 99), false);
+});
+
+test('waitHere pausa no fim do verso pendente, também logo depois de passar dele', () => {
+  const st = [2, 5, 9];
+  assert.equal(waitHere({starts: st, prev: 0, cur: 0, sec: 4.9, prevPending: true, released: -1}), true);
+  assert.equal(waitHere({starts: st, prev: 0, cur: 1, sec: 5.4, prevPending: true, released: -1}), true);
+  assert.equal(waitHere({starts: st, prev: 0, cur: 1, sec: 5.4, prevPending: false, released: -1}), false);
+  assert.equal(waitHere({starts: st, prev: 0, cur: 2, sec: 9.2, prevPending: true, released: -1}), false);
+});
+
+test('waitHere não pausa de novo o verso que o usuário mandou seguir pelo player', () => {
+  assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 1, sec: 5.2, prevPending: true, released: 0}), false);
+  assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 0, sec: 4.9, prevPending: true, released: 0}), false);
 });

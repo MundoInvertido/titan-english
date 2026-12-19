@@ -4,7 +4,7 @@ import {addHighlightTo, loadPartsWithTimes, type Highlight, type LevelId, type T
 import {saveBest, saveOffset} from '../data/music';
 import type {ProvidersDoc} from '../data/providers';
 import {VideoPlayer, type Seek} from './VideoPlayer';
-import {buildBlanks, choicesFor, isRight, LEVELS, shouldPause, verseAt, wordsIn} from '../domain/lyrics-game.mjs';
+import {buildBlanks, choicesFor, isRight, LEVELS, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
 
 interface Blank { para: number; start: number; end: number; word: string }
 type Status = 'pending' | 'right' | 'wrong';
@@ -41,7 +41,11 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const [marked, setMarked] = useState<Record<string, string>>({});
   const now = useRef(0);
   const last = useRef(-1);
+  /** Verso que o usuário mandou seguir pelo player sem responder: não pausa de novo. */
+  const released = useRef(-1);
   const offsetTimer = useRef(0);
+  /** O próprio jogo mandou tocar (resposta dada): não é o usuário seguindo pelo player. */
+  const resuming = useRef(false);
   const flashTimer = useRef(0);
 
   useEffect(() => {
@@ -73,7 +77,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   function start() {
     localStorage.setItem(LEVEL_KEY, level); localStorage.setItem(MODE_KEY, mode);
     setStatus(blanks.map(v => v.map(() => 'pending' as Status)));
-    setIndex(-1); setReached(-1); last.current = -1; setWaiting(false); setMarked({}); setFlash('');
+    setIndex(-1); setReached(-1); last.current = -1; released.current = -1; setWaiting(false); setMarked({}); setFlash('');
     setPhase('playing');
     setSeek(s => ({start: 0, end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
@@ -86,7 +90,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const prev = last.current;
     const prevPending = prev >= 0 && (bl[prev] ?? []).some((_, k) => ss[prev]?.[k] === 'pending');
     // Fim natural do verso com lacuna (ou acabou de passar dele): pausa e espera a resposta.
-    if (prevPending && ((cur === prev && shouldPause(st, cur, sec)) || (cur === prev + 1 && sec - st[cur] < 1))) {
+    if (waitHere({starts: st, prev, cur, sec, prevPending, released: released.current})) {
       setPause(n => n + 1);
       setWaiting(true);
       return;
@@ -97,6 +101,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   }
 
   function resume() {
+    resuming.current = true;
     setWaiting(false);
     setSeek(s => ({start: now.current, end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
@@ -123,6 +128,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const i = Math.max(0, index);
     setWaiting(false);
     last.current = i;
+    released.current = -1;
     setSeek(s => ({start: Math.max(0, (starts[i] ?? 0) - 0.3), end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
 
@@ -156,6 +162,9 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 
   // Vídeo parou depois do último verso: mostra o resultado.
   function onPlayingChange(playing: boolean) {
+    // Play no próprio player enquanto o jogo espera: o usuário quer seguir; a lacuna fica para trás.
+    if (playing && live.current.waiting && !resuming.current) { released.current = last.current; setWaiting(false); }
+    if (playing) resuming.current = false;
     if (!playing && live.current.phase === 'playing' && !live.current.waiting && starts.length && now.current >= starts[starts.length - 1] + 2) finish();
   }
 
