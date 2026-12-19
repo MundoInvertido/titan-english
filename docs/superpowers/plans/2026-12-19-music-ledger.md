@@ -19,3 +19,4 @@
 - Final: revisão própria (sem subagente, regra do usuário). Corrigido: play no player com o jogo esperando travava o verso — testes waitHere RED→GREEN, suíte 250/250.
 - Final: minor (deferred): legendas do YouTube ligadas no player mostram a resposta; a IFrame API só força ligar (cc_load_policy=1), não desligar.
 - Final: minor (deferred): resultados repetidos do LRCLIB (mesma faixa várias vezes) aparecem todos na lista.
+- Teste com login (19/12): "Melhor anterior" mostrava o resultado recém-salvo (o banco atualiza o texto) — corrigido guardando o melhor no início da partida; conferido na tela (43%).

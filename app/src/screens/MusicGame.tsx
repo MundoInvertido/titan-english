@@ -39,6 +39,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const [seek, setSeek] = useState<Seek | null>(null);
   const [pause, setPause] = useState(0);
   const [marked, setMarked] = useState<Record<string, string>>({});
+  /** Melhor resultado guardado antes desta partida (o resultado novo chega pelo banco logo depois de salvo). */
+  const [prevBest, setPrevBest] = useState<{right: number; wrong: number} | undefined>(undefined);
   const now = useRef(0);
   const last = useRef(-1);
   /** Verso que o usuário mandou seguir pelo player sem responder: não pausa de novo. */
@@ -77,6 +79,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   function start() {
     localStorage.setItem(LEVEL_KEY, level); localStorage.setItem(MODE_KEY, mode);
     setStatus(blanks.map(v => v.map(() => 'pending' as Status)));
+    setPrevBest(text.music?.best?.[level]);
     setIndex(-1); setReached(-1); last.current = -1; released.current = -1; setWaiting(false); setMarked({}); setFlash('');
     setPhase('playing');
     setSeek(s => ({start: 0, end: null, loop: false, n: (s?.n ?? 0) + 1}));
@@ -254,7 +257,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
             <strong>{pct(totals.right, totals.wrong + totals.open)}% de acerto</strong>
             <span className="music-score"><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong + totals.open}</span></span>
           </div>
-          {best && <p className="muted">Melhor anterior neste nível: {pct(best.right, best.wrong)}%</p>}
+          {prevBest && <p className="muted">Melhor anterior neste nível: {pct(prevBest.right, prevBest.wrong)}%</p>}
           {misses.length > 0 ? (
             <>
               <div className="row deck-head">
