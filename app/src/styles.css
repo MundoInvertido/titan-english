@@ -504,7 +504,8 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 /* Music: palco de tela inteira durante a partida */
 .music-game.stage { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px max(16px, calc((100vw - 1000px) / 2)) 16px; overflow-y: auto; background: var(--bg); }
 .music-game.stage .music-hud { order: -1; }
-.music-game.stage > .video-box { flex: none; width: min(100%, max(240px, calc((100dvh - 560px) * 16 / 9))); margin: 0 auto; }
+.music-game.stage > .video-box { flex: 1 1 0; min-height: 170px; width: 100%; display: grid; place-items: center; container-type: size; }
+.music-game.stage > .video-box .video-frame { width: min(100cqw, 100cqh * 16 / 9); height: auto; }
 .music-game.stage .music-controls { margin-top: auto; }
 @media (max-height: 760px) { .music-game.stage .music-lyrics > .music-line.past:first-child, .music-game.stage .music-lyrics > .music-line.next:last-child { display: none; } }
 .music-game.stage .music-lyrics { margin: 0; }
@@ -521,10 +522,10 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .music-sync .music-ctl { height: 34px; padding: 0 12px; background: var(--surface-raised); }
 @media (max-width: 640px) {
   .music-game.stage { padding: 10px 12px 12px; gap: 10px; }
-  .music-game.stage > .video-box { width: 100%; }
   .music-ctl span { display: none; }
-  .music-ctl { width: 44px; padding: 0; justify-content: center; }
-  .music-controls { justify-content: space-between; }
+  .music-ctl { width: 40px; flex: none; padding: 0; justify-content: center; }
+  .music-controls { flex-wrap: nowrap; justify-content: space-between; gap: 2px; padding: 6px; }
+  .music-controls .grow { display: none; }
 }
 
 /* Music: gamificação */
