@@ -8,8 +8,12 @@ export const LEVELS = [
   {id: 'extreme', label: 'Extremo', wordRatio: 1},
 ];
 
-/** Folga (s) antes do verso seguinte para pausar, sem cortar a última sílaba demais. */
-export const PAUSE_LEAD = 0.15;
+/**
+ * Quanto (s) a música segue depois do início marcado do verso seguinte antes de pausar. O horário do LRC marca
+ * o começo da linha, mas quem canta costuma segurar a última palavra do verso anterior; parar antes cortava a
+ * palavra da lacuna.
+ */
+export const PAUSE_AFTER = 0.35;
 
 /** Gerador pseudoaleatório a partir de um texto (FNV-1a + mulberry32): mesma semente, mesma partida. */
 function rng(seed) {
@@ -94,21 +98,16 @@ export function verseAt(starts, sec) {
   return found;
 }
 
-/** Hora de pausar o verso `index`: chegou perto do início do seguinte (o último verso nunca pausa). */
-export function shouldPause(starts, index, sec) {
-  const next = starts[index + 1];
-  return next !== undefined && sec >= next - PAUSE_LEAD;
-}
-
 /**
- * O jogo deve parar e esperar a resposta do verso `prev`? Sim no fim natural dele (ou até 1 s depois de passar
- * para o seguinte, já que o relógio do player anda de 250 em 250 ms), se ainda tem lacuna e o usuário não mandou
- * seguir pelo próprio player (`released`).
+ * O que fazer com o verso `prev`, que ainda tem lacuna: 'go' segue normal; 'hold' mantém o verso na tela enquanto
+ * a música entra um pouco no seguinte (até PAUSE_AFTER); 'wait' pausa e espera a resposta (até 1 s depois, já que
+ * o relógio do player anda de 250 em 250 ms). Não pausa o verso que o usuário mandou seguir pelo player (`released`).
  */
 export function waitHere({starts, prev, cur, sec, prevPending, released}) {
-  if (!prevPending || prev < 0 || prev === released) return false;
-  if (cur === prev) return shouldPause(starts, cur, sec);
-  return cur === prev + 1 && sec - starts[cur] < 1;
+  if (!prevPending || prev < 0 || prev === released || cur !== prev + 1) return 'go';
+  const into = sec - starts[cur];
+  if (into < PAUSE_AFTER) return 'hold';
+  return into < PAUSE_AFTER + 1 ? 'wait' : 'go';
 }
 
 /** No modo Digitar, a resposta é conferida sozinha quando as letras digitadas chegam ao tamanho da palavra. */

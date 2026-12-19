@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseAt, shouldPause, waitHere, typedComplete} from '../src/domain/lyrics-game.mjs';
+import {LEVELS, wordsIn, buildBlanks, normalizeWord, isRight, choicesFor, verseAt, waitHere, PAUSE_AFTER, typedComplete} from '../src/domain/lyrics-game.mjs';
 
 const longVerse = i => `alpha${i} bravo${i} charlie${i} delta${i} echo${i}`;
 
@@ -75,23 +75,22 @@ test('verseAt acha o verso do segundo atual', () => {
   assert.equal(verseAt([2, 5, 9], 30), 2);
 });
 
-test('shouldPause no fim do verso, com folga', () => {
-  assert.equal(shouldPause([2, 5, 9], 0, 4.84), false);
-  assert.equal(shouldPause([2, 5, 9], 0, 4.86), true);
-  assert.equal(shouldPause([2, 5, 9], 2, 99), false);
-});
-
-test('waitHere pausa no fim do verso pendente, também logo depois de passar dele', () => {
+test('waitHere deixa o verso terminar: segura o verso até 0,35 s depois do início do seguinte e só então pausa', () => {
   const st = [2, 5, 9];
-  assert.equal(waitHere({starts: st, prev: 0, cur: 0, sec: 4.9, prevPending: true, released: -1}), true);
-  assert.equal(waitHere({starts: st, prev: 0, cur: 1, sec: 5.4, prevPending: true, released: -1}), true);
-  assert.equal(waitHere({starts: st, prev: 0, cur: 1, sec: 5.4, prevPending: false, released: -1}), false);
-  assert.equal(waitHere({starts: st, prev: 0, cur: 2, sec: 9.2, prevPending: true, released: -1}), false);
+  const at = (cur, sec, prevPending = true) => waitHere({starts: st, prev: 0, cur, sec, prevPending, released: -1});
+  assert.equal(PAUSE_AFTER, 0.35);
+  assert.equal(at(0, 4.9), 'go');
+  assert.equal(at(1, 5.2), 'hold');
+  assert.equal(at(1, 5.4), 'wait');
+  assert.equal(at(1, 6.3), 'wait');
+  assert.equal(at(1, 6.5), 'go');
+  assert.equal(at(1, 5.4, false), 'go');
+  assert.equal(at(2, 9.5), 'go');
 });
 
 test('waitHere não pausa de novo o verso que o usuário mandou seguir pelo player', () => {
-  assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 1, sec: 5.2, prevPending: true, released: 0}), false);
-  assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 0, sec: 4.9, prevPending: true, released: 0}), false);
+  assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 1, sec: 5.4, prevPending: true, released: 0}), 'go');
+  assert.equal(waitHere({starts: [2, 5, 9], prev: 0, cur: 1, sec: 5.2, prevPending: true, released: 0}), 'go');
 });
 
 test('typedComplete: confere sozinho quando as letras digitadas chegam ao tamanho da palavra', () => {

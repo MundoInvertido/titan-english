@@ -120,8 +120,10 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const cur = verseAt(st, sec);
     const prev = last.current;
     const prevPending = prev >= 0 && (bl[prev] ?? []).some((_, k) => ss[prev]?.[k] === 'pending');
-    // Fim natural do verso com lacuna (ou acabou de passar dele): pausa e espera a resposta.
-    if (waitHere({starts: st, prev, cur, sec, prevPending, released: released.current})) {
+    // Verso com lacuna: deixa a música entrar um pouco no seguinte (a última palavra costuma vazar), depois pausa.
+    const act = waitHere({starts: st, prev, cur, sec, prevPending, released: released.current});
+    if (act === 'hold') return;
+    if (act === 'wait') {
       setPause(n => n + 1);
       setWaiting(true);
       return;
@@ -251,12 +253,14 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     if (score.points > prevTop && prevTop > 0) play('record');
   }
 
-  // Teclas 1–4 escolhem a opção (fora de campos de texto).
+  // Teclas 1–4 escolhem a opção e R repete o verso (fora de campos de texto).
   const choices = useMemo(() => (active ? choicesFor(active.word, allWords, `${text.id}|${active.para}|${active.start}`) : []), [active, allWords, text.id]);
   useEffect(() => {
-    if (phase !== 'playing' || mode !== 'choice') return;
+    if (phase !== 'playing') return;
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea')) return;
+      if ((e.target as HTMLElement).closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'r' || e.key === 'R') { if (!overlay) { e.preventDefault(); repeatVerse(); } return; }
+      if (mode !== 'choice') return;
       const n = Number(e.key);
       if (n >= 1 && n <= choices.length && !overlay) { e.preventDefault(); answer(choices[n - 1]); }
     };
@@ -362,6 +366,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
             </div>
             <div className="music-bar">
               <span className="muted">{index < 0 ? 'A música vai começar…' : `Verso ${index + 1} de ${verses.length}`}{waiting ? ' · esperando sua resposta' : ''}</span>
+            {waiting && <span className="music-hint">Não ouviu? {mode === 'choice' ? <><kbd>R</kbd> repete o verso</> : <>Repetir verso, na barra</>}</span>}
               <span className="music-score" aria-live="polite"><span className="muted">Lacunas {totalBlanks}</span><span className="ok">✓ {totals.right}</span><span className="bad">✗ {totals.wrong}</span></span>
             </div>
             <div className="music-progress" role="progressbar" aria-label="Progresso da música" aria-valuemin={0} aria-valuemax={verses.length} aria-valuenow={index + 1}>

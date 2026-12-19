@@ -566,3 +566,5 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 @media (max-width: 640px) { .music-stats { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .music-combo, .music-toast, .music-grade, .music-stars .on, .music-confetti i, .music-choice:disabled, .music-line.current .music-blank.right, .music-line.current .music-blank.late { animation: none; } }
 .music-over .row { justify-content: center; }
+.music-hint { font-size: .82rem; color: var(--muted); }
+.music-hint kbd { padding: 1px 6px; border-radius: 6px; background: var(--surface-raised); font: inherit; font-weight: 700; color: var(--text); }
