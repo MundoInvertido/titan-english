@@ -398,6 +398,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .lib-body { grid-template-columns: minmax(0, 1fr); }
   .lib-body.has-panel { grid-template-columns: minmax(0, 1fr) 320px; }
   .lib-panel:not(.open) { display: none; }
+  .lib-body.has-panel .lib-col-deck { display: none; }
   .lib-groups { display: none; grid-column: 1 / -1; padding: 12px; background: var(--surface-raised); border-radius: var(--radius); }
   .lib-groups.open { display: block; }
   .lib-groups-toggle { display: inline-flex; flex: none; max-width: 40%; }
