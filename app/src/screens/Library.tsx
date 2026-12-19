@@ -151,7 +151,7 @@ export function Library({cards, decks, providers}: {cards: Card[]; decks: Deck[]
         </p>
       )}
 
-      <div className="lib-body">
+      <div className={'lib-body' + (panelOpen ? ' has-panel' : '')}>
         <nav className={'lib-groups' + (groupsOpen ? ' open' : '')} aria-label="Grupos">
           <Groups group={group} counts={counts} tree={tree} onPick={pick} />
         </nav>
