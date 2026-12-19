@@ -10,3 +10,5 @@ spike/
 # Regras com o e-mail do dono; o modelo app/firestore.rules.template é o que fica no repositório.
 app/firestore.rules
 .firebase/
+# Esboços do brainstorming (visual companion).
+.superpowers/

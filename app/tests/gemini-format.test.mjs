@@ -44,7 +44,7 @@ test('buildTranslationPrompt pede pronúncia e IPA', () => {
   assert.ok(p.includes('pronunciation') && p.includes('ipa'));
 });
 
-import {buildTipsPrompt, parseTips, cleanNotes, cleanPron, buildPronunciationPrompt, parsePronunciation, buildGeneratePrompt, parseGenerate} from '../src/domain/gemini-format.mjs';
+import {cleanIpa, buildTipsPrompt, parseTips, cleanNotes, cleanPron, buildPronunciationPrompt, parsePronunciation, buildGeneratePrompt, parseGenerate} from '../src/domain/gemini-format.mjs';
 
 test('parsePronunciation exige ao menos um campo e corta o excesso', () => {
   assert.deepEqual(parsePronunciation(JSON.stringify({pronunciation: 'ráuf', ipa: '/rʌf/'})), {pronunciation: 'ráuf', ipa: '/rʌf/'});
@@ -138,4 +138,14 @@ test('parseTips exige dicas e limpa a pronúncia', () => {
   assert.equal(parseTips(JSON.stringify({notes: '', pron: 'x'})), null);
   assert.equal(parseTips('nada'), null);
   assert.equal(parseTips(JSON.stringify({notes: 'a', pron: 'ʃi'})).pron, '');
+});
+
+test('cleanIpa descarta IPA da tradução em português', () => {
+  assert.equal(cleanIpa('/ˈɛsɐ aˈfiʁmaˌsɐ̃w̃/'), '');
+  assert.equal(cleanIpa('/ðɪs ˈsteɪtmənt/'), '/ðɪs ˈsteɪtmənt/');
+});
+
+test('parseGenerate descarta IPA em português', () => {
+  const out = parseGenerate(JSON.stringify({items: [{pt: 'Essa **afirmação**.', ipa: '/ˈɛsɐ aˈfiʁmaˌsɐ̃w̃/'}]}), 1);
+  assert.equal(out.items[0].ipa, '');
 });

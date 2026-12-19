@@ -9,8 +9,8 @@ export function buildTranslationPrompt(expression, context) {
     `Expressão grifada: "${expression}"`,
     `Frase onde ela apareceu: "${context}"`,
     'Traduza a expressão para o português do Brasil NO SENTIDO que ela tem nessa frase (curta, como em um dicionário).',
-    `Dê ${MAX_EXAMPLES} exemplos curtos em inglês usando a mesma expressão, cada um com tradução em português da frase inteira, ${MARK}, o IPA da FRASE INTEIRA e ${PRON_RULE}.`,
-    `Escreva também a pronúncia da expressão (${PRON_RULE.replace('FRASE INTEIRA', 'EXPRESSÃO')}) e o IPA entre barras.`,
+    `Dê ${MAX_EXAMPLES} exemplos curtos em inglês usando a mesma expressão, cada um com tradução em português da frase inteira, ${MARK}, o IPA da FRASE INTEIRA EM INGLÊS (nunca da tradução) e ${PRON_RULE}.`,
+    `Escreva também a pronúncia da expressão (${PRON_RULE.replace('FRASE INTEIRA', 'EXPRESSÃO')}) e o IPA da expressão em inglês entre barras.`,
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
     '{"translation": "...", "pronunciation": "...", "ipa": "...", "examples": [{"en": "...", "pt": "...", "ipa": "...", "pron": "..."}]}'
   ].join('\n');
@@ -25,6 +25,12 @@ export function cleanPron(value) {
 }
 
 const clip = value => (typeof value === 'string' ? value.trim().slice(0, MAX_FIELD) : '');
+
+/** IPA do inglês; com sons que só existem no português (ɐ, ʁ, vogal nasal, ɲ, ʎ) é IPA da tradução e vira vazio. */
+export function cleanIpa(value) {
+  const v = clip(value);
+  return /[ɐʁ\u0303ɲʎ]/.test(v) ? '' : v;
+}
 
 const MAX_NOTES = 600;
 const NOTES_RULE = 'dicas de pronúncia em português (de 1 a 3 linhas curtas, separadas por \\n) sobre os sons dessa frase que mais confundem um brasileiro, no formato "palavra" soa como _pronúncia_ seguido de uma explicação curta, com a pronúncia entre _ _ usando só letras e acentos do português (por exemplo: "dessert" tem o "de" como em "di", e "sert" soa como _zârt_.)';
@@ -45,10 +51,10 @@ export function parseTranslation(text) {
   const translation = clip(data.translation);
   if (!translation || !Array.isArray(data.examples)) return null;
   const examples = data.examples
-    .map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: cleanPron(e?.pron), ipa: clip(e?.ipa)}))
+    .map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: cleanPron(e?.pron), ipa: cleanIpa(e?.ipa)}))
     .filter(e => e.en && e.pt)
     .slice(0, MAX_EXAMPLES);
-  return examples.length ? {translation, examples, pronunciation: cleanPron(data.pronunciation), ipa: clip(data.ipa)} : null;
+  return examples.length ? {translation, examples, pronunciation: cleanPron(data.pronunciation), ipa: cleanIpa(data.ipa)} : null;
 }
 
 const MORE_MAX = 5;
@@ -63,7 +69,7 @@ export function buildPronunciationPrompt(expression) {
   return [
     'Você ajuda um brasileiro a estudar inglês.',
     `Expressão: "${expression}"`,
-    `Escreva ${PRON_RULE.replace('FRASE INTEIRA', 'EXPRESSÃO')}, e o IPA entre barras.`,
+    `Escreva ${PRON_RULE.replace('FRASE INTEIRA', 'EXPRESSÃO')}, e o IPA da expressão em inglês entre barras.`,
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
     '{"pronunciation": "...", "ipa": "..."}'
   ].join('\n');
@@ -73,7 +79,7 @@ export function parsePronunciation(text) {
   const data = readJson(text);
   if (!data) return null;
   const pronunciation = cleanPron(data.pronunciation);
-  const ipa = clip(data.ipa);
+  const ipa = cleanIpa(data.ipa);
   return pronunciation || ipa ? {pronunciation, ipa} : null;
 }
 
@@ -85,8 +91,8 @@ export function buildGeneratePrompt(expression, context, sentences, newCount) {
     'Você ajuda um brasileiro a estudar inglês.',
     `Expressão estudada: "${expression}"`,
     `Frase de origem: "${String(context ?? '').slice(0, 600)}"`,
-    sentences.length ? `Para cada frase abaixo, na mesma ordem, dê em "items": a tradução da frase inteira em português do Brasil, ${MARK}; o IPA da FRASE INTEIRA; ${PRON_RULE}; e, em "notes", ${NOTES_RULE}.\n${sentences.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
-    n ? `Escreva também, em "examples", ${n} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil da frase inteira, ${MARK}, o IPA da FRASE INTEIRA, ${PRON_RULE} e, em "notes", ${NOTES_RULE}.` : '',
+    sentences.length ? `Para cada frase abaixo, na mesma ordem, dê em "items": a tradução da frase inteira em português do Brasil, ${MARK}; o IPA da FRASE INTEIRA EM INGLÊS (nunca da tradução); ${PRON_RULE}; e, em "notes", ${NOTES_RULE}.\n${sentences.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
+    n ? `Escreva também, em "examples", ${n} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil da frase inteira, ${MARK}, o IPA da FRASE INTEIRA EM INGLÊS (nunca da tradução), ${PRON_RULE} e, em "notes", ${NOTES_RULE}.` : '',
     n && sentences.length ? 'Não repita as frases acima.' : '',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
     `{${format}}`
@@ -98,9 +104,9 @@ export function parseGenerate(text, count) {
   const data = readJson(text);
   if (!data) return null;
   const rawItems = Array.isArray(data.items) ? data.items : [];
-  const items = Array.from({length: count}, (_, i) => ({pt: clip(rawItems[i]?.pt), pron: cleanPron(rawItems[i]?.pron), ipa: clip(rawItems[i]?.ipa), notes: cleanNotes(rawItems[i]?.notes)}));
+  const items = Array.from({length: count}, (_, i) => ({pt: clip(rawItems[i]?.pt), pron: cleanPron(rawItems[i]?.pron), ipa: cleanIpa(rawItems[i]?.ipa), notes: cleanNotes(rawItems[i]?.notes)}));
   const examples = (Array.isArray(data.examples) ? data.examples : [])
-    .map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: cleanPron(e?.pron), ipa: clip(e?.ipa), notes: cleanNotes(e?.notes)}))
+    .map(e => ({en: clip(e?.en), pt: clip(e?.pt), pron: cleanPron(e?.pron), ipa: cleanIpa(e?.ipa), notes: cleanNotes(e?.notes)}))
     .filter(e => e.en && e.pt).slice(0, MORE_MAX);
   const useful = items.some(i => i.pt || i.pron || i.ipa || i.notes) || examples.length;
   return useful ? {items, examples} : null;
@@ -114,7 +120,7 @@ export function buildTipsPrompt(front, back) {
     `Frase em inglês: "${en}"`,
     back ? `Tradução: "${String(back).replace(/\*\*/g, '').slice(0, 600)}"` : '',
     `Escreva, em "notes", ${NOTES_RULE}.`,
-    `Escreva também, em "pron", ${PRON_RULE}; e, em "ipa", o IPA da FRASE INTEIRA entre barras.`,
+    `Escreva também, em "pron", ${PRON_RULE}; e, em "ipa", o IPA da FRASE INTEIRA EM INGLÊS (nunca da tradução) entre barras.`,
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
     '{"notes": "...", "pron": "...", "ipa": "..."}'
   ].filter(Boolean).join('\n');
@@ -124,5 +130,5 @@ export function buildTipsPrompt(front, back) {
 export function parseTips(text) {
   const data = readJson(text);
   const notes = cleanNotes(data?.notes);
-  return notes ? {notes, pron: cleanPron(data.pron), ipa: clip(data.ipa)} : null;
+  return notes ? {notes, pron: cleanPron(data.pron), ipa: cleanIpa(data.ipa)} : null;
 }
