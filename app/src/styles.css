@@ -504,7 +504,9 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 /* Music: palco de tela inteira durante a partida */
 .music-game.stage { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px max(16px, calc((100vw - 1000px) / 2)) 16px; overflow-y: auto; background: var(--bg); }
 .music-game.stage .music-hud { order: -1; }
-.music-game.stage > .video-box { flex: none; width: min(100%, max(300px, calc((100dvh - 440px) * 16 / 9))); margin: 0 auto; }
+.music-game.stage > .video-box { flex: none; width: min(100%, max(240px, calc((100dvh - 560px) * 16 / 9))); margin: 0 auto; }
+.music-game.stage .music-controls { margin-top: auto; }
+@media (max-height: 760px) { .music-game.stage .music-lyrics > .music-line.past:first-child, .music-game.stage .music-lyrics > .music-line.next:last-child { display: none; } }
 .music-game.stage .music-lyrics { margin: 0; }
 .music-game.stage .music-over { position: fixed; border-radius: 0; }
 .music-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 999px; background: var(--card); }
