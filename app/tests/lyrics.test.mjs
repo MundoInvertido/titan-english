@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseLrc, plainToLines, isLrc, cleanVideoTitle, rankResults, matchByDuration, MATCH_TOLERANCE, lyricsToPart, shiftTimes} from '../src/domain/lyrics.mjs';
+import {parseLrc, plainToLines, isLrc, cleanVideoTitle, rankResults, matchByDuration, MATCH_TOLERANCE, captionsToLrc, lyricsToPart, shiftTimes} from '../src/domain/lyrics.mjs';
 
 test('parseLrc ignora metadados e linhas vazias', () => {
   assert.deepEqual(parseLrc('[ar:X]\n[00:01.50] Hello\n[00:03.00]\n[00:04.00] ♪\n[00:05.25]World'),
@@ -54,6 +54,17 @@ test('matchByDuration sugere o primeiro com tempo dentro da tolerância; senão 
   assert.equal(matchByDuration(list, 280), null);
   assert.equal(matchByDuration([{id: 2, syncedLyrics: null, duration: 273}], 273), null);
   assert.equal(matchByDuration(list, null), null);
+});
+
+test('captionsToLrc: legenda do vídeo vira LRC, limpando marcas de música e linhas vazias', () => {
+  const lrc = captionsToLrc([
+    {start: 2, text: '[Music]'},
+    {start: 9.24, text: '♪ You were the Word  at the beginning ♪'},
+    {start: 75.5, text: 'So Jesus You brought\nheaven down'},
+    {start: 80, text: '(Instrumental)'},
+  ]);
+  assert.equal(lrc, '[00:09.24] You were the Word at the beginning\n[01:15.50] So Jesus You brought heaven down');
+  assert.deepEqual(parseLrc(lrc).map(l => l.start), [9.24, 75.5]);
 });
 
 test('lyricsToPart com tempos reparte as frases do verso', () => {

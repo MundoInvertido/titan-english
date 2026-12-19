@@ -1,11 +1,11 @@
 import {useRef, useState} from 'react';
-import {Check, Search} from 'lucide-react';
+import {Captions as CaptionsIcon, Check, Search} from 'lucide-react';
 import {searchLyrics, type LrclibItem} from '../data/lrclib';
 import {createMusic} from '../data/music';
-import {videoTitle} from '../data/videos';
+import {fetchCaptions, videoTitle} from '../data/videos';
 import {videoDuration} from '../data/youtube-player';
 import {youtubeId} from '../domain/captions.mjs';
-import {cleanVideoTitle, matchByDuration} from '../domain/lyrics.mjs';
+import {captionsToLrc, cleanVideoTitle, matchByDuration, parseLrc} from '../domain/lyrics.mjs';
 
 const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 /** Diferença da letra para o vídeo: "igual", "+4 s", "−12 s". */
@@ -23,6 +23,8 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
   const [step, setStep] = useState('');
   const [error, setError] = useState('');
   const [duration, setDuration] = useState<number | null>(null);
+  /** Letra (LRC) tirada da legenda manual em inglês do próprio vídeo: a sincronia exata do clipe. */
+  const [captionLrc, setCaptionLrc] = useState('');
   /** Duração do vídeo por id, lida uma vez (o player escondido leva alguns segundos). */
   const durations = useRef(new Map<string, Promise<number | null>>());
   const busy = Boolean(step);
@@ -40,6 +42,9 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
     let text = query.trim();
     const vid = youtubeId(link)!;
     const lengthP = durationOf(vid);
+    const captionsP = fetchCaptions(vid)
+      .then(c => (c.kind === 'manual' ? captionsToLrc(c.lines) : ''))
+      .catch(() => '');
     try {
       if (!text) {
         setStep('Lendo o título do vídeo…');
@@ -47,9 +52,10 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
         setQ(text);
         if (!text) { setError('Não consegui ler o título do vídeo. Escreva artista e música na busca.'); return; }
       }
-      setStep('Buscando a letra e medindo o vídeo…');
-      const [secs, found] = await Promise.all([lengthP, searchLyrics(text)]);
+      setStep('Buscando a letra, a legenda e a duração do vídeo…');
+      const [secs, found, lrc] = await Promise.all([lengthP, searchLyrics(text), captionsP]);
       setDuration(secs);
+      setCaptionLrc(parseLrc(lrc).length >= 4 ? lrc : '');
       setResults(secs ? await searchLyrics(text, secs) : found);
     } catch (e) { setError((e as Error).message); }
     finally { setStep(''); }
@@ -70,6 +76,14 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
       lrclibId: r.id, lyrics: r.syncedLyrics || r.plainLyrics || '', kind: 'lrclib'});
   }
 
+  function pickCaptions() {
+    const id = youtubeId(link);
+    if (!id) { setError('Link do YouTube inválido.'); return; }
+    // O título do vídeo vem como "Artista - Música" ou "Música - Artista": fica como está, sem adivinhar o artista.
+    const name = (q.trim() || 'Música').replace(/\s+-\s+/g, ' – ');
+    void create({title: name, videoId: id, artist: '', track: name, lyrics: captionLrc, kind: 'captions'});
+  }
+
   function savePasted() {
     const id = youtubeId(link);
     if (!id) { setError('Link do YouTube inválido.'); return; }
@@ -81,7 +95,7 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
   return (
     <div className="new-text">
       <label>Link do YouTube
-        <input value={link} onChange={e => { setLink(e.target.value); setResults(null); setQ(''); setDuration(null); }}
+        <input value={link} onChange={e => { setLink(e.target.value); setResults(null); setQ(''); setDuration(null); setCaptionLrc(''); }}
           onBlur={() => { if (youtubeId(link) && !q && !results && !pasting) void search(''); }}
           placeholder="https://www.youtube.com/watch?v=…" inputMode="url" />
       </label>
@@ -96,13 +110,23 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
       )}
 
       {!pasting && results && !results.length && <p className="muted">Nenhuma letra encontrada. Mude a busca ou cole a letra.</p>}
+      {!pasting && captionLrc && (
+        <div className="music-suggested">
+          <span className="tag tag-ok"><CaptionsIcon size={14} aria-hidden="true" />Legenda do próprio vídeo</span>
+          <strong>Sincronia exata com este clipe</strong>
+          <span className="muted">O vídeo tem legenda em inglês feita à mão: a letra vem dela, com os tempos do próprio clipe ({parseLrc(captionLrc).length} versos). Funciona mesmo quando a versão do clipe é diferente da do álbum.</span>
+          <div className="row">
+            <button className="btn primary" disabled={busy} onClick={pickCaptions}>Usar a legenda do vídeo</button>
+          </div>
+        </div>
+      )}
       {!pasting && suggested && (
         <div className="music-suggested">
-          <span className="tag tag-ok"><Check size={14} aria-hidden="true" />Combina com o vídeo</span>
+          <span className="tag tag-ok"><Check size={14} aria-hidden="true" />{captionLrc ? 'Ou: letra do LRCLIB com a mesma duração' : 'Combina com o vídeo'}</span>
           <strong>{suggested.artistName} – {suggested.trackName}</strong>
           <span className="muted">Vídeo {mmss(duration!)} · letra {mmss(suggested.duration)}, com tempo. Se a letra ficar adiantada ou atrasada, ajuste em Sincronia durante o jogo.</span>
           <div className="row">
-            <button className="btn primary" disabled={busy} onClick={() => pick(suggested)}>Usar esta letra</button>
+            <button className={'btn' + (captionLrc ? '' : ' primary')} disabled={busy} onClick={() => pick(suggested)}>Usar esta letra</button>
           </div>
         </div>
       )}

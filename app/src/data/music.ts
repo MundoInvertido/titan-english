@@ -7,7 +7,7 @@ import {isLrc, lyricsToPart, parseLrc, plainToLines} from '../domain/lyrics.mjs'
 export interface NewMusic {
   title: string; videoId: string; artist: string; track: string; lrclibId?: number;
   /** LRC (com tempos) ou letra simples. */
-  lyrics: string; kind: 'lrclib' | 'pasted';
+  lyrics: string; kind: 'lrclib' | 'pasted' | 'captions';
 }
 
 /** Cria o baralho e a música (um texto com vídeo e `music`, parte única: um verso por parágrafo). Devolve o id. */

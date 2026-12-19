@@ -98,3 +98,20 @@ export function shiftTimes(times, offset) {
   if (!offset) return times;
   return times.map(part => (part ? part.map(p => (p ? {...p, t: p.t.map(x => x + offset)} : p)) : part));
 }
+
+/**
+ * Legenda do próprio vídeo → LRC (a sincronia exata do clipe). Tira marcas como [Music], (Instrumental) e ♪,
+ * junta quebras de linha e descarta linhas vazias.
+ * @param {{start: number, text: string}[]} lines
+ */
+export function captionsToLrc(lines) {
+  const stamp = s => {
+    const cs = Math.round(s * 100);
+    return `[${String(Math.floor(cs / 6000)).padStart(2, '0')}:${String(Math.floor(cs / 100) % 60).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}]`;
+  };
+  return (lines || [])
+    .map(l => ({start: l.start, text: String(l.text ?? '').replace(/\[[^\]]*\]|\([^)]*\)|[♪♫]/g, ' ').replace(/\s+/g, ' ').trim()}))
+    .filter(l => l.text && Number.isFinite(l.start))
+    .map(l => `${stamp(l.start)} ${l.text}`)
+    .join('\n');
+}
