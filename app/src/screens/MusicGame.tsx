@@ -69,6 +69,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   /** Verso que o usuário mandou seguir pelo player sem responder: não pausa de novo. */
   const released = useRef(-1);
   const offsetTimer = useRef(0);
+  /** Ao repetir o verso i, a música volta um pouco antes dele: até chegar em i, nada muda na tela nem pausa. */
+  const floor = useRef(-1);
   /** O próprio jogo mandou tocar (resposta dada): não é o usuário seguindo pelo player. */
   const resuming = useRef(false);
   const flashTimer = useRef(0);
@@ -106,7 +108,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     scoreRef.current = newScore(); setScore(scoreRef.current); setToast(null); setXpBefore(null); setTried([]); setGain(null); setOverSeen(false); setPrevTop(text.music?.top?.[level] ?? 0);
     setStatus(blanks.map(v => v.map(() => 'pending' as Status)));
     setPrevBest(text.music?.best?.[level]);
-    setIndex(-1); setReached(-1); last.current = -1; released.current = -1; setWaiting(false); setMarked({}); setFlash('');
+    setIndex(-1); setReached(-1); last.current = -1; released.current = -1; floor.current = -1; setWaiting(false); setMarked({}); setFlash('');
     setPhase('playing');
     setSyncOpen(false);
     if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -118,6 +120,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const {phase: ph, starts: st, waiting: w, blanks: bl, status: ss} = live.current;
     if (ph !== 'playing' || w) return;
     const cur = verseAt(st, sec);
+    if (cur < floor.current) return;
+    floor.current = -1;
     const prev = last.current;
     const prevPending = prev >= 0 && (bl[prev] ?? []).some((_, k) => ss[prev]?.[k] === 'pending');
     // Verso com lacuna: deixa a música entrar um pouco no seguinte (a última palavra costuma vazar), depois pausa.
@@ -230,6 +234,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     const i = Math.max(0, index);
     setWaiting(false);
     last.current = i;
+    floor.current = i;
     released.current = -1;
     setSeek(s => ({start: Math.max(0, (starts[i] ?? 0) - 0.3), end: null, loop: false, n: (s?.n ?? 0) + 1}));
   }
