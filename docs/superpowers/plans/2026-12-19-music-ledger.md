@@ -1,0 +1,21 @@
+# Music — ledger (19/12/2026)
+
+- Ruling: execução sem subagentes (regra do usuário no HANDOFF) — revisão final será self-review — custo: menos olhos frescos.
+- Ruling: trabalho numa worktree (D:/Sites_titan/Titan_english-music, branch music) — outra conversa usa a pasta principal no main — custo: nenhum
+- Task 1: complete (commits a37c6b8..6b8fc39, tests: npm test → exit 0 — ℹ duration_ms 3900.7122 (log: task-1-tests.log))
+- Task 2: complete (commits 6b8fc39..78db056, tests: npm test → exit 0 — ℹ duration_ms 3840.2678 (log: task-2-tests.log))
+- Task 3: Ruling: LrclibItem tipado em data/lrclib.ts (o plano o cita na Task 1 só como forma) — tipo TS mora com quem chama a API — custo: nenhum
+- Task 3: complete (commits 78db056..0e86b7a, tests: npm test → exit 0 — ℹ duration_ms 3842.464 (log: task-3-tests.log))
+- Task 4: Ruling: aba da música lida de location.hash (/estudar no fim) em main.tsx, sem mexer em parseRoute — não quebra rotas atuais — custo: nenhum
+- Task 4: Ruling: CSS do jogo (Task 5) já entrou neste commit — um bloco só de estilos do Music — custo: nenhum
+- Task 4: Ruling: verificação na prévia feita numa página temporária sem login (preview.html, não commitada) — login Google é do usuário — custo: criação real no Firestore fica para a verificação final com login
+- Task 4: Ruling: adicionada config titan-english-music (porta 5175) em Titan_english/.claude/launch.json (arquivo versionado da pasta principal) — preview_start só lê dali — custo: reverter antes de terminar
+- Task 4: complete (commits 0e86b7a..9725460, tests: npm test → exit 0 — ℹ duration_ms 4643.3604 (log: task-4-tests.log))
+- Task 5: Ruling: lacunas de versos ainda não tocados não contam no resultado; pendentes em versos já tocados (pulados arrastando o vídeo) contam como erro — testado na prévia: Terminar no verso 1 mostrava a música inteira como erro — custo: nenhum
+- Task 5: Ruling: MusicGame ganhou prop opcional load (padrão loadPartsWithTimes), como o Reader, para prévia sem login — custo: nenhum
+- Task 5: Ruling: pausa também quando o relógio de 250 ms já passou para o verso seguinte há menos de 1 s — o intervalo do player pode pular a folga de 0,15 s — custo: arrastar o vídeo exatamente para o começo do verso seguinte pode pausar no anterior
+- Task 5: Ruling: styles.css já tinha os estilos do jogo (Task 4); não mexido aqui — custo: nenhum
+- Task 5: complete (commits 9725460..49c3385, tests: npm test → exit 0 — ℹ duration_ms 6337.4204 (log: task-5-tests.log))
+- Final: revisão própria (sem subagente, regra do usuário). Corrigido: play no player com o jogo esperando travava o verso — testes waitHere RED→GREEN, suíte 250/250.
+- Final: minor (deferred): legendas do YouTube ligadas no player mostram a resposta; a IFrame API só força ligar (cc_load_policy=1), não desligar.
+- Final: minor (deferred): resultados repetidos do LRCLIB (mesma faixa várias vezes) aparecem todos na lista.
