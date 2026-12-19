@@ -66,6 +66,9 @@ export function SettingsScreen({user, settings, cards}: {user: User; settings: S
         </select>
       </label>
       <label className="row muted" style={{gap: 6}}>
+        <input type="checkbox" checked={settings.autoPlay} onChange={e => saveSettings({autoPlay: e.target.checked})} /> Tocar o áudio sozinho ao abrir cada card
+      </label>
+      <label className="row muted" style={{gap: 6}}>
         <input type="checkbox" checked={settings.speechCheer} onChange={e => saveSettings({speechCheer: e.target.checked})} /> Som e vibração ao acertar a fala (90% ou mais)
       </label>
       <div className="stat"><span>Voz do Gemini hoje</span><span>{voice} de 10</span></div>

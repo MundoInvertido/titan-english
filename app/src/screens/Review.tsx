@@ -1,6 +1,6 @@
 import {withSlashes} from '../domain/prepare.mjs';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
-import {answerCard, loadAudio, prefetchAudio, saveCardText, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
+import {answerCard, prefetchAudio, saveCardText, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
 import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
@@ -9,6 +9,8 @@ import {Speak} from './Speak';
 import {Lightbulb, Sparkles, Video} from 'lucide-react';
 import {VideoPlayer} from './VideoPlayer';
 import {tipsWithLlm} from '../data/llm';
+import {cardAudio} from '../data/card-audio';
+import {CardPlayer} from './CardPlayer';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
 
@@ -62,24 +64,6 @@ function CardTips({card, providers}: {card: Card; providers: ProvidersDoc}) {
   );
 }
 
-const plain = (text: string) => text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
-
-let current: HTMLAudioElement | null = null;
-export async function playCard(card: Card, rate = 1): Promise<void> {
-  current?.pause();
-  speechSynthesis.cancel();
-  if (card.audio) {
-    const mp3 = await loadAudio(card.id).catch(() => null);
-    if (mp3) { current = new Audio(`data:audio/mpeg;base64,${mp3}`); current.playbackRate = rate < 1 ? 0.7 : 1; await current.play().catch(() => speak(card, rate)); return; }
-  }
-  speak(card, rate);
-}
-function speak(card: Card, rate = 1) {
-  const u = new SpeechSynthesisUtterance(plain(card.front));
-  u.lang = 'en-US'; u.rate = rate < 1 ? 0.6 : 0.9;
-  speechSynthesis.speak(u);
-}
-
 export function Review({cards, reviews, settings, decks, deckId, providers}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null; providers: ProvidersDoc}) {
   const deckTitle = deckId === null ? 'Todos os baralhos' : deckId === NO_DECK ? NO_DECK_TITLE : decks.find(d => d.id === deckId && !d.deleted)?.title;
   const [now, setNow] = useState(Date.now());
@@ -97,7 +81,9 @@ export function Review({cards, reviews, settings, decks, deckId, providers}: {ca
   useEffect(() => { if (nextAudioIds) void prefetchAudio(nextAudioIds.split(',')); }, [nextAudioIds]);
 
   useEffect(() => { if (card && card.id !== shownId) { setShownId(card.id); setRevealed(false); } }, [card, shownId]);
-  useEffect(() => { if (card && settings.onlyListen && !revealed) playCard(card); }, [card?.id, settings.onlyListen]); // eslint-disable-line
+  // Toca sozinho ao abrir o card (Ajustes desliga); no Só ouvir, sempre. Ao sair da Revisão, para.
+  useEffect(() => { if (card && (settings.autoPlay || settings.onlyListen) && !revealed) void cardAudio.play(card); }, [card?.id, settings.onlyListen]); // eslint-disable-line
+  useEffect(() => () => cardAudio.stop(), []);
 
   const previews: Preview[] = useMemo(() => (card ? reviewPreviews(card, options, now) as unknown as Preview[] : []), [card, options, now]);
 
@@ -143,7 +129,8 @@ export function Review({cards, reviews, settings, decks, deckId, providers}: {ca
       {settings.onlyListen && !revealed
         ? <p className="muted">Ouça e tente entender a frase.</p>
         : <p className="en"><Marked text={card.front} /></p>}
-      <Speak key={card.id} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} onPlayCard={rate => playCard(card, rate)} cheer={settings.speechCheer} />
+      <CardPlayer card={card} title={settings.onlyListen && !revealed ? 'Ouça a frase' : deckTitle ?? 'Frase do card'} />
+      <Speak key={card.id} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} cheer={settings.speechCheer} />
 
       {!revealed ? (
         <div style={{marginTop: 32}}><button className="btn primary" onClick={() => setRevealed(true)}>Mostrar resposta</button></div>

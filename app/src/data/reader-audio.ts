@@ -2,6 +2,7 @@
 import {audioKey, nextPos} from '../domain/sentences.mjs';
 import {synthesize, voiceConfig, type VoiceConfig} from './voice';
 import type {ProvidersDoc} from './providers';
+import {browserSay, stopBrowserVoice} from './browser-voice';
 
 export interface Pos {part: number; para: number; sent: number}
 export type PlayerState = 'playing' | 'paused' | 'stopped';
@@ -96,7 +97,7 @@ export class ReaderPlayer {
     if (this.state !== 'playing') return;
     this.setState('paused');
     if (this.audio) this.audio.pause();
-    else { this.gen++; speechSynthesis.cancel(); } // pause() do navegador falha no Android: recomeça a frase ao continuar.
+    else { this.gen++; stopBrowserVoice(); } // pause() do navegador falha no Android: recomeça a frase ao continuar.
   }
 
   resume() {
@@ -118,7 +119,7 @@ export class ReaderPlayer {
 
   private silence() {
     if (this.audio) { this.audio.onended = null; this.audio.pause(); this.audio = null; }
-    speechSynthesis.cancel();
+    stopBrowserVoice();
   }
 
   private next(pos: Pos, gen: number) {
@@ -152,12 +153,14 @@ export class ReaderPlayer {
         this.o.onNotice(`Voz da OpenAI indisponível: ${(e as Error).message} Seguindo com a voz do navegador.`);
       }
     }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
-    u.rate = this.rate;
-    u.onend = () => this.next(pos, gen);
-    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') this.next(pos, gen); };
-    speechSynthesis.speak(u);
+    browserSay(text, {
+      rate: this.rate,
+      onEnd: () => this.next(pos, gen),
+      onError: err => {
+        if (err === 'not-allowed' || err === 'unsupported') { this.o.onNotice('O navegador não deixou a voz falar. Toque em Ouvir de novo.'); this.stop(); }
+        else this.next(pos, gen);
+      }
+    });
   }
 
   /** Áudio da frase: do aparelho, ou gerado pela OpenAI e guardado. Pedidos iguais em andamento são reaproveitados. */

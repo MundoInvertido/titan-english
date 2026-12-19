@@ -222,6 +222,12 @@ progress { width: 100%; accent-color: var(--accent); }
   .listen-now .icon { width: 34px; height: 34px; }
   .listen-now .listen-play { width: 42px; height: 42px; margin: 0 2px; }
 }
+/* Player do card na Revisão: o mesmo visual do Ouvir do Estudar, sem ficar preso no rodapé. */
+.card-player { display: grid; gap: 8px; max-width: 520px; margin: 4px 0 16px; }
+.card-player .listen-now { background: var(--card); border: 1px solid var(--line); }
+.card-player-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.card-player-foot .listen-rates { width: fit-content; }
+.card-player-foot .error { margin: 0; font-size: .88rem; }
 ::highlight(speaking) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
 mark.hl { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; cursor: pointer; }
 mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }

@@ -5,6 +5,8 @@ import {bestAlternative, nearlyPerfect, normalizeWords, scoreBand} from '../doma
 import {chunks, findLinks} from '../domain/linking.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import type {Card} from '../data/cards';
+import {cardAudio} from '../data/card-audio';
+import {browserSay} from '../data/browser-voice';
 
 type Status = 'ok' | 'near' | 'miss';
 interface Word {word: string; ok: boolean; status: Status; heard: string}
@@ -67,10 +69,8 @@ function cheer() {
 }
 
 function sayWord(text: string, rate: number) {
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/[^\p{L}\p{N}'’\s-]/gu, '').trim());
-  u.lang = 'en-US'; u.rate = rate;
-  speechSynthesis.speak(u);
+  cardAudio.stop();
+  browserSay(text.replace(/[^\p{L}\p{N}'’\s-]/gu, '').trim(), {rate});
 }
 
 /** Texto com *ênfase* e **negrito** simples, como as notas das ligações. */
@@ -88,7 +88,7 @@ function ipaWords(ipa: string, count: number): string[] | null {
 }
 
 /** Ouvir, Falar e a nota da fala. Montado com `key={card.id}`: trocar de card desmonta e para tudo. */
-export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: cheerOn}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; onPlayCard: (rate?: number) => void; cheer: boolean}) {
+export function Speak({card, providers, revealed, hideText, cheer: cheerOn}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; cheer: boolean}) {
   const support = useMemo(speechSupport, []);
   const browserMode = useMemo(listenMode, []);
   const [remote, setRemote] = useState(() => remoteScoring(providers));
@@ -151,6 +151,7 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
     if (phase !== 'idle' || empty) return;
     if (!support.recognition && !support.recording) { setError('Este navegador não consegue gravar nem reconhecer a voz.'); return; }
     markSpeechNoticeSeen();
+    cardAudio.stop(); // o microfone não pode ouvir o áudio do card
     setError(''); setResult(null); setFeedback(null); setBlob(null); setOpen(null); setLevels([]); setPhase('listening');
     control.current = listen({
       onLevel,
@@ -228,8 +229,6 @@ export function Speak({card, providers, revealed, hideText, onPlayCard, cheer: c
   return (
     <>
       <div className="row">
-        <button className="btn quiet" onClick={() => onPlayCard()}>Ouvir</button>
-        <button className="btn quiet" onClick={() => onPlayCard(0.6)} title="Ouvir devagar" aria-label="Ouvir devagar"><Turtle size={16} aria-hidden="true" /></button>
         <button className={`btn quiet${live ? ' speech-live' : ''}`} onClick={start} disabled={empty || phase === 'analyzing'} aria-pressed={live} title="Atalho F">
           {live ? <><Square size={14} aria-hidden="true" />Parar</>
             : result || feedback ? <><RotateCcw size={14} aria-hidden="true" />Tentar de novo</>
