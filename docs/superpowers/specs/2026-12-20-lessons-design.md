@@ -20,7 +20,7 @@ O que se aprende numa lição segue o caminho de sempre: grifo → Preparar → 
 - **Gerar lição** no leitor (vale para Textos, Vídeos e a aba Estudar do Music, que usam o mesmo leitor).
 
 ## Fora desta versão
-- Lições da VOA Let's Learn English (domínio público segundo a pesquisa, licença ainda não conferida): candidata à próxima versão.
+- Lições da VOA Let's Learn English: conferidas em 20/12 (ver "VOA" abaixo); candidatas à próxima versão, como trilha própria.
 - Áudios do Tatoeba (licença própria por áudio); o Ouvir usa a voz do navegador.
 - Teste de nivelamento, situação "Dominada", dificuldade adaptativa, XP/pontos.
 - Editar o texto das lições da trilha (só as lições geradas podem ser renomeadas ou apagadas).
@@ -42,6 +42,13 @@ O que se aprende numa lição segue o caminho de sempre: grifo → Preparar → 
 | Tatoeba (arquivos de download, não o código `tatoeba2`) | Frases em inglês com tradução em português | CC BY 2.0 FR (exige crédito) | Exemplos das lições |
 
 Descartados após abrir: **english.now** (o `curriculum.json` não está no repositório; cada instalação gera com IA; só há B1 em código), **English-Mastery** (descrições em indonésio), **Openjam** (vocabulário, traduções em persa), **Global Storybooks** (histórias infantis), **English-Practice** (site e repositório apagados).
+
+**VOA Let's Learn English (conferido em 20/12):**
+- Licença ([política de uso](https://learningenglish.voanews.com/p/6861.html)): textos, MP3, fotos e vídeos do Learning English são de domínio público e podem ser reutilizados, inclusive comercialmente, com crédito a learningenglish.voanews.com. Material de agências (AP, Reuters, AFP) fica de fora. Planos de aula e testes não são citados nominalmente.
+- Nível 1: 52 lições ([índice](https://learningenglish.voanews.com/p/5644.html)); Nível 2: 30 lições e 5 revisões ([índice](https://learningenglish.voanews.com/p/6765.html)). Endereço de cada lição: `/a/<slug>/<id>.html`.
+- Cada lição tem: vídeo principal, vídeo de Speaking Practice, vídeo de Pronunciation, Conversation (MP3 com o roteiro completo no HTML, no Nível 2), lista de palavras sem definição, Listening Quiz e um PDF de ~1,3 MB.
+- O PDF da Lição 1 (convertido com `pdftotext`, 227 linhas) traz: tema, objetivos (Grammar: verb BE em apresentações; Speaking; Pronunciation: sons ligados; Learning Strategy), roteiro do vídeo de pronúncia, atividade de escrita e o quiz com perguntas. Dá para extrair por script.
+- **Os vídeos são MP4 no servidor da VOA (`voa-video-ns.akamaized.net`), não YouTube.** Nenhuma lição aberta tinha vídeo do YouTube. O leitor de vídeos do app depende do player e das legendas do YouTube, então a VOA exige um player de vídeo comum (`<video>`) e tempos de frase próprios.
 
 Outros fatos:
 - O service worker só guarda `**/*.{js,css,html,svg,woff2}` (`app/vite.config.ts`): arquivos `.json` em `public/` não entram no pré-cache e não pesam a instalação.
