@@ -22,6 +22,8 @@ export interface MusicInfo {
   artist: string; track: string; lrclibId?: number;
   /** Segundos somados aos tempos da letra ao tocar (positivo = letra mais tarde). */
   offset: number;
+  /** Tempos conferidos e gravados na tela Ajustar versos. */
+  synced?: boolean;
   best?: Partial<Record<LevelId, {right: number; wrong: number; at: number}>>;
   /** Recorde de pontos por nível. */
   top?: Partial<Record<LevelId, number>>;

@@ -394,6 +394,24 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .music-score .bad { color: var(--danger); }
 .music-sync { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .music-options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.music-sync-page .music-sync > .music-ctl:last-child { margin-left: auto; }
+.music-sync-page > .video-box { width: 100%; max-width: 560px; justify-self: center; }
+.music-sync-page .music-ctl, .music-sync-page .music-ctl.icon { flex-direction: row; gap: 6px; border-radius: 999px; font-size: .85rem; }
+.music-sync-page .music-sync .music-ctl { height: 34px; padding: 0 12px; background: var(--surface-raised); }
+.music-verses { position: relative; list-style: none; margin: 0; padding: 4px; display: grid; gap: 2px; max-height: min(50vh, 460px); overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; }
+.music-verses li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; }
+.music-verses li.current { background: var(--surface-raised); }
+.music-verses li.target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.music-sync-page .music-verses .music-ctl { height: 32px; padding: 0 10px; }
+.music-sync-page .music-verses .music-ctl.icon { width: 32px; padding: 0; justify-content: center; }
+.music-verse-time { min-width: 4.2em; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
+.music-verse-text { flex: 1; min-width: 0; }
+.music-verses li.current .music-verse-text { font-weight: 600; }
+.music-tap { display: grid; gap: 4px; padding: 18px; border: 2px solid var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.music-tap span { color: var(--muted); font-size: .9rem; }
+.music-tap strong { font-size: 1.2rem; }
+.music-tap:active { transform: scale(.99); }
+.music-tap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .music-misses li { align-items: flex-start; }
 @media (max-width: 640px) {
   .music-levels { grid-template-columns: repeat(2, 1fr); }

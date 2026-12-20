@@ -5,7 +5,7 @@ import {createMusic} from '../data/music';
 import {fetchCaptions, videoTitle} from '../data/videos';
 import {videoDuration} from '../data/youtube-player';
 import {youtubeId} from '../domain/captions.mjs';
-import {captionsToLrc, cleanVideoTitle, matchByDuration, parseLrc} from '../domain/lyrics.mjs';
+import {captionsToLrc, cleanVideoTitle, isLrc, matchByDuration, parseLrc} from '../domain/lyrics.mjs';
 
 const mmss = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 /** Diferença da letra para o vídeo: "igual", "+4 s", "−12 s". */
@@ -65,7 +65,9 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
     setError(''); setStep('Criando a música…');
     try {
       const id = await createMusic(input);
-      location.hash = `#/musicas/${id}`;
+      // Letra do LRCLIB ou LRC colado: os tempos podem vir deslocados do clipe, então abre em Ajustar versos.
+      const check = input.kind === 'lrclib' ? parseLrc(input.lyrics).length > 0 : input.kind === 'pasted' && isLrc(input.lyrics);
+      location.hash = `#/musicas/${id}${check ? '/ajustar' : ''}`;
     } catch (e) { setError((e as Error).message); setStep(''); }
   }
 
@@ -124,7 +126,7 @@ export function AddMusic({canCancel, onCancel}: {canCancel: boolean; onCancel: (
         <div className="music-suggested">
           <span className="tag tag-ok"><Check size={14} aria-hidden="true" />{captionLrc ? 'Ou: letra do LRCLIB com a mesma duração' : 'Combina com o vídeo'}</span>
           <strong>{suggested.artistName} – {suggested.trackName}</strong>
-          <span className="muted">Vídeo {mmss(duration!)} · letra {mmss(suggested.duration)}, com tempo. Se a letra ficar adiantada ou atrasada, ajuste em Sincronia durante o jogo.</span>
+          <span className="muted">Vídeo {mmss(duration!)} · letra {mmss(suggested.duration)}, com tempo. Depois de criar, você confere e ajusta os versos antes de jogar.</span>
           <div className="row">
             <button className={'btn' + (captionLrc ? '' : ' primary')} disabled={busy} onClick={() => pick(suggested)}>Usar esta letra</button>
           </div>

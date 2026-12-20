@@ -87,7 +87,7 @@ function Workspace({user}: {user: User}) {
       {route === 'musicas' && !param && <Music texts={texts} highlights={highlights} />}
       {route === 'musicas' && param && (() => {
         const text = texts.find(t => t.id === param && t.music);
-        const tab = /\/estudar$/.test(location.hash) ? 'study' : 'play';
+        const tab = /\/estudar$/.test(location.hash) ? 'study' : /\/ajustar$/.test(location.hash) ? 'sync' : 'play';
         return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
       {route === 'licoes' && !param && <Lessons states={lessons} />}

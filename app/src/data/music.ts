@@ -1,8 +1,9 @@
 import {doc, getDoc, increment, onSnapshot, setDoc, updateDoc, type Unsubscribe} from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {createDeck} from './decks';
-import {acked, partsCol, textDoc, textsCol, type LevelId, type MusicInfo} from './texts';
+import {acked, partsCol, textDoc, textsCol, type LevelId, type MusicInfo, type ParaTimes} from './texts';
 import {isLrc, lyricsToPart, parseLrc, plainToLines} from '../domain/lyrics.mjs';
+import {timesFromStarts} from '../domain/verse-sync.mjs';
 
 export interface NewMusic {
   title: string; videoId: string; artist: string; track: string; lrclibId?: number;
@@ -31,6 +32,34 @@ export async function createMusic(m: NewMusic): Promise<string> {
 /** Grava o deslocamento da letra (arredondado a 0,05 s). */
 export async function saveOffset(textId: string, offset: number): Promise<void> {
   await updateDoc(textDoc(textId), {'music.offset': Math.round(offset * 20) / 20, updatedAt: Date.now()});
+}
+
+interface MusicPart { paragraphs: string[]; times?: ParaTimes[]; origTimes?: ParaTimes[] }
+const partZero = (textId: string) => doc(partsCol(textId), '0');
+
+/** Versos e começos crus (sem o ajuste geral) da música, para a tela Ajustar versos. */
+export async function loadVerseTimes(textId: string): Promise<{paragraphs: string[]; starts: number[] | null; hasOriginal: boolean}> {
+  const d = (await getDoc(partZero(textId))).data() as MusicPart | undefined;
+  return {paragraphs: d?.paragraphs ?? [], starts: d?.times ? d.times.map(p => p.t[0]) : null, hasOriginal: Boolean(d?.origTimes)};
+}
+
+/**
+ * Grava os começos ajustados verso por verso (já com o ajuste geral embutido, que volta a zero).
+ * Na primeira vez, guarda os tempos de antes em `origTimes`, para poder voltar ao original.
+ */
+export async function saveVerseTimes(textId: string, paragraphs: string[], starts: number[]): Promise<void> {
+  const d = (await getDoc(partZero(textId))).data() as MusicPart | undefined;
+  const times = timesFromStarts(paragraphs, starts) as ParaTimes[];
+  await updateDoc(partZero(textId), d?.origTimes || !d?.times ? {times} : {times, origTimes: d.times});
+  await updateDoc(textDoc(textId), {'music.offset': 0, 'music.synced': true, updatedAt: Date.now()});
+}
+
+/** Volta aos tempos de antes do primeiro ajuste verso por verso, sem ajuste geral. */
+export async function restoreVerseTimes(textId: string): Promise<void> {
+  const d = (await getDoc(partZero(textId))).data() as MusicPart | undefined;
+  if (!d?.origTimes) return;
+  await updateDoc(partZero(textId), {times: d.origTimes});
+  await updateDoc(textDoc(textId), {'music.offset': 0, 'music.synced': false, updatedAt: Date.now()});
 }
 
 /** Grava o resultado do nível só se a porcentagem de acerto passar a guardada. */
