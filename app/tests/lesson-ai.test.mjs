@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, validatePoints, blankExercise} from '../src/domain/lesson-ai.mjs';
+
+test('validatePoints confere frase e alvo no texto, ignora aspas curvas, espaços e maiúsculas', () => {
+  const paras = ['I’ve been here  since Monday.', 'She gave up smoking.'];
+  const pts = validatePoints([
+    {kind: 'grammar', title: 'Present perfect', sentence: "I've been here since Monday.", target: "I've been", explanation: '…', trailId: 'b1-present-perfect'},
+    {kind: 'phrasal', title: 'give up', sentence: 'she GAVE UP smoking.', target: 'gave up', explanation: '…', trailId: 'nao-existe'},
+    {kind: 'expression', title: 'x', sentence: 'Frase inventada.', target: 'x', explanation: '…'},
+    {kind: 'phrasal', title: 'give up', sentence: 'She gave up smoking.', target: 'gave up', explanation: 'repetido'},
+    {kind: 'grammar', title: 'alvo fora', sentence: 'She gave up smoking.', target: 'never', explanation: '…'}
+  ], paras, new Set(['b1-present-perfect']));
+  assert.equal(pts.length, 2);
+  assert.equal(pts[0].para, 0);
+  assert.equal(pts[0].trailId, 'b1-present-perfect');
+  assert.equal(pts[1].para, 1);
+  assert.equal(pts[1].trailId, undefined);
+  assert.equal(pts[1].sentence, 'She gave up smoking.'); // a frase volta como está no texto
+  assert.deepEqual(validatePoints([{kind: 'grammar', title: 't', sentence: 'Nope.', target: 'N', explanation: ''}], paras, new Set()), []);
+});
+
+test('frase que é parte de um parágrafo maior também vale', () => {
+  const pts = validatePoints([{kind: 'phrasal', title: 'look after', sentence: 'He looks after his sister.', target: 'looks after', explanation: 'e'}],
+    ['We met Tom. He looks after his sister. Then we left.'], new Set());
+  assert.equal(pts.length, 1);
+});
+
+test('blankExercise', () => {
+  assert.deepEqual(blankExercise({sentence: 'She gave up smoking.', target: 'gave up'}), {type: 'fill', prompt: 'She ___ smoking.', answer: 'gave up', speak: 'She gave up smoking.'});
+  assert.equal(blankExercise({sentence: 'She GAVE UP.', target: 'gave up'}).prompt, 'She ___.');
+});
+
+test('parsePoints', () => {
+  assert.equal(parsePoints('```json\n{"points":[]}\n```').length, 0);
+  assert.equal(parsePoints('lixo'), null);
+  const p = parsePoints('{"points":[{"kind":"phrasal","title":"t","sentence":"s","target":"a","explanation":"e"},{"kind":"x","title":"t"},{"kind":"weird","title":"t","sentence":"s","target":"b","explanation":"e"}]}');
+  assert.equal(p.length, 2);
+  assert.equal(p[1].kind, 'expression');
+});
+
+test('pedidos', () => {
+  const pp = buildPointsPrompt(['a'], [{id: 'x', title: 'X'}]);
+  assert.ok(pp.includes('x: X'));
+  assert.ok(pp.includes('"points"'));
+  assert.ok(buildExplainPrompt('The Perfect', '# The Perfect').includes('português do Brasil'));
+  assert.equal(parseExplain('  Resumo.  '), 'Resumo.');
+  assert.equal(parseExplain('   '), null);
+});

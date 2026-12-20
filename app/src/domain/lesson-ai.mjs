@@ -1,0 +1,122 @@
+// Pedidos à IA do módulo Lessons e conferência das respostas. Funções puras.
+
+const KINDS = ['grammar', 'phrasal', 'expression', 'pronunciation'];
+const MAX_POINTS = 12;
+
+function readJson(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  const body = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { const data = JSON.parse(body); return data && typeof data === 'object' ? data : null; } catch { return null; }
+}
+
+export function buildExplainPrompt(title, markdown) {
+  return [
+    'Você ajuda um brasileiro a estudar inglês.',
+    `Abaixo está uma lição de gramática em inglês chamada "${title}".`,
+    'Explique a lição em português do Brasil, em até 250 palavras: a regra principal, quando usar e os erros mais comuns de brasileiros.',
+    'Mantenha os exemplos em inglês (pode traduzir entre parênteses). Use parágrafos curtos e listas com "- ". Não use tabelas.',
+    'Responda só com a explicação, sem introdução.',
+    '---',
+    markdown.slice(0, 12000)
+  ].join('\n');
+}
+
+export function parseExplain(text) {
+  if (typeof text !== 'string') return null;
+  const t = text.trim().replace(/^```(?:markdown)?\s*/i, '').replace(/\s*```$/, '').trim();
+  return t ? t.slice(0, 4000) : null;
+}
+
+export function buildPointsPrompt(paragraphs, trail) {
+  return [
+    'Você ajuda um brasileiro a estudar inglês a partir de um texto que ele está lendo.',
+    `Encontre no texto até ${MAX_POINTS} pontos que valem uma lição: estruturas de gramática (tempos verbais, modais, condicionais, voz passiva…), phrasal verbs, expressões idiomáticas ou fixas e fenômenos de pronúncia (sons ligados, reduções).`,
+    'Para cada ponto:',
+    '- "sentence": a frase do texto onde ele aparece, COPIADA EXATAMENTE, letra por letra;',
+    '- "target": o trecho exato dessa frase que mostra o ponto;',
+    '- "kind": "grammar", "phrasal", "expression" ou "pronunciation";',
+    '- "title": nome curto do ponto em inglês (ex.: "Present perfect", "give up");',
+    '- "explanation": explicação em português do Brasil, em 2 a 4 frases, dizendo o sentido e quando usar;',
+    '- "pattern": a fórmula, se houver (ex.: "have/has + particípio"), senão "";',
+    '- "trailId": o id da lição da lista abaixo que trata do mesmo assunto, ou "" se nenhuma servir.',
+    'Lições disponíveis (id: título):',
+    ...trail.map(t => `${t.id}: ${t.title}`),
+    'Responda SOMENTE com JSON neste formato, sem texto extra:',
+    '{"points": [{"kind": "...", "title": "...", "sentence": "...", "target": "...", "explanation": "...", "pattern": "...", "trailId": "..."}]}',
+    'Texto:',
+    paragraphs.join('\n\n')
+  ].join('\n');
+}
+
+const str = v => (typeof v === 'string' ? v.trim() : '');
+
+export function parsePoints(text) {
+  const data = readJson(text);
+  if (!data || !Array.isArray(data.points)) return null;
+  return data.points
+    .map(p => ({
+      kind: KINDS.includes(p?.kind) ? p.kind : 'expression',
+      title: str(p?.title).slice(0, 120), sentence: str(p?.sentence), target: str(p?.target),
+      explanation: str(p?.explanation).slice(0, 1200), pattern: str(p?.pattern).slice(0, 200), trailId: str(p?.trailId)
+    }))
+    .filter(p => p.sentence && p.target && p.title);
+}
+
+// Normaliza (minúsculas, aspas retas, espaços simples) guardando onde cada letra estava no original.
+function normMap(s) {
+  let out = '';
+  const map = [];
+  let space = false;
+  for (let i = 0; i < s.length; i++) {
+    let c = s[i];
+    if (/\s/.test(c)) { if (space || out === '') continue; space = true; out += ' '; map.push(i); continue; }
+    space = false;
+    if (/[’‘`´]/.test(c)) c = "'";
+    else if (/[“”]/.test(c)) c = '"';
+    out += c.toLowerCase();
+    map.push(i);
+  }
+  return {out, map};
+}
+
+/** Onde `needle` está em `hay`, sem diferença de maiúsculas, aspas e espaços; devolve o trecho original ou null. */
+function locate(hay, needle) {
+  const h = normMap(hay);
+  const n = normMap(needle).out.trim();
+  if (!n) return null;
+  const at = h.out.indexOf(n);
+  if (at < 0) return null;
+  return hay.slice(h.map[at], h.map[at + n.length - 1] + 1);
+}
+
+/** Só ficam os pontos cuja frase existe no texto e cujo alvo está na frase. */
+export function validatePoints(points, paragraphs, trailIds) {
+  const seen = new Set();
+  const out = [];
+  for (const p of points) {
+    let para = -1, sentence = null;
+    for (let i = 0; i < paragraphs.length && sentence === null; i++) {
+      sentence = locate(paragraphs[i], p.sentence);
+      if (sentence !== null) para = i;
+    }
+    if (sentence === null) continue;
+    const target = locate(sentence, p.target);
+    if (target === null) continue;
+    const key = `${sentence}\u0000${target}`.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const v = {...p, sentence, target, para};
+    v.trailId = p.trailId && trailIds.has(p.trailId) ? p.trailId : undefined;
+    if (!v.trailId) delete v.trailId;
+    if (!v.pattern) delete v.pattern;
+    out.push(v);
+  }
+  return out;
+}
+
+/** Lacuna automática: a frase com o alvo escondido. */
+export function blankExercise({sentence, target}) {
+  const i = sentence.toLowerCase().indexOf(target.toLowerCase());
+  const prompt = i < 0 ? sentence : sentence.slice(0, i) + '___' + sentence.slice(i + target.length);
+  return {type: 'fill', prompt, answer: i < 0 ? target : sentence.slice(i, i + target.length), speak: sentence};
+}
