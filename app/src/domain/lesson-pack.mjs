@@ -2,9 +2,14 @@
 
 /** "act up INFORMAL" → {phrase: 'act up', register: 'informal'}. */
 export function cleanPhrasal({phrase, meaning}) {
-  const m = /\s+(FORMAL|INFORMAL)\s*$/.exec(phrase);
-  const out = {phrase: (m ? phrase.slice(0, m.index) : phrase).trim(), meaning: meaning.trim()};
-  if (m) out.register = m[1].toLowerCase();
+  let p = phrase.trim().replace(/!$/, '');
+  const reg = /\s+(FORMAL|INFORMAL)\s*$/.exec(p);
+  if (reg) p = p.slice(0, reg.index);
+  const sense = /\s*\((\d+)\)\s*$/.exec(p);
+  if (sense) p = p.slice(0, sense.index);
+  const out = {phrase: p.trim(), meaning: meaning.trim()};
+  if (reg) out.register = reg[1].toLowerCase();
+  if (sense) out.sense = Number(sense[1]);
   return out;
 }
 
@@ -45,13 +50,19 @@ export function findPhrase(sentence, forms) {
 
 export const containsAny = (sentence, forms) => findPhrase(sentence, forms) !== null;
 
+/** Alguma das expressões aparece na frase como palavras inteiras (sem diferença de maiúsculas e de apóstrofo). */
+export function hasWords(sentence, phrases) {
+  const s = sentence.replace(/’/g, "'");
+  return phrases.some(ph => new RegExp(`(^|[^\\w'])${esc(ph.replace(/’/g, "'")).replace(/\s+/g, '\\s+')}(?![\\w'])`, 'i').test(s));
+}
+
 const wordCount = s => s.trim().split(/\s+/).filter(Boolean).length;
 
 /** Até `max` pares do Tatoeba que contêm o item, mais curtos primeiro, sem repetir o inglês. */
-export function pickExamples(pairs, forms, max = 6) {
+export function pickExamples(pairs, forms, max = 6, match = containsAny) {
   const seen = new Set();
   return pairs
-    .filter(p => wordCount(p.en) <= 15 && containsAny(p.en, forms))
+    .filter(p => wordCount(p.en) <= 15 && match(p.en, forms))
     .filter(p => (seen.has(p.en) ? false : (seen.add(p.en), true)))
     .map((p, i) => ({p, i}))
     .sort((a, b) => a.p.en.length - b.p.en.length || a.i - b.i)

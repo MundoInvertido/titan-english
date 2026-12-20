@@ -2,12 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleanPhrasal, phrasalForms, containsAny, pickExamples, groupPhrasal, parseVerbTable, chunkVerbs,
-  phrasalExercises, irregularExercises, trainerLesson
+  phrasalExercises, irregularExercises, trainerLesson, hasWords
 } from '../src/domain/lesson-pack.mjs';
 
 test('cleanPhrasal separa o registro', () => {
   assert.deepEqual(cleanPhrasal({phrase: 'act up INFORMAL', meaning: 'm'}), {phrase: 'act up', meaning: 'm', register: 'informal'});
   assert.deepEqual(cleanPhrasal({phrase: 'add to', meaning: 'm'}), {phrase: 'add to', meaning: 'm'});
+  assert.deepEqual(cleanPhrasal({phrase: 'put aside (2)', meaning: 'm'}), {phrase: 'put aside', meaning: 'm', sense: 2});
+  assert.deepEqual(cleanPhrasal({phrase: 'hang out (1) INFORMAL', meaning: 'm'}), {phrase: 'hang out', meaning: 'm', register: 'informal', sense: 1});
 });
 
 test('phrasalForms', () => {
@@ -92,4 +94,11 @@ test('trainerLesson', () => {
   assert.deepEqual(l.exercises[0], {type: 'mcq', prompt: 'Where?', passage: 'Ana lives here.', options: ['a', 'b'], answer: 'a'});
   assert.deepEqual(l.exercises[1], {type: 'fill', prompt: 'Complete: "Prazer em ___ você."', answer: 'meet', speak: 'Nice to meet you.'});
   assert.equal(trainerLesson({...skill, title_en: 'Past simple'}, 'A2', '', {}).kind, 'grammar');
+});
+
+test('pickExamples com expressões fixas (gramática)', () => {
+  const pairs = [{id: 1, en: 'I used to swim.', pt: 'a'}, {id: 2, en: 'I am used to it.', pt: 'b'}, {id: 3, en: 'However, no.', pt: 'c'}];
+  assert.deepEqual(pickExamples(pairs, ['used to swim', 'however'], 6, hasWords).map(e => e.ref), ['tatoeba:3', 'tatoeba:1']);
+  assert.ok(hasWords("What's your name, Tom?", ["what's your name"]));
+  assert.ok(!hasWords('Somehow it worked.', ['how']));
 });
