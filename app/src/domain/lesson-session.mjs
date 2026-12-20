@@ -2,7 +2,7 @@
 import {compareSpeech} from './speech.mjs';
 
 /** PRNG pequeno (mulberry32) semeado pelo hash da string. */
-function rng(seed) {
+export function rng(seed) {
   let h = 1779033703;
   for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = (h << 13) | (h >>> 19);
   let a = h >>> 0;
@@ -14,7 +14,7 @@ function rng(seed) {
   };
 }
 
-function shuffle(list, rand) {
+export function shuffle(list, rand) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
