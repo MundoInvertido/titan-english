@@ -1,4 +1,4 @@
-# Titan English — handoff (2026-12-20, atualizado após o modo de jogo das Lessons)
+# Titan English — handoff (2026-12-20, atualizado após a lição guiada das Lessons)
 
 Documento para começar uma conversa nova sem perder o contexto. Leia inteiro antes de agir.
 
@@ -80,6 +80,11 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   - **Ofensiva:** a Constância do Início (`dashboardStats(..., extraDays)`) e as Lessons contam os dias com revisão **ou** com XP nas Lessons.
   - **Na sessão:** som de acerto e de erro (`music-sfx`, botão Som, `titan-lessons-sound`), "+10 XP", chama da sequência a partir de 2, frases do Music (3, 5, 10…) e tremor no erro.
   - **Tela final:** +XP, acertos, acerto %, maior sequência, nível, meta e ofensiva. Há confete quando a sessão bate a meta ou não tem erro.
+- **Lessons — lição guiada** (spec `specs/2026-12-20-lessons-guided-design.md`, plano `plans/2026-12-20-lessons-guided.md`, publicado em 20/12; o usuário quis "ir estudando e praticando ao mesmo tempo"):
+  - "Começar a lição" abre uma sequência que alterna passos **Estudo** (ler) com a prática; "Só praticar" mantém a sessão antiga. Lição sem nada para ler (Leitura, Referência, gramática sem explicação) só tem "Praticar".
+  - `domain/lesson-guided.mjs`: explicação cortada nos `## ` (o texto antes do 1º vira "Introdução"; aceita CRLF), cada seção seguida de até 2 questões escolhidas pelas palavras em comum (sobras repartidas, excesso fica de fora); tabelas de phrasal/irregulares em pedaços de 5 linhas com até 2 questões; lições do meu conteúdo: cada ponto (até 6) + falar a frase (ditado sem microfone); exemplos em até 2 grupos de 3, cada um com até 2 passos (ditado, fala, tradução, em rodízio); gramática termina com a escrita livre.
+  - Passos de leitura têm `skill: 'read'`, botão "Continuar" e não contam em acertos nem XP. Telas em `screens/lesson-read-steps.tsx`; a explicação em português aparece recolhida nas seções da explicação. Durante a sessão, a página inteira fica em "Ver a lição inteira".
+  - Lições longas (C1 cohesion) chegam a ~27 passos; dá para juntar seções curtas se o usuário achar comprido.
 - Dados de teste na conta do usuário (20/12): 20 XP de Lessons hoje (sessão de teste em Greetings, 1/11), "Começar daqui" em Numbers & age (`start.levels = 1`), duas lições geradas (de um texto em Estudar e do vídeo "Four Marks You Belong to Christ") e um grifo "philological" nesse texto; explicação em português guardada em Present perfect; status Vista em algumas lições. Apagáveis na tela.
 
 ## 6. Não verificado (importante)
@@ -105,6 +110,8 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   - tela 375×812.
 
   No site publicado, o painel aparece com os mesmos números. Falta: ouvir os sons de verdade; o confete ao bater a meta; a sessão sem erro; o celular real.
+
+  **Lição guiada:** verificada no localhost:5173 com login em 20/12 (Past simple: Introdução → questão → "Past simple" → 2 questões → "Past continuous"; phrasal GO (1) em 375×812: tabela em 3 pedaços com as questões do pedaço, exemplos com ditado e fala, a tela volta ao topo depois de um texto longo). Não foi até a tela final (para não gravar mais XP de teste); falta isso, o celular real e uma lição do meu conteúdo.
 
 ## 7. Próximos passos (ordem sugerida)
 0. **Lessons:** publicado em 20/12. Próxima versão (o usuário pediu "na próxima versão"): trilha própria com as lições da **VOA Learning English** (domínio público, crédito a learningenglish.voanews.com; vídeos em MP4 na CDN da VOA, não YouTube). Pendências menores no fim do ledger `plans/2026-12-20-lessons-ledger.md`. O modo de jogo (20/12) deixou para depois:
