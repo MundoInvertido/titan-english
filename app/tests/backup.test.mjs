@@ -58,3 +58,9 @@ test('ida e volta preserva o vídeo e os tempos das partes', () => {
   const back = parseBackup(buildBackupJson({...data, texts}, 1));
   assert.deepEqual(back.texts, texts);
 });
+
+test('backup antigo sem lessons traz lista vazia; novo preserva', () => {
+  assert.deepEqual(parseBackup(buildBackupJson(data)).lessons, []);
+  const back = parseBackup(buildBackupJson({...data, lessons: [{id: 'a1-greetings', status: 'seen'}]}));
+  assert.deepEqual(back.lessons, [{id: 'a1-greetings', status: 'seen'}]);
+});

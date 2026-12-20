@@ -3,12 +3,13 @@ import {db, currentUid} from '../firebase';
 import {cardsCol, reviewsCol, audioDoc, saveSettings} from './cards';
 import {decksCol, deckDoc} from './decks';
 import {textsCol, textDoc, partsCol, highlightsCol, highlightDoc, type ParaTimes} from './texts';
+import {lessonsCol, lessonDoc} from './lessons';
 import {buildBackupJson, parseBackup} from './backup-format.mjs';
 
 export async function downloadBackup(): Promise<{cards: number; reviews: number; audio: number}> {
-  const [cards, reviews, audio, decks, texts, highlights] = await Promise.all([
+  const [cards, reviews, audio, decks, texts, highlights, lessons] = await Promise.all([
     getDocs(cardsCol()), getDocs(reviewsCol()), getDocs(collection(db, `users/${currentUid()}/audio`)), getDocs(decksCol()),
-    getDocs(textsCol()), getDocs(highlightsCol())
+    getDocs(textsCol()), getDocs(highlightsCol()), getDocs(lessonsCol())
   ]);
   const textList = await Promise.all(texts.docs.map(async d => {
     const parts = (await getDocs(partsCol(d.id))).docs.map(p => p.data() as {n: number; paragraphs: string[]; times?: ParaTimes[]}).sort((a, b) => a.n - b.n);
@@ -21,7 +22,8 @@ export async function downloadBackup(): Promise<{cards: number; reviews: number;
     audio: audio.docs.map(d => ({id: d.id, mp3: d.data().mp3})),
     decks: decks.docs.map(d => ({...d.data(), id: d.id})),
     texts: textList,
-    highlights: highlights.docs.map(d => ({...d.data(), id: d.id}))
+    highlights: highlights.docs.map(d => ({...d.data(), id: d.id})),
+    lessons: lessons.docs.map(d => ({...d.data(), id: d.id}))
   });
   const url = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
   const a = document.createElement('a');
@@ -33,7 +35,7 @@ export async function downloadBackup(): Promise<{cards: number; reviews: number;
 }
 
 export async function readBackup(file: File) {
-  return parseBackup(await file.text()) as {cards: {id: string}[]; reviews: {id: string}[]; audio: {id: string; mp3: string}[]; decks: {id: string}[]; texts: {id: string; parts: string[][]; partTimes?: (ParaTimes[] | null)[]}[]; highlights: {id: string}[]; mode: 'restore' | 'import'};
+  return parseBackup(await file.text()) as {cards: {id: string}[]; reviews: {id: string}[]; audio: {id: string; mp3: string}[]; decks: {id: string}[]; texts: {id: string; parts: string[][]; partTimes?: (ParaTimes[] | null)[]}[]; highlights: {id: string}[]; lessons: {id: string}[]; mode: 'restore' | 'import'};
 }
 
 export async function restoreBackup(data: Awaited<ReturnType<typeof readBackup>>, onProgress: (done: number, total: number) => void) {
@@ -51,6 +53,8 @@ export async function restoreBackup(data: Awaited<ReturnType<typeof readBackup>>
   }
   const knownHighlights = data.mode === 'import' ? new Set((await getDocs(highlightsCol())).docs.map(d => d.id)) : new Set<string>();
   for (const {id, ...h} of data.highlights) if (!knownHighlights.has(id)) ops.push(b => b.set(highlightDoc(id), h));
+  const knownLessons = data.mode === 'import' ? new Set((await getDocs(lessonsCol())).docs.map(d => d.id)) : new Set<string>();
+  for (const {id, ...l} of data.lessons) if (!knownLessons.has(id)) ops.push(b => b.set(lessonDoc(id), l));
   const audioSkip = new Set(data.cards.filter(c => skip.has(c.id)).map(c => c.id));
   for (const {id, ...c} of data.cards) if (!skip.has(id)) ops.push(b => b.set(doc(cardsCol(), id), c));
   // As revisões são imutáveis (as regras recusam alterar): só entram as que ainda não existem.
