@@ -1,7 +1,7 @@
 import {askGemini, type Translation} from './gemini';
 import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
-import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints} from '../domain/lesson-ai.mjs';
+import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
 import type {Point} from './lessons';
 import {chatComplete, fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
@@ -55,3 +55,10 @@ export const explainLessonWithLlm = (title: string, markdown: string, providers:
 /** Pontos de lição achados num trecho (a conferência contra o texto fica com quem chama: validatePoints). */
 export const lessonPointsWithLlm = (paragraphs: string[], trail: {id: string; title: string}[], providers: ProvidersDoc): Promise<Omit<Point, 'para'>[]> =>
   ask(buildPointsPrompt(paragraphs, trail), t => parsePoints(t) as Omit<Point, 'para'>[] | null, providers);
+
+export interface WritingCheck { correct: boolean; corrected: string; explanation: string }
+export interface WritingTask { task: 'translate' | 'free'; pt?: string; reference?: string; topic?: string; answer: string }
+
+/** Correção de uma resposta escrita na prática da lição. */
+export const correctWritingWithLlm = (input: WritingTask, providers: ProvidersDoc): Promise<WritingCheck> =>
+  ask(buildWritingPrompt(input), t => parseWriting(t) as WritingCheck | null, providers);

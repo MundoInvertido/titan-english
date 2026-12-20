@@ -1,7 +1,7 @@
 import {collection, doc, onSnapshot, setDoc, updateDoc, type Unsubscribe} from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {acked} from './texts';
-import {statusAfter, isGeneratedId, lessonUrl, parseLessonResponse} from '../domain/lessons.mjs';
+import {statusAfter, isGeneratedId, lessonUrl, parseLessonResponse, bestSkills} from '../domain/lessons.mjs';
 
 export interface Exercise { type: 'mcq' | 'fill' | 'listen'; prompt: string; passage?: string; options?: string[]; answer: string; speak?: string }
 export interface Example { en: string; pt: string; ref: string }
@@ -28,9 +28,11 @@ export interface Lesson {
 export interface IndexLesson { id: string; title: string; level: string; kind: Lesson['kind'] }
 export interface LessonIndex { tracks: {id: string; title: string; groups: {title: string; lessons: IndexLesson[]}[]}[]; trail: {id: string; title: string}[] }
 export type LessonStatus = 'seen' | 'practiced';
+export type Skill = 'questions' | 'listening' | 'speaking' | 'writing';
+export type SkillScores = Partial<Record<Skill, {right: number; total: number}>>;
 export interface LessonDoc {
   id: string; status?: LessonStatus; right?: number; total?: number; ptExplanation?: string;
-  openedAt?: number; updatedAt: number; deleted?: boolean; generated?: Lesson;
+  openedAt?: number; updatedAt: number; deleted?: boolean; generated?: Lesson; skills?: SkillScores;
 }
 
 const lessonsCol = () => collection(db, `users/${currentUid()}/lessons`);
@@ -66,8 +68,10 @@ export function markSeen(id: string, prev?: LessonDoc): Promise<unknown> {
   return acked(setDoc(lessonDoc(id), {status: prev?.status ?? 'seen', openedAt: now, updatedAt: now}, {merge: true}));
 }
 
-export function savePractice(id: string, right: number, total: number, prev?: LessonDoc): Promise<unknown> {
-  return acked(setDoc(lessonDoc(id), {status: statusAfter(right, total, prev?.status), right, total, updatedAt: Date.now()}, {merge: true}));
+export function savePractice(id: string, right: number, total: number, prev?: LessonDoc, skills?: SkillScores): Promise<unknown> {
+  return acked(setDoc(lessonDoc(id), {
+    status: statusAfter(right, total, prev?.status), right, total, skills: bestSkills(prev?.skills, skills), updatedAt: Date.now()
+  }, {merge: true}));
 }
 
 export const savePtExplanation = (id: string, text: string): Promise<unknown> =>

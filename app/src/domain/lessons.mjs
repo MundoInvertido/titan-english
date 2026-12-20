@@ -41,3 +41,14 @@ export function parseLessonResponse(ok, json) {
   if (!ok || !json || typeof json.id !== 'string' || typeof json.title !== 'string') throw new Error('Não foi possível abrir a lição.');
   return json;
 }
+
+/** Melhor resultado por habilidade: fica o de maior acerto (empate: mais questões); ausente em `now` mantém `prev`. */
+export function bestSkills(prev, now) {
+  const out = {...(prev ?? {})};
+  for (const [skill, r] of Object.entries(now ?? {})) {
+    const p = out[skill];
+    const better = !p || r.right / r.total > p.right / p.total || (r.right / r.total === p.right / p.total && r.total > p.total);
+    if (better) out[skill] = {right: r.right, total: r.total};
+  }
+  return out;
+}

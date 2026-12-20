@@ -74,3 +74,22 @@ test('runPool: no máximo N ao mesmo tempo, resultados na ordem', async () => {
   assert.equal(peak, 3);
   assert.deepEqual(out.map(r => r.ok ? r.value : r.error.message), [0, 1, 2, 'falhou', 4]);
 });
+
+test('buildWritingPrompt: tradução e frase livre', async () => {
+  const {buildWritingPrompt} = await import('../src/domain/lesson-ai.mjs');
+  const t = buildWritingPrompt({task: 'translate', pt: 'Ele desistiu.', reference: 'He gave up.', answer: 'He give up.'});
+  assert.ok(t.includes('Ele desistiu.') && t.includes('He gave up.') && t.includes('He give up.'));
+  assert.ok(t.includes('"correct"'));
+  const f = buildWritingPrompt({task: 'free', topic: 'Present perfect', answer: 'I have went there.'});
+  assert.ok(f.includes('Present perfect') && f.includes('I have went there.'));
+});
+
+test('parseWriting: JSON em bloco, quebrado ou incompleto', async () => {
+  const {parseWriting} = await import('../src/domain/lesson-ai.mjs');
+  assert.deepEqual(parseWriting('```json\n{"correct": false, "corrected": "He gave up.", "explanation": "Passado."}\n```'),
+    {correct: false, corrected: 'He gave up.', explanation: 'Passado.'});
+  assert.equal(parseWriting('{"correct": tru'), null);
+  assert.equal(parseWriting('{"corrected": "x", "explanation": "y"}'), null);
+  assert.equal(parseWriting('{"correct": true, "explanation": "y"}'), null);
+  assert.deepEqual(parseWriting('{"correct": true, "corrected": "Ok."}'), {correct: true, corrected: 'Ok.', explanation: ''});
+});

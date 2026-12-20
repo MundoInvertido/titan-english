@@ -148,3 +148,26 @@ export async function runPool(jobs, limit) {
   await Promise.all(Array.from({length: Math.min(limit, jobs.length)}, worker));
   return out;
 }
+
+/**
+ * Pede à IA para corrigir uma resposta escrita: tradução do português ou frase livre sobre um tema.
+ * @param {{task: string, pt?: string, reference?: string, topic?: string, answer: string}} input
+ */
+export function buildWritingPrompt({task, pt, reference, topic, answer}) {
+  const what = task === 'translate'
+    ? [`Tarefa: traduzir para o inglês a frase "${pt}".`, `Uma tradução de referência é "${reference}"; aceite outras traduções naturais e corretas com o mesmo sentido.`]
+    : [`Tarefa: escrever uma frase própria em inglês usando: ${topic}.`, 'A frase está certa se for inglês correto e natural e usar o tema pedido.'];
+  return [
+    'Você corrige o inglês de um brasileiro que está estudando.',
+    ...what,
+    `Resposta do aluno: "${answer}"`,
+    'Responda só com JSON: {"correct": true|false, "corrected": "a resposta corrigida (ou a mesma, se estiver certa)", "explanation": "em português do Brasil, no máximo 60 palavras, dizendo o que mudou e por quê"}.',
+    'Erros só de pontuação ou maiúscula não tornam a resposta errada.'
+  ].join('\n');
+}
+
+export function parseWriting(text) {
+  const d = readJson(text);
+  if (!d || typeof d.correct !== 'boolean' || typeof d.corrected !== 'string' || !d.corrected.trim()) return null;
+  return {correct: d.correct, corrected: d.corrected.trim(), explanation: typeof d.explanation === 'string' ? d.explanation.trim() : ''};
+}

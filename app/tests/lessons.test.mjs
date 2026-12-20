@@ -51,3 +51,13 @@ test('checkAnswer aceita qualquer forma de "a/b"', () => {
   assert.ok(!checkAnswer('burned/burnt', 'burn'));
   assert.ok(!checkAnswer('was/were', ''));
 });
+
+test('bestSkills: nunca piora, soma nova, mantém ausente', async () => {
+  const {bestSkills} = await import('../src/domain/lessons.mjs');
+  const prev = {listening: {right: 3, total: 3}, speaking: {right: 1, total: 2}};
+  assert.deepEqual(bestSkills(prev, {listening: {right: 1, total: 3}, speaking: {right: 2, total: 2}, writing: {right: 0, total: 1}}),
+    {listening: {right: 3, total: 3}, speaking: {right: 2, total: 2}, writing: {right: 0, total: 1}});
+  assert.deepEqual(bestSkills(undefined, {questions: {right: 2, total: 4}}), {questions: {right: 2, total: 4}});
+  assert.deepEqual(bestSkills({questions: {right: 2, total: 2}}, {questions: {right: 4, total: 4}}), {questions: {right: 4, total: 4}});
+  assert.deepEqual(bestSkills(prev, undefined), prev);
+});
