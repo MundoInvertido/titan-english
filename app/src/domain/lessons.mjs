@@ -5,7 +5,9 @@ const norm = s => String(s ?? '').toLowerCase().replace(/[’‘`´]/g, "'").rep
 /** Resposta digitada certa? Ignora maiúsculas, pontuação final, espaços a mais e apóstrofo curvo. */
 export function checkAnswer(expected, given) {
   const g = norm(given);
-  return g !== '' && g === norm(expected);
+  if (g === '') return false;
+  // "burned/burnt": vale qualquer uma das formas, ou as duas como estão escritas.
+  return g === norm(expected) || (expected.includes('/') && expected.split('/').some(e => norm(e) === g));
 }
 
 /** 80% ou mais de acertos → praticada; praticada nunca volta. */

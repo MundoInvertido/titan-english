@@ -9,7 +9,13 @@ export interface Source { name: string; url?: string; license: string }
 export interface PhrasalItem { phrase: string; meaning: string; register?: string; sense?: number; example?: Example }
 export interface VerbItem { verb: string; third: string; past: string; pp: string; ing: string; meaning: string }
 export type PointKind = 'grammar' | 'phrasal' | 'expression' | 'pronunciation';
-export interface Point { kind: PointKind; title: string; sentence: string; target: string; explanation: string; pattern?: string; trailId?: string; para: number }
+export interface Point {
+  kind: PointKind; title: string; sentence: string; target: string; explanation: string; pattern?: string; trailId?: string;
+  /** Parágrafo da parte de origem e posição da frase nele. */
+  para: number; offset?: number;
+  /** Trecho do vídeo (segundos), quando o texto é de vídeo e tem tempos. */
+  t?: number; end?: number | null;
+}
 export interface Lesson {
   id: string; title: string; level: string;
   kind: 'grammar' | 'reading' | 'phrasal' | 'irregular' | 'reference' | 'mine';
@@ -17,7 +23,7 @@ export interface Lesson {
   items?: (PhrasalItem | VerbItem)[];
   examples: Example[]; exercises: Exercise[]; sources: Source[];
   points?: Point[];
-  origin?: {textId: string; part: number; title: string};
+  origin?: {textId: string; part: number; title: string; videoId?: string};
 }
 export interface IndexLesson { id: string; title: string; level: string; kind: Lesson['kind'] }
 export interface LessonIndex { tracks: {id: string; title: string; groups: {title: string; lessons: IndexLesson[]}[]}[]; trail: {id: string; title: string}[] }

@@ -9,11 +9,12 @@ import readline from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {stripFrontmatter} from '../src/domain/markdown.mjs';
 import {
-  cleanPhrasal, phrasalForms, hasWords, pickExamples, groupPhrasal, parseVerbTable, chunkVerbs,
+  cleanPhrasal, phrasalForms, hasWords, pickExamples, groupPhrasal, parseVerbTable, curateVerbs, chunkVerbs,
   phrasalExercises, irregularExercises, trainerLesson
 } from '../src/domain/lesson-pack.mjs';
 import {TRAINER_TO_CHAPTERS, KEYWORDS, REFERENCE_PARTS, SKIP_CHAPTERS} from './lessons/mapping.mjs';
 import {PT_PROMPTS} from './lessons/pt-prompts.mjs';
+import {IRREGULAR_VERBS} from './lessons/irregular-verbs.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = process.argv[2];
@@ -39,7 +40,7 @@ const ctx = {};
 vm.runInNewContext(fs.readFileSync(path.join(SRC, 'trainer-src/js/data.js'), 'utf8') + ';this.C = CURRICULUM;', ctx);
 const curriculum = ctx.C;
 
-const verbs = parseVerbTable(fs.readFileSync(path.join(bookDir, '10-01-verb-table.mdx'), 'utf8'));
+const verbs = curateVerbs(parseVerbTable(fs.readFileSync(path.join(bookDir, '10-01-verb-table.mdx'), 'utf8')), IRREGULAR_VERBS);
 const firstForm = s => s.split(/[/,]/)[0].trim();
 const irregular = Object.fromEntries(verbs.map(v => [v.verb.toLowerCase(), {past: firstForm(v.past), pp: firstForm(v.pp)}]));
 
@@ -134,7 +135,7 @@ for (const c of chunkVerbs(byFreq)) {
   }
   const lesson = {
     id: c.id, title: c.title, level: '', kind: 'irregular', items: c.items,
-    examples, exercises: irregularExercises(c.items.map(v => ({verb: v.verb, past: firstForm(v.past), pp: firstForm(v.pp)}))),
+    examples, exercises: irregularExercises(c.items),
     sources: sourcesOf('book', 'wiktionary', ...(examples.length ? ['tatoeba'] : []))
   };
   lessons.push(lesson);

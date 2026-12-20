@@ -18,6 +18,9 @@ import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
 import {Music} from './screens/Music';
 import {MusicPage} from './screens/MusicPage';
+import {Lessons} from './screens/Lessons';
+import {LessonPage} from './screens/LessonPage';
+import {watchLessons, type LessonDoc} from './data/lessons';
 import {Review} from './screens/Review';
 import {Library} from './screens/Library';
 import {SettingsScreen} from './screens/Settings';
@@ -38,6 +41,7 @@ function Workspace({user}: {user: User}) {
   const [texts, setTexts] = useState<TextDoc[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
+  const [lessons, setLessons] = useState<LessonDoc[]>([]);
   const migrated = useRef('');
   const live = useRef({cards, providers, settings, ready: false});
   // A fila só começa depois que os Ajustes e os provedores chegam do banco: antes disso o uso do dia está vazio.
@@ -45,7 +49,7 @@ function Workspace({user}: {user: User}) {
   useEffect(() => startAudioQueue(() => live.current), []);
 
   useEffect(() => {
-    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings)];
+    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings), watchLessons(setLessons)];
     return () => stops.forEach(stop => stop());
   }, []);
 
@@ -86,6 +90,8 @@ function Workspace({user}: {user: User}) {
         const tab = /\/estudar$/.test(location.hash) ? 'study' : 'play';
         return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
+      {route === 'licoes' && !param && <Lessons states={lessons} />}
+      {route === 'licoes' && param && <LessonPage key={param} id={param} states={lessons} highlights={highlights} providers={providers} />}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
       {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}

@@ -110,6 +110,15 @@ export function parseVerbTable(mdx) {
   return out;
 }
 
+/** Lista curada [verbo, passado, particípio] com o significado (e 3ª pessoa, -ing) da tabela, quando o verbo está nela. */
+export function curateVerbs(table, curated) {
+  const byVerb = new Map(table.map(v => [v.verb.toLowerCase(), v]));
+  return curated.map(([verb, past, pp]) => {
+    const t = byVerb.get(verb);
+    return {verb, third: t?.third ?? '', past, pp, ing: t?.ing ?? '', meaning: t?.meaning ?? ''};
+  });
+}
+
 export function chunkVerbs(verbs, size = 15) {
   return chunk(verbs, size).map((items, i) => ({
     id: `irr-${String(i + 1).padStart(2, '0')}`,

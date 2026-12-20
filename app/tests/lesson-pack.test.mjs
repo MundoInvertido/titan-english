@@ -102,3 +102,16 @@ test('pickExamples com expressões fixas (gramática)', () => {
   assert.ok(hasWords("What's your name, Tom?", ["what's your name"]));
   assert.ok(!hasWords('Somehow it worked.', ['how']));
 });
+
+test('curateVerbs: formas da lista curada, significado da tabela quando houver', async () => {
+  const {curateVerbs} = await import('../src/domain/lesson-pack.mjs');
+  const table = [
+    {verb: 'bid', third: 'bids', past: 'in', pp: 'cards', ing: 'bidding', meaning: 'propose a payment'},
+    {verb: 'work', third: 'works', past: 'worked', pp: 'worked', ing: 'working', meaning: 'do a job'}
+  ];
+  const out = curateVerbs(table, [['bid', 'bid', 'bid'], ['go', 'went', 'gone']]);
+  assert.deepEqual(out, [
+    {verb: 'bid', third: 'bids', past: 'bid', pp: 'bid', ing: 'bidding', meaning: 'propose a payment'},
+    {verb: 'go', third: '', past: 'went', pp: 'gone', ing: '', meaning: ''}
+  ]);
+});

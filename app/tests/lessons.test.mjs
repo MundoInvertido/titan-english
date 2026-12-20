@@ -42,3 +42,12 @@ test('isGeneratedId', () => {
   assert.ok(isGeneratedId('mine-abc'));
   assert.ok(!isGeneratedId('a1-greetings'));
 });
+
+test('checkAnswer aceita qualquer forma de "a/b"', () => {
+  assert.ok(checkAnswer('burned/burnt', 'burnt'));
+  assert.ok(checkAnswer('burned/burnt', 'Burned'));
+  assert.ok(checkAnswer('was/were', 'were'));
+  assert.ok(checkAnswer('burned/burnt', 'burned/burnt'));
+  assert.ok(!checkAnswer('burned/burnt', 'burn'));
+  assert.ok(!checkAnswer('was/were', ''));
+});
