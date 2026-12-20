@@ -47,3 +47,30 @@ test('pedidos', () => {
   assert.equal(parseExplain('  Resumo.  '), 'Resumo.');
   assert.equal(parseExplain('   '), null);
 });
+
+test('placePoint: posição da frase e trecho do vídeo', async () => {
+  const {placePoint} = await import('../src/domain/lesson-ai.mjs');
+  const paragraph = 'I woke up late. Then I gave up on breakfast. It was fine.';
+  const p = {sentence: 'Then I gave up on breakfast.', target: 'gave up', para: 2};
+  const times = [null, [[], [], {t: [10, 12.5, 15]}]];
+  assert.deepEqual(placePoint(p, paragraph, times, 1), {...p, offset: 16, t: 12.5, end: 15});
+  // texto comum: sem tempos
+  assert.deepEqual(placePoint(p, paragraph, [], 0), {...p, offset: 16});
+  // frase que sumiu do parágrafo: sem offset
+  assert.deepEqual(placePoint({...p, sentence: 'Gone.'}, paragraph, [], 0), {...p, sentence: 'Gone.'});
+});
+
+test('runPool: no máximo N ao mesmo tempo, resultados na ordem', async () => {
+  const {runPool} = await import('../src/domain/lesson-ai.mjs');
+  let now = 0, peak = 0;
+  const jobs = [30, 10, 20, 5, 15].map((ms, i) => async () => {
+    now++; peak = Math.max(peak, now);
+    await new Promise(r => setTimeout(r, ms));
+    now--;
+    if (i === 3) throw new Error('falhou');
+    return i;
+  });
+  const out = await runPool(jobs, 3);
+  assert.equal(peak, 3);
+  assert.deepEqual(out.map(r => r.ok ? r.value : r.error.message), [0, 1, 2, 'falhou', 4]);
+});

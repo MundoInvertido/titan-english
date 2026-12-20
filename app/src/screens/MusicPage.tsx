@@ -2,9 +2,10 @@ import type {ProvidersDoc} from '../data/providers';
 import type {Highlight, TextDoc} from '../data/texts';
 import {MusicGame} from './MusicGame';
 import {Reader} from './Reader';
+import type {LessonDoc} from '../data/lessons';
 
 /** Página da música: abas Jogar (#/musicas/<id>) e Estudar (#/musicas/<id>/estudar). */
-export function MusicPage({text, tab, highlights, providers}: {text: TextDoc; tab: 'play' | 'study'; highlights: Highlight[]; providers: ProvidersDoc}) {
+export function MusicPage({text, tab, highlights, providers, lessons}: {text: TextDoc; tab: 'play' | 'study'; highlights: Highlight[]; providers: ProvidersDoc; lessons: LessonDoc[]}) {
   const base = `#/musicas/${text.id}`;
   return (
     <>
@@ -14,7 +15,7 @@ export function MusicPage({text, tab, highlights, providers}: {text: TextDoc; ta
       </nav>
       {tab === 'play'
         ? <section className="card page-card"><p className="muted"><a className="quiet-link" href="#/musicas">← Music</a> · {text.title}</p><MusicGame text={text} highlights={highlights} providers={providers} /></section>
-        : <Reader text={text} highlights={highlights} providers={providers} />}
+        : <Reader text={text} highlights={highlights} providers={providers} lessons={lessons} />}
     </>
   );
 }

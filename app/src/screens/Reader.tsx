@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Copy, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Repeat, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Copy, GraduationCap, Sparkles, ExternalLink, Highlighter, Lock, LockOpen, Pause, Play, RefreshCw, Repeat, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
 import {addHighlightTo, loadParts, loadPartsWithTimes, removeHighlight, retranslate, saveReadPos, type Highlight, type ParaTimes, type TextDoc} from '../data/texts';
 import {sentenceAtTime, sentenceRange} from '../domain/video-text.mjs';
 import {VideoPlayer, type Seek} from './VideoPlayer';
@@ -10,6 +10,8 @@ import {splitSentences, sentenceAt, firstPos, nextPos, prevPos, progressOf} from
 import {ReaderPlayer, openaiVoiceReady, type PlayerState, type Pos} from '../data/reader-audio';
 import {voiceConfig} from '../data/voice';
 import {HearVideos} from './HearVideos';
+import {GenerateLesson} from './GenerateLesson';
+import type {LessonDoc} from '../data/lessons';
 
 const RATES = [0.8, 1, 1.2];
 type Sentence = {start: number; end: number; text: string};
@@ -71,7 +73,9 @@ function readSelection(root: HTMLElement): {pending?: Pending; crossed?: boolean
   return norm ? {pending: {para: Number(a.dataset.para), start: norm.start, end: norm.end, text: norm.text}} : {};
 }
 
-export function Reader({text, highlights, providers, load = loadParts}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; load?: (textId: string) => Promise<string[][]>}) {
+export function Reader({text, highlights, providers, lessons = [], load = loadParts}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; lessons?: LessonDoc[]; load?: (textId: string) => Promise<string[][]>}) {
+  const [generating, setGenerating] = useState(false);
+  const made = lessons.filter(l => !l.deleted && l.generated?.origin?.textId === text.id).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const [parts, setParts] = useState<string[][] | null>(null);
   const [times, setTimes] = useState<(ParaTimes[] | null)[]>([]);
   const [seek, setSeek] = useState<Seek | null>(null);
@@ -331,6 +335,13 @@ export function Reader({text, highlights, providers, load = loadParts}: {text: T
             </div>
           </div>
         )}
+        {parts && paragraphs.length > 0 && (
+          <p className="row reader-lesson" onClick={e => e.stopPropagation()}>
+            {!generating && <button className="btn quiet" onClick={() => setGenerating(true)}><Sparkles size={16} aria-hidden="true" />Gerar lição</button>}
+            {made && <a className="quiet-link" href={`#/licoes/${made.id}`}><GraduationCap size={15} aria-hidden="true" />Ver lição</a>}
+          </p>
+        )}
+        {generating && <GenerateLesson key={part} text={text} part={part} paragraphs={paragraphs} times={times} providers={providers} onClose={() => setGenerating(false)} />}
         {!parts && !message && <p className="muted">Carregando o texto…</p>}
         {paragraphs.map((p, i) => (
           <p key={i} data-para={i} className="para">

@@ -154,7 +154,7 @@ export function LessonPage({id, states, highlights, providers}: {id: string; sta
       {lesson.points && lesson.points.length > 0 && (
         <div className="prep-group">
           <h2>Pontos</h2>
-          {video && <div className="lesson-video"><VideoPlayer videoId={video} seek={seek} stopAtEnd /></div>}
+          {video && <div className="video-dock lesson-video"><VideoPlayer videoId={video} seek={seek} stopAtEnd /></div>}
           <ul className="lesson-points">
             {lesson.points.map((p, k) => (
               <li key={k}>

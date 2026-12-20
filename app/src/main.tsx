@@ -82,13 +82,13 @@ function Workspace({user}: {user: User}) {
       {(route === 'estudar' || route === 'videos') && param && (() => {
         const text = texts.find(t => t.id === param);
         const back = route === 'videos' ? <a href="#/videos">Voltar aos vídeos</a> : <a href="#/estudar">Voltar aos textos</a>;
-        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
+        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
       })()}
       {route === 'musicas' && !param && <Music texts={texts} highlights={highlights} />}
       {route === 'musicas' && param && (() => {
         const text = texts.find(t => t.id === param && t.music);
         const tab = /\/estudar$/.test(location.hash) ? 'study' : 'play';
-        return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
+        return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
       {route === 'licoes' && !param && <Lessons states={lessons} />}
       {route === 'licoes' && param && <LessonPage key={param} id={param} states={lessons} highlights={highlights} providers={providers} />}

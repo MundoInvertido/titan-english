@@ -1,4 +1,6 @@
 // Pedidos à IA do módulo Lessons e conferência das respostas. Funções puras.
+import {sentenceRange} from './video-text.mjs';
+import {splitSentences} from './sentences.mjs';
 
 const KINDS = ['grammar', 'phrasal', 'expression', 'pronunciation'];
 const MAX_POINTS = 12;
@@ -119,4 +121,30 @@ export function blankExercise({sentence, target}) {
   const i = sentence.toLowerCase().indexOf(target.toLowerCase());
   const prompt = i < 0 ? sentence : sentence.slice(0, i) + '___' + sentence.slice(i + target.length);
   return {type: 'fill', prompt, answer: i < 0 ? target : sentence.slice(i, i + target.length), speak: sentence};
+}
+
+/** Posição da frase no parágrafo (offset) e, em texto de vídeo com tempos, o trecho dela (t, end). */
+export function placePoint(point, paragraph, times, part) {
+  const offset = paragraph.indexOf(point.sentence);
+  if (offset < 0) return {...point};
+  const out = {...point, offset};
+  const i = splitSentences(paragraph).findIndex(s => offset < s.end);
+  const r = i < 0 ? null : sentenceRange(times, part, point.para, i);
+  if (r) { out.t = r.start; out.end = r.end; }
+  return out;
+}
+
+/** Roda as tarefas com no máximo `limit` ao mesmo tempo; devolve {ok, value} ou {ok:false, error} na ordem. */
+export async function runPool(jobs, limit) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  async function worker() {
+    while (next < jobs.length) {
+      const i = next++;
+      try { out[i] = {ok: true, value: await jobs[i]()}; }
+      catch (error) { out[i] = {ok: false, error}; }
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(limit, jobs.length)}, worker));
+  return out;
 }
