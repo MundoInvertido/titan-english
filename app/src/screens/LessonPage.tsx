@@ -7,7 +7,7 @@ import type {ProvidersDoc} from '../data/providers';
 import {browserSay} from '../data/browser-voice';
 import {parseMarkdown} from '../domain/markdown.mjs';
 import {MarkdownView} from './MarkdownView';
-import {LessonPractice} from './LessonPractice';
+import {LessonPractice, SKILLS, SKILL_LABEL, canPractice} from './LessonPractice';
 import {HearVideos} from './HearVideos';
 import {VideoPlayer, type Seek} from './VideoPlayer';
 
@@ -127,15 +127,18 @@ export function LessonPage({id, states, highlights, providers}: {id: string; sta
       <p className="muted"><a className="quiet-link" href="#/licoes">← Lessons</a> · {lesson.title}</p>
       <div className="row deck-head">
         <span className="home-card-label"><span>{KIND[lesson.kind] ?? lesson.kind}{lesson.level ? ` · ${lesson.level}` : ''}{state?.status ? ` · ${STATUS[state.status]}` : ''}</span></span>
-        {lesson.exercises.length > 0 && !practice && <button className="btn primary" onClick={() => setPractice(true)}>Praticar</button>}
+        {canPractice(lesson) && !practice && <button className="btn primary" onClick={() => setPractice(true)}>Praticar</button>}
       </div>
+      {state?.skills && Object.keys(state.skills).length > 0 && (
+        <p className="muted lesson-best">Melhor: {SKILLS.filter(k => state.skills![k]).map(k => `${SKILL_LABEL[k]} ${state.skills![k]!.right}/${state.skills![k]!.total}`).join(' · ')}</p>
+      )}
       {lesson.description && <p>{lesson.description}</p>}
       {lesson.origin && <p className="muted">De <a href={`#/${video ? 'videos' : 'estudar'}/${lesson.origin.textId}`}>{lesson.origin.title}</a></p>}
 
       {practice && (
         <div className="prep-group">
           <h2>Praticar</h2>
-          <LessonPractice exercises={lesson.exercises} onDone={(r, t) => { savePractice(id, r, t, state).catch(() => {}); }} />
+          <LessonPractice lesson={lesson} providers={providers} onDone={(r, t, sk) => { savePractice(id, r, t, state, sk).catch(() => {}); }} />
           <p><button className="btn quiet" onClick={() => setPractice(false)}>Fechar exercícios</button></p>
         </div>
       )}

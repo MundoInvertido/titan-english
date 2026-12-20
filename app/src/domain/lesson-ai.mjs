@@ -161,7 +161,7 @@ export function buildWritingPrompt({task, pt, reference, topic, answer}) {
     'Você corrige o inglês de um brasileiro que está estudando.',
     ...what,
     `Resposta do aluno: "${answer}"`,
-    'Responda só com JSON: {"correct": true|false, "corrected": "a resposta corrigida (ou a mesma, se estiver certa)", "explanation": "em português do Brasil, no máximo 60 palavras, dizendo o que mudou e por quê"}.',
+    'Responda só com JSON: {"correct": true|false, "corrected": "a resposta corrigida (ou a mesma, se estiver certa)", "explanation": "em português do Brasil, falando direto com a pessoa (você), no máximo 60 palavras, dizendo o que mudou e por quê"}.',
     'Erros só de pontuação ou maiúscula não tornam a resposta errada.'
   ].join('\n');
 }

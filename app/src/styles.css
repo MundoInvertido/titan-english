@@ -638,3 +638,14 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .gen-lesson .deck-head { margin-bottom: 8px; }
 .gen-points { list-style: none; margin: 0 0 12px; padding: 0; }
 .gen-points li { padding: 8px 0; border-top: 1px solid var(--line); }
+.lesson-step-head { justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.lesson-skill { font-size: .8rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--soft); color: var(--accent); }
+.lesson-progress { background: var(--surface-raised); height: 6px; margin-bottom: 16px; }
+.lesson-step { min-height: 120px; }
+.lesson-say { font-size: 1.15rem; margin: 0 0 12px; }
+.lesson-say .icon { display: inline-grid; vertical-align: middle; color: var(--muted); }
+.lesson-feedback-block { margin-top: 12px; }
+.lesson-feedback-block > p { margin: 0 0 8px; }
+.lesson-fill textarea { flex: 1; }
+.lesson-skills { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; margin: 0 0 12px; }
+.lesson-best { margin: 0 0 8px; }

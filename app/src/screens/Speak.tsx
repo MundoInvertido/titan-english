@@ -88,7 +88,11 @@ function ipaWords(ipa: string, count: number): string[] | null {
 }
 
 /** Ouvir, Falar e a nota da fala. Montado com `key={card.id}`: trocar de card desmonta e para tudo. */
-export function Speak({card, providers, revealed, hideText, cheer: cheerOn}: {card: Card; providers: ProvidersDoc; revealed: boolean; hideText: boolean; cheer: boolean}) {
+/** `onScore`: quem usa fora dos cards (prática da lição) recebe a nota e nada vai para o histórico do card. */
+export function Speak({card, providers, revealed, hideText, cheer: cheerOn, onScore}: {
+  card: Pick<Card, 'id' | 'front' | 'ipa' | 'pronunciation'>; providers: ProvidersDoc; revealed: boolean; hideText: boolean; cheer: boolean;
+  onScore?: (score: number) => void;
+}) {
   const support = useMemo(speechSupport, []);
   const browserMode = useMemo(listenMode, []);
   const [remote, setRemote] = useState(() => remoteScoring(providers));
@@ -126,7 +130,7 @@ export function Speak({card, providers, revealed, hideText, cheer: cheerOn}: {ca
   function scored(r: Result, method: Attempt['method']) {
     setResult(r);
     setSessionBest(b => Math.max(b, r.score));
-    saveAttempt(card.id, r.score, method);
+    if (onScore) onScore(r.score); else saveAttempt(card.id, r.score, method);
     if (cheerOn && r.score >= 90) cheer();
   }
 
@@ -136,7 +140,7 @@ export function Speak({card, providers, revealed, hideText, cheer: cheerOn}: {ca
       const fb = await askFeedback(providers, await toWav(audio), card);
       if (!alive.current) return;
       setFeedback(fb);
-      if (record) saveAttempt(card.id, fb.score, 'ai');
+      if (record) { if (onScore) onScore(fb.score); else saveAttempt(card.id, fb.score, 'ai'); }
     } catch (e) {
       if (alive.current) setError((e as Error).message || 'Não consegui analisar a fala.');
     } finally {
