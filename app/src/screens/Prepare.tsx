@@ -6,13 +6,15 @@ import {createCards, dismissHighlight, videoMomentOf} from '../data/prepare';
 import {generateWithLlm} from '../data/llm';
 import {Marked} from './Review';
 import type {ProvidersDoc} from '../data/providers';
+import {ensureLessonsDeck, type Deck} from '../data/decks';
+import {lessonGroups} from '../domain/lesson-highlights.mjs';
 import {isPending, markExpression, sentenceOf} from '../domain/prepare.mjs';
 
 interface Row { en: string; pt: string; pron: string; ipa: string; notes: string; on: boolean; auto: boolean }
 
 const reversoUrl = (t: string) => `https://context.reverso.net/translation/english-portuguese/${encodeURIComponent(t)}`;
 
-function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: ProvidersDoc}) {
+function Item({h, text, providers, decks}: {h: Highlight; text: TextDoc; providers: ProvidersDoc; decks: Deck[]}) {
   const [rows, setRows] = useState<Row[]>(() => [
     {en: sentenceOf(h.context, h.text), pt: h.translation || h.quick || '', pron: '', ipa: '', notes: '', on: true, auto: true},
     ...h.examples.map(e => ({en: e.en, pt: e.pt, pron: e.pron ?? '', ipa: e.ipa ?? '', notes: '', on: false, auto: true}))
@@ -56,7 +58,11 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
 
   async function create() {
     setBusy(true); setError('');
-    try { await createCards(h, chosen, text.deckId, text.title, await videoMomentOf(h, text).catch(() => null)); }
+    try {
+      // Grifo de lição: o baralho Lessons só nasce quando o primeiro card é criado.
+      const deckId = text.deckId || await ensureLessonsDeck(decks);
+      await createCards(h, chosen, deckId, text.title, await videoMomentOf(h, text).catch(() => null));
+    }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -104,10 +110,14 @@ function Item({h, text, providers}: {h: Highlight; text: TextDoc; providers: Pro
   );
 }
 
-export function Prepare({texts, highlights, providers}: {texts: TextDoc[]; highlights: Highlight[]; providers: ProvidersDoc}) {
-  const groups = texts
-    .map(t => ({text: t, items: highlights.filter(h => h.textId === t.id && isPending(h)).sort((a, b) => a.createdAt - b.createdAt)}))
-    .filter(g => g.items.length);
+export function Prepare({texts, highlights, providers, decks}: {texts: TextDoc[]; highlights: Highlight[]; providers: ProvidersDoc; decks: Deck[]}) {
+  const lessonsDeck = decks.find(d => d.kind === 'lessons' && !d.deleted)?.id ?? '';
+  const groups = [
+    ...texts
+      .map(t => ({text: t, items: highlights.filter(h => h.textId === t.id && isPending(h)).sort((a, b) => a.createdAt - b.createdAt)}))
+      .filter(g => g.items.length),
+    ...(lessonGroups(highlights, lessonsDeck) as {text: TextDoc; items: Highlight[]}[])
+  ];
   const total = groups.reduce((n, g) => n + g.items.length, 0);
 
   return (
@@ -119,7 +129,7 @@ export function Prepare({texts, highlights, providers}: {texts: TextDoc[]; highl
       {groups.map(g => (
         <div key={g.text.id} className="prep-group">
           <h2>{g.text.title}</h2>
-          {g.items.map(h => <Item key={h.id} h={h} text={g.text} providers={providers} />)}
+          {g.items.map(h => <Item key={h.id} h={h} text={g.text} providers={providers} decks={decks} />)}
         </div>
       ))}
     </section>

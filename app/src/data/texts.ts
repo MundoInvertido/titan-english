@@ -6,6 +6,7 @@ import type {Translation} from './gemini';
 import {translateWithLlm} from './llm';
 import type {ProvidersDoc} from './providers';
 import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight} from '../domain/texts.mjs';
+import {lessonTextId} from '../domain/lesson-highlights.mjs';
 
 export interface TextDoc {
   id: string; title: string; deckId: string; partCount: number;
@@ -35,6 +36,8 @@ export interface Highlight {
   text: string; context: string; status: 'pending' | 'done' | 'error';
   translation: string; examples: Translation['examples']; error?: string; quick?: string;
   pronunciation?: string; ipa?: string; prepared?: string[]; dismissed?: boolean;
+  /** Só nos grifos feitos nos exemplos de uma lição da trilha (textId 'lesson:<id>'). */
+  lessonTitle?: string;
   createdAt: number; updatedAt: number; deleted: boolean;
 }
 
@@ -109,6 +112,27 @@ export async function addHighlightTo(
     status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
   }));
   void translateInto(id, sel.text, paragraph, providers);
+  return id;
+}
+
+/** Grifo num exemplo de lição da trilha: textId 'lesson:<id>', parte 0, parágrafo = índice do exemplo. */
+export async function addLessonHighlight(
+  lessonId: string, lessonTitle: string, exampleIndex: number, sentence: string, start: number, end: number,
+  existing: Highlight[], providers: ProvidersDoc
+): Promise<string> {
+  const textId = lessonTextId(lessonId);
+  const sel = normalizeSelection(sentence, start, end);
+  if (!sel) throw new Error('Selecione uma palavra ou expressão.');
+  if (!addsHighlight(existing.filter(h => h.textId === textId), {part: 0, para: exampleIndex, start: sel.start, end: sel.end})) {
+    throw new Error('Esse trecho já está grifado.');
+  }
+  const id = doc(highlightsCol()).id;
+  const now = Date.now();
+  await acked(setDoc(highlightDoc(id), {
+    textId, lessonTitle, part: 0, para: exampleIndex, start: sel.start, end: sel.end, text: sel.text, context: sentence.slice(0, 600), quick: '',
+    status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
+  }));
+  void translateInto(id, sel.text, sentence, providers);
   return id;
 }
 

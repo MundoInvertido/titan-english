@@ -4,7 +4,7 @@ import {cardsCol, type Card} from './cards';
 import {NO_DECK, noteDeckId, planDeckMigration} from '../domain/decks.mjs';
 
 export interface Deck {
-  id: string; title: string; kind: 'note' | 'text' | 'video' | 'manual';
+  id: string; title: string; kind: 'note' | 'text' | 'video' | 'manual' | 'lessons';
   parentId: string | null; createdAt: number; updatedAt: number; deleted: boolean;
 }
 
@@ -62,3 +62,9 @@ export async function deleteDeck(id: string): Promise<number> {
 }
 
 export const moveCard = (cardId: string, deckId: string) => updateDoc(doc(cardsCol(), cardId), {deckId, updatedAt: Date.now()});
+
+/** O baralho "Lessons" (cards dos grifos feitos nas lições da trilha); cria na primeira vez. */
+export async function ensureLessonsDeck(decks: Deck[]): Promise<string> {
+  const found = decks.find(d => d.kind === 'lessons' && !d.deleted);
+  return found ? found.id : createDeck('Lessons', 'lessons');
+}

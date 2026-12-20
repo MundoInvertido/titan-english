@@ -86,7 +86,7 @@ function Workspace({user}: {user: User}) {
         const tab = /\/estudar$/.test(location.hash) ? 'study' : 'play';
         return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
-      {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} />}
+      {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
       {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
       {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} providers={providers} /></section>}
