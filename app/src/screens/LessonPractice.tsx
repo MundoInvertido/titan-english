@@ -1,19 +1,21 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Flame, Volume2, VolumeX} from 'lucide-react';
-import type {Exercise, Lesson, Skill, SkillScores} from '../data/lessons';
+import type {Example, Exercise, Lesson, PhrasalItem, Point, Skill, SkillScores, VerbItem} from '../data/lessons';
 import type {ProvidersDoc} from '../data/providers';
 import type {LessonGame} from '../data/lesson-stats';
 import {speechSupport} from '../data/speech';
 import {buildSession, sessionTotals} from '../domain/lesson-session.mjs';
+import {buildGuided} from '../domain/lesson-guided.mjs';
 import {goalProgress, sessionXp, streakDays, XP} from '../domain/lesson-game.mjs';
 import {cheer, levelFromXp} from '../domain/music-score.mjs';
 import {sfx} from './music-sfx';
 import {GoalBar, dayLabel} from './lesson-game-ui';
+import {ReadExamples, ReadItems, ReadPoint, ReadSection} from './lesson-read-steps';
 import {DictationStep, FreeWriteStep, PickStep, QuestionStep, SpeakStep, TranslateStep, type Answer} from './lesson-steps';
 
 export const SKILLS: Skill[] = ['questions', 'listening', 'speaking', 'writing'];
 export const SKILL_LABEL: Record<Skill, string> = {questions: 'Questões', listening: 'Escuta', speaking: 'Fala', writing: 'Escrita'};
-const STEP_LABEL: Record<Skill, string> = {questions: 'Questão', listening: 'Escuta', speaking: 'Fala', writing: 'Escrita'};
+const STEP_LABEL: Record<Skill | 'read', string> = {read: 'Estudo', questions: 'Questão', listening: 'Escuta', speaking: 'Fala', writing: 'Escrita'};
 const SOUND_KEY = 'titan-lessons-sound';
 
 type Step =
@@ -22,7 +24,12 @@ type Step =
   | {skill: 'listening'; type: 'pick'; sentence: string; options: string[]}
   | {skill: 'speaking'; type: 'speak'; sentence: string}
   | {skill: 'writing'; type: 'translate'; pt: string; sentence: string}
-  | {skill: 'writing'; type: 'free'; topic: string};
+  | {skill: 'writing'; type: 'free'; topic: string}
+  | {skill: 'read'; type: 'read'; title: string; md: string}
+  | {skill: 'read'; type: 'items'; items: (PhrasalItem | VerbItem)[]; phrasal: boolean}
+  | {skill: 'read'; type: 'examples'; examples: Pick<Example, 'en' | 'pt'>[]}
+  | {skill: 'read'; type: 'point'; point: Point};
+export type PracticeMode = 'guided' | 'practice';
 
 type Fx = {kind: 'right' | 'wrong' | 'cheer'; text: string; n: number};
 /** Situação de antes do fim: o XP da sessão chega ao banco depois. */
@@ -35,13 +42,22 @@ const caps = () => {
 
 /** Há algo para praticar nesta lição? (exercícios ou frases) */
 export const canPractice = (lesson: Lesson): boolean => buildSession(lesson, 'x', caps()).length > 0;
+/** Dá para estudar e praticar junto? (há o que ler e o que praticar) */
+export const canGuide = (lesson: Lesson): boolean => buildGuided(lesson, 'x', caps()).length > 0;
 
-/** Sessão misturada: questões, escuta, fala e escrita, um passo por vez, com XP, sequência e som. */
-export function LessonPractice({lesson, providers, game, onDone}: {
+/**
+ * Sessão de uma lição, um passo por vez, com XP, sequência e som. `practice`: só exercícios misturados.
+ * `guided`: lê um pedaço e pratica esse pedaço; ler não conta em acertos. `readExtra` vai nos pedaços da explicação.
+ */
+export function LessonPractice({lesson, providers, game, onDone, mode = 'practice', readExtra}: {
   lesson: Lesson; providers: ProvidersDoc; game: LessonGame; onDone: (right: number, total: number, skills: SkillScores) => void;
+  mode?: PracticeMode; readExtra?: React.ReactNode;
 }) {
   const [run, setRun] = useState(0);
-  const steps = useMemo(() => buildSession(lesson, `${new Date().toDateString()}#${run}`, caps()) as Step[], [lesson, run]);
+  const steps = useMemo(() => {
+    const seed = `${new Date().toDateString()}#${run}`;
+    return (mode === 'guided' ? buildGuided(lesson, seed, caps()) : buildSession(lesson, seed, caps())) as Step[];
+  }, [lesson, run, mode]);
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<(boolean | null | undefined)[]>([]);
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) !== '0');
@@ -49,14 +65,18 @@ export function LessonPractice({lesson, providers, game, onDone}: {
   const [fx, setFx] = useState<Fx | null>(null);
   const [before, setBefore] = useState<Before | null>(null);
   const fxN = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
   const done = i >= steps.length;
   const step = steps[i];
-  const answered = answers[i] !== undefined;
+  const reading = step?.skill === 'read';
+  const answered = reading || answers[i] !== undefined;
   const totalsOf = (a: typeof answers) =>
-    sessionTotals(steps.map((s, k) => ({skill: s.skill, ok: a[k] === undefined ? null : a[k]!}))) as {right: number; total: number; bySkill: SkillScores};
+    sessionTotals(steps.map((s, k) => ({skill: s.skill, ok: s.skill === 'read' || a[k] === undefined ? null : a[k]!}))) as {right: number; total: number; bySkill: SkillScores};
   const totals = totalsOf(answers);
 
   useEffect(() => { localStorage.setItem(SOUND_KEY, sound ? '1' : '0'); }, [sound]);
+  // Depois de um texto longo, o passo seguinte começa no topo.
+  useEffect(() => { const el = box.current; if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({block: 'start'}); }, [i]);
   const play = (k: keyof typeof sfx) => { if (sound) sfx[k](); };
 
   // Na fala vale a melhor tentativa: um acerto não volta a erro. Som e sequência só na 1ª resposta (ou no 1º acerto).
@@ -161,14 +181,14 @@ export function LessonPractice({lesson, providers, game, onDone}: {
 
   const id = `${run}-${i}`;
   return (
-    <div className="lesson-practice">
+    <div className="lesson-practice" ref={box}>
       <div className="row lesson-step-head">
         <span className={`lesson-skill skill-${step.skill}`}>{STEP_LABEL[step.skill]}</span>
         {combo.now >= 2 && <span key={combo.now} className="music-combo"><Flame size={14} aria-hidden="true" />{combo.now}</span>}
         <span className="muted lesson-step-count">Passo {i + 1} de {steps.length} · {totals.right} {totals.right === 1 ? 'acerto' : 'acertos'}</span>
         {soundButton}
       </div>
-      <div className="music-xp-bar lesson-progress" role="progressbar" aria-label="Progresso da prática" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i}>
+      <div className="music-xp-bar lesson-progress" role="progressbar" aria-label={mode === 'guided' ? 'Progresso da lição' : 'Progresso da prática'} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i}>
         <span style={{width: `${(100 * i) / steps.length}%`}} />
       </div>
       <div className="music-toast-slot lesson-toast-slot" aria-live="polite">
@@ -181,10 +201,14 @@ export function LessonPractice({lesson, providers, game, onDone}: {
         {step.type === 'speak' && <SpeakStep sentence={step.sentence} providers={providers} stepId={`lesson-${lesson.id}-${id}`} onAnswer={answer} />}
         {step.type === 'translate' && <TranslateStep pt={step.pt} sentence={step.sentence} providers={providers} onAnswer={answer} />}
         {step.type === 'free' && <FreeWriteStep topic={step.topic} providers={providers} onAnswer={answer} />}
+        {step.type === 'read' && <ReadSection title={step.title} md={step.md} extra={readExtra} />}
+        {step.type === 'items' && <ReadItems items={step.items} phrasal={step.phrasal} />}
+        {step.type === 'examples' && <ReadExamples examples={step.examples} />}
+        {step.type === 'point' && <ReadPoint point={step.point} />}
       </div>
       <p className="row lesson-actions">
         {answered
-          ? <button className="btn primary" onClick={() => next()}>{i + 1 < steps.length ? 'Próximo' : 'Ver resultado'}</button>
+          ? <button className="btn primary" onClick={() => next()}>{i + 1 < steps.length ? (reading ? 'Continuar' : 'Próximo') : 'Ver resultado'}</button>
           : <button className="btn quiet" onClick={skip}>Pular</button>}
       </p>
     </div>

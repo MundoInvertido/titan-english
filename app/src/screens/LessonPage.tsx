@@ -7,7 +7,7 @@ import type {ProvidersDoc} from '../data/providers';
 import {browserSay} from '../data/browser-voice';
 import {parseMarkdown} from '../domain/markdown.mjs';
 import {MarkdownView} from './MarkdownView';
-import {LessonPractice, SKILLS, SKILL_LABEL, canPractice} from './LessonPractice';
+import {LessonPractice, SKILLS, SKILL_LABEL, canGuide, canPractice, type PracticeMode} from './LessonPractice';
 import {addLessonXp, type LessonGame} from '../data/lesson-stats';
 import {sessionXp} from '../domain/lesson-game.mjs';
 import {HearVideos} from './HearVideos';
@@ -63,13 +63,18 @@ function Selectable({text, mark, onPick}: {text: string; mark?: string; onPick: 
   );
 }
 
+/** Durante a sessão, a lição inteira fica recolhida em "Ver a lição inteira"; fora dela, aparece normal. */
+function Whole({open, children}: {open: boolean; children: React.ReactNode}) {
+  return open ? <>{children}</> : <details className="lesson-whole"><summary>Ver a lição inteira</summary>{children}</details>;
+}
+
 const tatoebaLink = (ref: string) => ref.startsWith('tatoeba:') ? `https://tatoeba.org/pt-br/sentences/show/${ref.slice(8)}` : '';
 
 /** Página de uma lição (#/licoes/<id>). */
 export function LessonPage({id, states, highlights, providers, game}: {id: string; states: LessonDoc[]; highlights: Highlight[]; providers: ProvidersDoc; game: LessonGame}) {
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [error, setError] = useState('');
-  const [practice, setPractice] = useState(false);
+  const [practice, setPractice] = useState<PracticeMode | null>(null);
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState('');
   const [hearing, setHearing] = useState<string | null>(null);
@@ -123,13 +128,24 @@ export function LessonPage({id, states, highlights, providers, game}: {id: strin
   const phrasal = lesson.kind === 'phrasal';
   const items = lesson.items ?? [];
   const video = lesson.origin?.videoId;
+  const guided = canGuide(lesson);
+  const ptNote = pt.length > 0
+    ? <details className="lesson-pt"><summary>Explicação em português</summary><div className="notice"><MarkdownView blocks={pt} /></div></details>
+    : lesson.intro
+      ? <p><button className="btn quiet" disabled={explaining} onClick={() => void explain()}><Sparkles size={16} aria-hidden="true" />{explaining ? 'Explicando…' : 'Explicar em português'}</button>{explainError && <span className="error" role="alert"> {explainError}</span>}</p>
+      : null;
 
   return (
     <section className="card page-card lesson-page">
       <p className="muted"><a className="quiet-link" href="#/licoes">← Lessons</a> · {lesson.title}</p>
       <div className="row deck-head">
         <span className="home-card-label"><span>{KIND[lesson.kind] ?? lesson.kind}{lesson.level ? ` · ${lesson.level}` : ''}{state?.status ? ` · ${STATUS[state.status]}` : ''}</span></span>
-        {canPractice(lesson) && !practice && <button className="btn primary" onClick={() => setPractice(true)}>Praticar</button>}
+        {!practice && (guided
+          ? <span className="row lesson-actions">
+              <button className="btn" onClick={() => setPractice('practice')}>Só praticar</button>
+              <button className="btn primary" onClick={() => setPractice('guided')}>Começar a lição</button>
+            </span>
+          : canPractice(lesson) && <button className="btn primary" onClick={() => setPractice('practice')}>Praticar</button>)}
       </div>
       {state?.skills && Object.keys(state.skills).length > 0 && (
         <p className="muted lesson-best">Melhor: {SKILLS.filter(k => state.skills![k]).map(k => `${SKILL_LABEL[k]} ${state.skills![k]!.right}/${state.skills![k]!.total}`).join(' · ')}</p>
@@ -139,14 +155,16 @@ export function LessonPage({id, states, highlights, providers, game}: {id: strin
 
       {practice && (
         <div className="prep-group">
-          <h2>Praticar</h2>
-          <LessonPractice lesson={lesson} providers={providers} game={game} onDone={(r, t, sk) => {
+          <h2>{practice === 'guided' ? 'Lição' : 'Praticar'}</h2>
+          <LessonPractice key={practice} mode={practice} readExtra={ptNote} lesson={lesson} providers={providers} game={game} onDone={(r, t, sk) => {
             savePractice(id, r, t, state, sk).catch(() => {});
             addLessonXp(sessionXp(r, t), game.today).catch(() => {});
           }} />
-          <p><button className="btn quiet" onClick={() => setPractice(false)}>Fechar exercícios</button></p>
+          <p><button className="btn quiet" onClick={() => setPractice(null)}>{practice === 'guided' ? 'Sair da lição' : 'Fechar exercícios'}</button></p>
         </div>
       )}
+
+      <Whole open={!practice}>
 
       {lesson.intro && (
         <div className="prep-group">
@@ -233,6 +251,8 @@ export function LessonPage({id, states, highlights, providers, game}: {id: strin
           </ul>
         </div>
       )}
+
+      </Whole>
 
       {lesson.sources.length > 0 && (
         <p className="muted lesson-foot">Fontes: {lesson.sources.map((s, k) => (

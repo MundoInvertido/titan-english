@@ -688,3 +688,10 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .lesson-xp-gain { animation: music-pop .5s ease-out; }
 }
 @keyframes lesson-pulse { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--theme-button) 12%, transparent); } }
+
+/* Lição guiada: pedaços para ler entre os exercícios. */
+.lesson-read h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.lesson-read .lesson-examples { margin-bottom: 0; }
+.lesson-pt summary, .lesson-whole > summary { cursor: pointer; margin: 8px 0; }
+.lesson-whole { margin-top: 8px; }
+.lesson-whole > summary { font-weight: 600; }
