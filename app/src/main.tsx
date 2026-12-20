@@ -1,4 +1,4 @@
-import {StrictMode, useEffect, useRef, useState} from 'react';
+import {StrictMode, useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/500.css';
@@ -21,6 +21,9 @@ import {MusicPage} from './screens/MusicPage';
 import {Lessons} from './screens/Lessons';
 import {LessonPage} from './screens/LessonPage';
 import {watchLessons, type LessonDoc} from './data/lessons';
+import {watchLessonStats, EMPTY_LESSON_STATS, type LessonStats} from './data/lesson-stats';
+import {normalizeSrsOptions, studyDay} from './domain/scheduler.mjs';
+import {activeDays} from './domain/lesson-game.mjs';
 import {Review} from './screens/Review';
 import {Library} from './screens/Library';
 import {SettingsScreen} from './screens/Settings';
@@ -42,6 +45,7 @@ function Workspace({user}: {user: User}) {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
   const [lessons, setLessons] = useState<LessonDoc[]>([]);
+  const [lessonStats, setLessonStats] = useState<LessonStats>(EMPTY_LESSON_STATS);
   const migrated = useRef('');
   const live = useRef({cards, providers, settings, ready: false});
   // A fila só começa depois que os Ajustes e os provedores chegam do banco: antes disso o uso do dia está vazio.
@@ -49,7 +53,7 @@ function Workspace({user}: {user: User}) {
   useEffect(() => startAudioQueue(() => live.current), []);
 
   useEffect(() => {
-    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings), watchLessons(setLessons)];
+    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings), watchLessons(setLessons), watchLessonStats(setLessonStats)];
     return () => stops.forEach(stop => stop());
   }, []);
 
@@ -72,12 +76,16 @@ function Workspace({user}: {user: User}) {
 
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   const toggleTheme = () => saveSettings({theme: dark ? 'light' : 'dark'});
+  // Dia de estudo (respeita o Início do dia) e dias que contam na ofensiva: revisão ou XP nas Lessons.
+  const today = studyDay(Date.now(), normalizeSrsOptions(settings).dayStartHour);
+  const lessonDays = useMemo(() => activeDays(lessonStats.days) as string[], [lessonStats.days]);
+  const game = {stats: lessonStats, today, studyDays: [...reviews.map(r => r.day), ...lessonDays]};
   const needsBackup = cards.length > 0 && Date.now() - settings.lastBackupAt > MONTH;
 
   return (
     <Shell route={route} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
       {needsBackup && route !== 'ajustes' && <p className="notice">Faça um backup. <a href="#/ajustes">Abrir Ajustes</a></p>}
-      {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} />}
+      {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} lessonDays={lessonDays} />}
       {(route === 'estudar' || route === 'videos') && !param && <Study key={route} kind={route === 'videos' ? 'video' : 'text'} texts={texts} highlights={highlights} providers={providers} />}
       {(route === 'estudar' || route === 'videos') && param && (() => {
         const text = texts.find(t => t.id === param);
@@ -90,8 +98,8 @@ function Workspace({user}: {user: User}) {
         const tab = /\/estudar$/.test(location.hash) ? 'study' : /\/ajustar$/.test(location.hash) ? 'sync' : 'play';
         return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
-      {route === 'licoes' && !param && <Lessons states={lessons} />}
-      {route === 'licoes' && param && <LessonPage key={param} id={param} states={lessons} highlights={highlights} providers={providers} />}
+      {route === 'licoes' && !param && <Lessons states={lessons} game={game} />}
+      {route === 'licoes' && param && <LessonPage key={param} id={param} states={lessons} highlights={highlights} providers={providers} game={game} />}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
       {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}

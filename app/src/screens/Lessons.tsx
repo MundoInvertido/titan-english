@@ -2,6 +2,9 @@ import {useEffect, useMemo, useState} from 'react';
 import {GraduationCap, Pencil, Trash2} from 'lucide-react';
 import {deleteGenerated, loadIndex, renameGenerated, type LessonDoc, type LessonIndex} from '../data/lessons';
 import {lastOpened, listView} from '../domain/lessons.mjs';
+import {flattenTrack, PATH_TRACKS} from '../domain/lesson-game.mjs';
+import type {LessonGame} from '../data/lesson-stats';
+import {GamePanel, LessonPath} from './lesson-game-ui';
 
 type ViewLesson = {id: string; title: string; level: string; status: 'new' | 'seen' | 'practiced'};
 type ViewTrack = {id: string; title: string; groups: {title: string; lessons: ViewLesson[]}[]};
@@ -30,7 +33,7 @@ function CreditsView() {
 }
 
 /** Lista de Lessons (#/licoes): trilha por trilha e as lições geradas dos textos e vídeos. */
-export function Lessons({states: docs}: {states: LessonDoc[]}) {
+export function Lessons({states: docs, game}: {states: LessonDoc[]; game: LessonGame}) {
   const [index, setIndex] = useState<LessonIndex | null>(null);
   const [error, setError] = useState('');
   const [track, setTrack] = useState(() => localStorage.getItem(TRACK_KEY) || 'levels');
@@ -72,6 +75,7 @@ export function Lessons({states: docs}: {states: LessonDoc[]}) {
         </span>
         {lastTitle && <a className="btn primary" href={`#/licoes/${last}`}>Continuar: {lastTitle}</a>}
       </div>
+      <GamePanel game={game} />
       {error && <p className="error" role="alert">{error} <button className="btn" onClick={load}>Tentar de novo</button></p>}
       {!index && !error && <p className="muted">Carregando as lições…</p>}
 
@@ -99,7 +103,9 @@ export function Lessons({states: docs}: {states: LessonDoc[]}) {
               <button key={t.id} className={'btn' + (t.id === current.id ? ' primary' : '')} aria-pressed={t.id === current.id} onClick={() => setTrack(t.id)}>{t.title}</button>
             ))}
           </nav>
-          {current.groups.map(g => (
+          {PATH_TRACKS.includes(current.id)
+            ? <LessonPath track={current.id} lessons={flattenTrack(current)} start={game.stats.start[current.id] ?? 0} />
+            : current.groups.map(g => (
             <div key={g.title} className="prep-group">
               <h2>{g.title}</h2>
               <ul className="text-list">

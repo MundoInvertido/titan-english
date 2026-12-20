@@ -649,3 +649,42 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .lesson-fill textarea { flex: 1; }
 .lesson-skills { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; margin: 0 0 12px; }
 .lesson-best { margin: 0 0 8px; }
+/* Lessons — modo de jogo: meta do dia, ofensiva, caminho e efeitos da sessão. */
+.lesson-game { margin-top: 4px; }
+.lesson-game-foot { flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: .9rem; }
+.lesson-streak { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 600; }
+.lesson-streak.on { color: var(--accent); }
+.lesson-goal { display: inline-flex; align-items: center; gap: 6px; }
+.lesson-path { list-style: none; margin: 0; padding: 0; }
+.lesson-node { position: relative; }
+.lesson-node::before { content: ''; position: absolute; left: 21px; top: 0; bottom: 0; width: 3px; background: var(--line); }
+.lesson-node:first-child::before { top: 50%; }
+.lesson-node:last-child::before { bottom: 50%; }
+.lesson-node:only-child::before { display: none; }
+.lesson-node.done::before { background: var(--success); }
+.lesson-node-link { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 6px 8px 6px 0; border: 0; border-radius: var(--control-radius); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.lesson-node-link:hover .lesson-node-title, .lesson-node-link:focus-visible .lesson-node-title { text-decoration: underline; }
+.lesson-node-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lesson-dot { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--line); background: var(--card); color: var(--muted); font-weight: 600; }
+.lesson-node-text { display: grid; gap: 0; min-width: 0; }
+.lesson-node-text .muted { font-size: .85rem; }
+.lesson-node.done .lesson-dot { background: var(--success); border-color: var(--success); color: var(--card); }
+.lesson-node.done .lesson-node-text .muted { color: var(--success); }
+.lesson-node.current .lesson-dot { background: var(--theme-button); border-color: var(--theme-button); color: var(--theme-on-button); box-shadow: 0 0 0 6px color-mix(in srgb, var(--theme-button) 25%, transparent); }
+.lesson-node.current .lesson-node-title { font-weight: 600; }
+.lesson-node.current .lesson-node-text .muted { color: var(--accent); font-weight: 500; }
+.lesson-node.locked .lesson-dot { border-style: dashed; background: var(--surface-raised); }
+.lesson-node.locked .lesson-node-title { color: var(--muted); }
+.lesson-step-head .music-combo { margin-right: auto; }
+.lesson-step-count { margin-left: auto; }
+.lesson-step-head .icon { width: 34px; height: 34px; color: var(--muted); }
+.lesson-toast-slot { margin: -8px 0 4px; }
+.lesson-summary { margin-bottom: 12px; }
+.lesson-xp-gain { margin: 0; font-size: 2rem; font-weight: 700; color: var(--accent); }
+.lesson-summary .music-xp .hint { justify-content: center; margin-top: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-node.current .lesson-dot { animation: lesson-pulse 2s ease-in-out infinite; }
+  .lesson-step.shake { animation: music-shake .3s ease-in-out; }
+  .lesson-xp-gain { animation: music-pop .5s ease-out; }
+}
+@keyframes lesson-pulse { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--theme-button) 12%, transparent); } }

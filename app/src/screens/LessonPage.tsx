@@ -8,6 +8,8 @@ import {browserSay} from '../data/browser-voice';
 import {parseMarkdown} from '../domain/markdown.mjs';
 import {MarkdownView} from './MarkdownView';
 import {LessonPractice, SKILLS, SKILL_LABEL, canPractice} from './LessonPractice';
+import {addLessonXp, type LessonGame} from '../data/lesson-stats';
+import {sessionXp} from '../domain/lesson-game.mjs';
 import {HearVideos} from './HearVideos';
 import {VideoPlayer, type Seek} from './VideoPlayer';
 
@@ -64,7 +66,7 @@ function Selectable({text, mark, onPick}: {text: string; mark?: string; onPick: 
 const tatoebaLink = (ref: string) => ref.startsWith('tatoeba:') ? `https://tatoeba.org/pt-br/sentences/show/${ref.slice(8)}` : '';
 
 /** Página de uma lição (#/licoes/<id>). */
-export function LessonPage({id, states, highlights, providers}: {id: string; states: LessonDoc[]; highlights: Highlight[]; providers: ProvidersDoc}) {
+export function LessonPage({id, states, highlights, providers, game}: {id: string; states: LessonDoc[]; highlights: Highlight[]; providers: ProvidersDoc; game: LessonGame}) {
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [error, setError] = useState('');
   const [practice, setPractice] = useState(false);
@@ -138,7 +140,10 @@ export function LessonPage({id, states, highlights, providers}: {id: string; sta
       {practice && (
         <div className="prep-group">
           <h2>Praticar</h2>
-          <LessonPractice lesson={lesson} providers={providers} onDone={(r, t, sk) => { savePractice(id, r, t, state, sk).catch(() => {}); }} />
+          <LessonPractice lesson={lesson} providers={providers} game={game} onDone={(r, t, sk) => {
+            savePractice(id, r, t, state, sk).catch(() => {});
+            addLessonXp(sessionXp(r, t), game.today).catch(() => {});
+          }} />
           <p><button className="btn quiet" onClick={() => setPractice(false)}>Fechar exercícios</button></p>
         </div>
       )}

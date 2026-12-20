@@ -3,8 +3,8 @@ import {Flame, Layers, Play, RefreshCw, Target, Zap, ChevronRight} from 'lucide-
 import {dashboardStats} from '../domain/dashboard.mjs';
 import type {Card, ReviewLog, Settings} from '../data/cards';
 
-export function Home({cards, reviews, settings}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings}) {
-  const s = useMemo(() => dashboardStats(cards, reviews, settings, Date.now()), [cards, reviews, settings]);
+export function Home({cards, reviews, settings, lessonDays = []}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; lessonDays?: string[]}) {
+  const s = useMemo(() => dashboardStats(cards, reviews, settings, Date.now(), lessonDays), [cards, reviews, settings, lessonDays]);
   const ready = cards.length > 0;
   return (
     <>
@@ -33,7 +33,7 @@ export function Home({cards, reviews, settings}: {cards: Card[]; reviews: Review
         <article><span><Flame size={15} aria-hidden="true" /> Constância</span><strong>{s.streak} <small>{s.streak === 1 ? 'dia' : 'dias'}</small></strong></article>
         <article><span><Target size={15} aria-hidden="true" /> Acerto (14 dias)</span><strong>{s.accuracy === null ? '—' : `${s.accuracy}%`}</strong></article>
       </div>
-      <p className="muted hint"><Zap size={14} aria-hidden="true" /> A constância e o acerto olham os últimos 14 dias de revisão.</p>
+      <p className="muted hint"><Zap size={14} aria-hidden="true" /> A constância conta os dias com revisão ou com prática nas Lessons; o acerto olha os últimos 14 dias de revisão.</p>
     </>
   );
 }
