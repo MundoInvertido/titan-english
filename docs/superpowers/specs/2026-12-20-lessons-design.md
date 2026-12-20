@@ -1,6 +1,6 @@
 # Lessons — desenho
 
-Data: 20/12/2026. Situação: **aguardando aprovação do usuário**.
+Data: 20/12/2026. Situação: aprovado pelo usuário em 20/12/2026 (caminho A, "Gerar lição" em Textos e Vídeos, VOA "na próxima versão").
 Pesquisa de origem: conversa de 19–20/12 (pesquisa própria + pesquisa do ChatGPT de 20/12 em `Downloads/ChatGPT_pesquisereposítórios_20261220-0740.md`), com os repositórios baixados e abertos em 20/12.
 
 ## Intenção
@@ -119,7 +119,7 @@ As lições geradas usam o mesmo formato, com `points` (ver 5) no lugar de `intr
 - `users/{uid}/lessons/{id}`:
   - lição da trilha: só o estado `{status: 'seen'|'practiced', score, ptExplanation?, openedAt, updatedAt}` (o conteúdo vem do pacote);
   - lição gerada: o conteúdo inteiro (formato da seção 2) + estado + `origin`.
-- Grifos vindos de lição da trilha: o `Highlight` ganha `lessonId` e `textId: 'lessons'`; o Preparar mostra esses grifos agrupados por lição ("Lessons · <título>") e cria os cards num baralho **Lessons** (criado na primeira vez, kind `lessons`). O Preparar hoje usa `text.deckId` e `text.title`; para esses grifos, um "texto virtual" com o baralho Lessons e o título da lição cumpre o papel, sem gravar texto no Firestore. A frase do exemplo é o `context` do grifo. Grifos de lição gerada usam o texto de origem, sem mudança.
+- Grifos vindos de lição da trilha: o `Highlight` ganha `lessonTitle` e `textId: 'lesson:<id da lição>'` (part 0, para = índice do exemplo); o Preparar mostra esses grifos agrupados por lição ("Lessons · <título>") e cria os cards num baralho **Lessons** (criado na primeira vez, kind `lessons`). O Preparar hoje usa `text.deckId` e `text.title`; para esses grifos, um "texto virtual" com o baralho Lessons e o título da lição cumpre o papel, sem gravar texto no Firestore. A frase do exemplo é o `context` do grifo. Grifos de lição gerada usam o texto de origem, sem mudança.
 - Backup: a coleção `lessons` (geradas e estado da trilha) entra no backup e na restauração (`data/backup-format.mjs`).
 
 ## O que fica para quem constrói
