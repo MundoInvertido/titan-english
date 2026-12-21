@@ -2,6 +2,7 @@ import {askGemini, type Translation} from './gemini';
 import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
 import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
+import {buildQuestionPrompt, parseQuestion, buildCorrectionPrompt, parseCorrection} from '../domain/answer.mjs';
 import type {Point} from './lessons';
 import {chatComplete, fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
@@ -62,3 +63,14 @@ export interface WritingTask { task: 'translate' | 'free'; pt?: string; referenc
 /** Correção de uma resposta escrita na prática da lição. */
 export const correctWritingWithLlm = (input: WritingTask, providers: ProvidersDoc): Promise<WritingCheck> =>
   ask(buildWritingPrompt(input), t => parseWriting(t) as WritingCheck | null, providers);
+
+export interface AnswerChange { from: string; to: string; why: string }
+export interface Correction { ok: boolean; natural: string; changes: AnswerChange[]; pt: string; ipa: string; pron: string }
+
+/** Responder ao vídeo: uma pergunta para o espectador sobre o trecho que acabou de ouvir. */
+export const questionWithLlm = (context: string, title: string, providers: ProvidersDoc): Promise<{en: string; pt: string}> =>
+  ask(buildQuestionPrompt(context, title), t => parseQuestion(t) as {en: string; pt: string} | null, providers);
+
+/** Responder ao vídeo: como um nativo diria a resposta, o que mudou, tradução, IPA e pronúncia. */
+export const correctAnswerWithLlm = (input: {question: string; answer: string; intent?: string; title: string}, providers: ProvidersDoc): Promise<Correction> =>
+  ask(buildCorrectionPrompt(input), t => parseCorrection(t) as Correction | null, providers);

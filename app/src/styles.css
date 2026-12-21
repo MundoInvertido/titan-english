@@ -695,3 +695,21 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .lesson-pt summary, .lesson-whole > summary { cursor: pointer; margin: 8px 0; }
 .lesson-whole { margin-top: 8px; }
 .lesson-whole > summary { font-weight: 600; }
+
+/* Responder ao vídeo: painel "Sua vez" no rodapé do leitor */
+.answer-panel { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 25; width: min(94vw, 640px); max-height: 70vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-float); }
+.answer-head { display: flex; align-items: center; gap: 8px; }
+.answer-head h3 { flex: 1; margin: 0; }
+.answer-question { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.answer-question p { margin: 0; }
+.answer-q { font-weight: 600; font-size: 1.1rem; }
+.answer-form { display: flex; flex-direction: column; gap: 8px; }
+.answer-result { display: flex; flex-direction: column; gap: 4px; }
+.answer-result p { margin: 0; }
+.answer-natural mark { background: none; color: var(--accent); font-weight: 600; }
+.answer-changes { margin: 4px 0; padding-left: 18px; }
+.answer-ok { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.answer-result .row { margin-top: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .answer-panel { width: 100vw; bottom: 0; border-radius: var(--radius) var(--radius) 0 0; max-height: 80dvh; }
+}
