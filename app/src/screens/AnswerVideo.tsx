@@ -29,11 +29,15 @@ export function AnswerVideo({text, question, error: questionError = '', provider
   const ready = !('pending' in question);
   const q = ready ? question as {en: string; pt?: string; t: number} : null;
 
+  // O leitor redesenha com frequência (nova função a cada vez): o Esc lê a mais recente por ref, e o microfone
+  // só fecha quando o painel sai da tela.
+  const continueRef = useRef(onContinue);
+  continueRef.current = onContinue;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onContinue(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') continueRef.current(); };
     addEventListener('keydown', onKey);
     return () => { removeEventListener('keydown', onKey); stopListen.current?.(); };
-  }, [onContinue]);
+  }, []);
 
   // Pergunta nova: começa do zero.
   useEffect(() => { setAnswer(''); setIntent(''); setResult(null); setError(''); setSaved(false); }, [q?.en]);
