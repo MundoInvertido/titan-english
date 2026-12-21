@@ -20,12 +20,13 @@ function nextStart(times, part, para, index) {
 }
 
 /**
- * Frases terminadas em "?" que têm tempo, com o fim (início da frase seguinte, ou 4 s depois).
+ * Frases com tempo que passam no filtro `keep`, com o fim (início da frase seguinte, ou 4 s depois).
  * @param {string[][]} parts
  * @param {({t: number[]}[] | null)[]} times
+ * @param {(text: string) => boolean} keep
  * @returns {{part: number, para: number, index: number, text: string, start: number, end: number}[]}
  */
-export function questionStops(parts, times) {
+export function sentenceStops(parts, times, keep) {
   const out = [];
   (parts || []).forEach((paras, part) => {
     if (!times?.[part]) return;
@@ -34,12 +35,29 @@ export function questionStops(parts, times) {
       if (!list) return;
       splitSentences(paragraph).forEach((s, index) => {
         const start = list[index];
-        if (start === undefined || !isQuestion(s.text)) return;
+        if (start === undefined || !keep(s.text)) return;
         out.push({part, para, index, text: s.text, start, end: nextStart(times, part, para, index) ?? start + 4});
       });
     });
   });
   return out;
+}
+
+/** Frases terminadas em "?" que têm tempo. */
+export const questionStops = (parts, times) => sentenceStops(parts, times, isQuestion);
+
+/** No modo "Em cada frase", frases mais curtas que isto não param o vídeo ("Yes.", "Amen."). */
+export const MIN_REPEAT_WORDS = 4;
+const wordCount = s => (s.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) || []).length;
+
+/** Paradas do modo escolhido: só perguntas, ou toda frase com MIN_REPEAT_WORDS+ palavras. */
+export function stopsFor(parts, times, mode) {
+  return mode === 'every' ? sentenceStops(parts, times, s => wordCount(s) >= MIN_REPEAT_WORDS) : questionStops(parts, times);
+}
+
+/** Modo salvo em localStorage; o valor antigo "on" (chave Parar nas perguntas) vale "questions". */
+export function readStopMode(raw) {
+  return raw === 'on' || raw === 'questions' ? 'questions' : raw === 'every' ? 'every' : 'off';
 }
 
 export const stopKey = s => `${s.part}:${s.para}:${s.index}`;

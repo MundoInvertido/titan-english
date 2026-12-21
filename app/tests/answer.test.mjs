@@ -93,3 +93,21 @@ test('buildAnswerCard monta o card', () => {
   assert.equal(c.expression, null);
   assert.equal(c.deckId, 'D1');
 });
+
+import {stopsFor, readStopMode, MIN_REPEAT_WORDS} from '../src/domain/answer.mjs';
+
+test('stopsFor every ignora frases com menos de 4 palavras', () => {
+  const p = [['Yes. I want to go home. Where did she go?']];
+  const t = [[{t: [0, 1, 3]}]];
+  assert.equal(MIN_REPEAT_WORDS, 4);
+  assert.deepEqual(stopsFor(p, t, 'every').map(s => s.index), [1, 2]);
+  assert.deepEqual(stopsFor(p, t, 'questions').map(s => s.index), [2]);
+});
+
+test('readStopMode aceita o valor antigo', () => {
+  assert.equal(readStopMode('on'), 'questions');
+  assert.equal(readStopMode('questions'), 'questions');
+  assert.equal(readStopMode('every'), 'every');
+  assert.equal(readStopMode(null), 'off');
+  assert.equal(readStopMode('x'), 'off');
+});
