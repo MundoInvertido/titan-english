@@ -111,3 +111,18 @@ test('readStopMode aceita o valor antigo', () => {
   assert.equal(readStopMode(null), 'off');
   assert.equal(readStopMode('x'), 'off');
 });
+
+import {replayTick} from '../src/domain/answer.mjs';
+
+test('replayTick só pausa depois de ver o trecho começar (ignora o tempo antigo do pulo)', () => {
+  let r = {start: 30, end: 36, armed: false};
+  let out = replayTick(r, 37); // tempo antigo, antes do pulo chegar
+  assert.equal(out.done, false);
+  out = replayTick(out.state, 30.2);
+  assert.equal(out.done, false);
+  assert.equal(out.state.armed, true);
+  out = replayTick(out.state, 35.9);
+  assert.equal(out.done, false);
+  out = replayTick(out.state, 36.1);
+  assert.equal(out.done, true);
+});

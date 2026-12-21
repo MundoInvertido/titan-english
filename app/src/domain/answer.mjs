@@ -166,3 +166,14 @@ export function buildAnswerCard({textId, title, deckId, question, answer, correc
     video: {id: video.id, t: video.t}
   };
 }
+
+/**
+ * Ouvir de novo: pausa ao chegar no fim do trecho, mas só depois de ver o vídeo dentro dele (logo depois do pulo,
+ * o player ainda pode informar o tempo antigo, que já passou do fim).
+ * @param {{start: number, end: number, armed: boolean}} state
+ * @param {number} sec
+ */
+export function replayTick(state, sec) {
+  const armed = state.armed || (sec >= state.start - 0.5 && sec < state.end);
+  return {state: {...state, armed}, done: armed && sec >= state.end};
+}

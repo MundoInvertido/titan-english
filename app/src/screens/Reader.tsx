@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Copy, GraduationCap, Sparkles, ExternalLink, Highlighter, MessageCircleQuestion, PauseCircle, Lock, LockOpen, Pause, Play, RefreshCw, Repeat, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Copy, GraduationCap, Sparkles, ExternalLink, Highlighter, MessageCircleQuestion, Mic, Lock, LockOpen, Pause, Play, RefreshCw, Repeat, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
 import {addHighlightTo, loadParts, loadPartsWithTimes, removeHighlight, retranslate, saveReadPos, type Highlight, type ParaTimes, type TextDoc} from '../data/texts';
 import {sentenceAtTime, sentenceRange} from '../domain/video-text.mjs';
 import {VideoPlayer, type Seek} from './VideoPlayer';
@@ -12,7 +12,8 @@ import {voiceConfig} from '../data/voice';
 import {HearVideos} from './HearVideos';
 import {GenerateLesson} from './GenerateLesson';
 import {AnswerVideo, type AnswerQuestion} from './AnswerVideo';
-import {questionStops, dueStop, stopKey, contextBefore} from '../domain/answer.mjs';
+import {stopsFor, readStopMode, replayTick, dueStop, stopKey, contextBefore} from '../domain/answer.mjs';
+import {RepeatVideo} from './RepeatVideo';
 import {questionWithLlm} from '../data/llm';
 import type {LessonDoc} from '../data/lessons';
 
@@ -87,10 +88,12 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const [pauseVideo, setPauseVideo] = useState(0);
   const videoNow = useRef(0);
   /** Responder ao vídeo: parar nas perguntas (lembrado), pergunta aberta no painel e as já vistas nesta sessão. */
-  const [stopOnQuestions, setStopOnQuestions] = useState(() => localStorage.getItem('titan-answer-stop') === 'on');
+  const [stopMode, setStopMode] = useState(() => readStopMode(localStorage.getItem('titan-answer-stop')));
+  /** Repetir frase (shadowing): a frase aberta no painel Repita. */
+  const [repeating, setRepeating] = useState<{text: string; part: number; para: number; index: number; t: number; end: number | null} | null>(null);
   const [asking, setAsking] = useState<{q: AnswerQuestion; error: string; end: number | null} | null>(null);
   const askedStops = useRef(new Set<string>());
-  const replayEnd = useRef<number | null>(null);
+  const replayEnd = useRef<{start: number; end: number; armed: boolean} | null>(null);
   const jumpTimer = useRef<number | undefined>(undefined);
   const [part, setPart] = useState(text.readPos?.part ?? 0);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -199,25 +202,56 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     playSentence(at.part, at.para, at.index, true);
   }
 
-  const stops = useMemo(() => (parts && text.video ? questionStops(parts, times) : []), [parts, times, text.video]);
+  const stops = useMemo(() => (parts && text.video && stopMode !== 'off' ? stopsFor(parts, times, stopMode) : []), [parts, times, text.video, stopMode]);
 
   /** A cada segundo do player: pausa no fim do "Ouvir no vídeo" e nas perguntas (com a chave ligada). */
   function onVideoTime(sec: number) {
     const prev = videoNow.current;
     videoNow.current = sec;
-    if (replayEnd.current !== null && sec >= replayEnd.current) { replayEnd.current = null; setPauseVideo(n => n + 1); return; }
-    if (!stopOnQuestions || asking || looping) return;
+    if (replayEnd.current) {
+      const r = replayTick(replayEnd.current, sec);
+      replayEnd.current = r.done ? null : r.state;
+      if (r.done) setPauseVideo(n => n + 1);
+      return;
+    }
+    if (stopMode === 'off' || asking || repeating || looping) return;
     const stop = dueStop(stops, prev, sec, askedStops.current);
     if (!stop) return;
     askedStops.current.add(stopKey(stop));
     setPauseVideo(n => n + 1);
-    setAsking({q: {en: stop.text, t: stop.start}, error: '', end: stop.end});
+    if (stopMode === 'every') setRepeating({text: stop.text, part: stop.part, para: stop.para, index: stop.index, t: stop.start, end: stop.end});
+    else setAsking({q: {en: stop.text, t: stop.start}, error: '', end: stop.end});
   }
 
-  function toggleStopOnQuestions() {
-    const on = !stopOnQuestions;
-    setStopOnQuestions(on);
-    if (on) localStorage.setItem('titan-answer-stop', 'on'); else localStorage.removeItem('titan-answer-stop');
+  function changeStopMode(mode: 'off' | 'questions' | 'every') {
+    setStopMode(mode);
+    if (mode === 'off') localStorage.removeItem('titan-answer-stop'); else localStorage.setItem('titan-answer-stop', mode);
+  }
+
+  /** Repetir esta: abre o painel Repita na frase em que o vídeo está (ou a primeira). */
+  function repeatHere() {
+    if (!parts) return;
+    const at = sentenceAtTime(times, videoNow.current + 0.3) ?? {part: 0, para: 0, index: 0};
+    const r = sentenceRange(times, at.part, at.para, at.index);
+    const sentence = splitSentences(parts[at.part]?.[at.para] ?? '')[at.index];
+    if (!r || !sentence) return;
+    setPauseVideo(n => n + 1);
+    setRepeating({text: sentence.text, part: at.part, para: at.para, index: at.index, t: r.start, end: r.end});
+  }
+
+  /** Ouvir de novo (ou devagar): toca o trecho da frase e pausa no fim. */
+  function replayRepeat(rate: number) {
+    if (!repeating) return;
+    replayEnd.current = {start: repeating.t, end: repeating.end ?? repeating.t + 4, armed: false};
+    setSeek(n => ({start: repeating.t, end: null, loop: false, rate, n: (n?.n ?? 0) + 1}));
+  }
+
+  async function highlightRepeat() {
+    if (!repeating || !parts) return;
+    const paragraph = parts[repeating.part]?.[repeating.para] ?? '';
+    const sentence = splitSentences(paragraph)[repeating.index];
+    if (!sentence) return;
+    await addHighlightTo(text.id, repeating.part, repeating.para, sentence.start, sentence.end, paragraph, highlights, providers);
   }
 
   /** Responder aqui: a IA cria uma pergunta sobre a frase em que o vídeo está (ou a primeira). */
@@ -238,14 +272,15 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
 
   function replayQuestion() {
     if (!asking) return;
-    replayEnd.current = asking.end;
+    replayEnd.current = {start: asking.q.t, end: asking.end ?? asking.q.t + 4, armed: false};
     setSeek(n => ({start: asking.q.t, end: null, loop: false, n: (n?.n ?? 0) + 1}));
   }
 
   function continueVideo() {
     setAsking(null);
+    setRepeating(null);
     replayEnd.current = null;
-    setSeek(n => ({start: videoNow.current, end: null, loop: false, n: (n?.n ?? 0) + 1}));
+    setSeek(n => ({start: videoNow.current, end: null, loop: false, rate: 1, n: (n?.n ?? 0) + 1}));
   }
 
   // Voz e vídeo não tocam juntos.
@@ -388,11 +423,19 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
               <button className={'btn quiet' + (looping ? ' on' : '')} aria-pressed={looping} onClick={toggleLoop}>
                 <Repeat size={16} aria-hidden="true" />{looping ? 'Repetindo a frase' : 'Repetir frase'}
               </button>
-              <button className={'btn quiet' + (stopOnQuestions ? ' on' : '')} aria-pressed={stopOnQuestions} onClick={toggleStopOnQuestions}
-                title="O vídeo para no fim de cada pergunta para você responder em inglês">
-                <PauseCircle size={16} aria-hidden="true" />Parar nas perguntas
+              <label className="video-stop" title="O vídeo pausa para você responder (perguntas) ou repetir (cada frase)">
+                <span className="muted">Parar:</span>
+                <select className="lib-select" value={stopMode} onChange={e => changeStopMode(e.target.value as 'off' | 'questions' | 'every')}>
+                  <option value="off">Desligado</option>
+                  <option value="questions">Nas perguntas</option>
+                  <option value="every">Em cada frase</option>
+                </select>
+              </label>
+              <button className="btn quiet" onClick={repeatHere} disabled={!parts || Boolean(asking || repeating)}
+                title="Repetir em voz alta a frase em que o vídeo está">
+                <Mic size={16} aria-hidden="true" />Repetir esta
               </button>
-              <button className="btn quiet" onClick={() => void answerHere()} disabled={!parts || Boolean(asking)}
+              <button className="btn quiet" onClick={() => void answerHere()} disabled={!parts || Boolean(asking || repeating)}
                 title="A IA faz uma pergunta sobre o trecho em que o vídeo está">
                 <MessageCircleQuestion size={16} aria-hidden="true" />Responder aqui
               </button>
@@ -484,6 +527,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {message && <span className="error">{message}</span>}
         </div>
       )}
+      {repeating && <RepeatVideo sentence={repeating.text} providers={providers} onReplay={replayRepeat} onContinue={continueVideo} onHighlight={highlightRepeat} />}
       {asking && <AnswerVideo text={text} question={asking.q} error={asking.error} providers={providers} onReplay={replayQuestion} onContinue={continueVideo} />}
       {hearing && <HearVideos query={hearing} onClose={() => setHearing(null)} />}
     </div>

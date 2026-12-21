@@ -90,7 +90,7 @@ export function RepeatVideo({sentence, providers, onReplay, onContinue, onHighli
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row repeat-actions">
         <button className="btn quiet" onClick={() => void highlight()} disabled={marked}><Highlighter size={16} aria-hidden="true" />{marked ? 'Grifada ✓' : 'Grifar a frase'}</button>
-        <button className="btn primary" onClick={onContinue}>Continuar <span className="muted">(Enter)</span></button>
+        <button className="btn primary" onClick={onContinue} title="Tecla Enter">Continuar</button>
       </div>
     </div>
   );

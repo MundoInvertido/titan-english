@@ -716,3 +716,4 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
   .answer-panel { width: 100vw; bottom: 0; border-radius: var(--radius) var(--radius) 0 0; max-height: 80dvh; }
 }
 .repeat-actions { flex-wrap: wrap; }
+.video-stop { display: inline-flex; align-items: center; gap: 6px; }
