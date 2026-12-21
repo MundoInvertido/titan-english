@@ -43,3 +43,53 @@ test('contextBefore junta a frase e as anteriores', () => {
   assert.equal(contextBefore(p, 0, 1, 0, 1), 'B two. C three?');
   assert.equal(contextBefore(p, 0, 0, 0), 'A one.');
 });
+
+import {buildQuestionPrompt, parseQuestion, buildCorrectionPrompt, parseCorrection, changedWords, buildAnswerCard} from '../src/domain/answer.mjs';
+import {cardId} from '../src/domain/prepare.mjs';
+
+test('parseQuestion lê en e pt', () => {
+  assert.deepEqual(parseQuestion('```json\n{"en":"What would you do?","pt":"O que você faria?"}\n```'), {en: 'What would you do?', pt: 'O que você faria?'});
+  assert.equal(parseQuestion('{"en":"No mark","pt":"x"}'), null);
+  assert.equal(parseQuestion('lixo'), null);
+  assert.match(buildQuestionPrompt('He left. Where did she go?', 'Vídeo X'), /Where did she go\?/);
+});
+
+test('parseCorrection limpa e limita', () => {
+  const change = {from: 'go', to: 'went', why: 'passado'};
+  const r = parseCorrection(JSON.stringify({natural: 'She went upstairs.', changes: Array(6).fill(change), pt: 'Ela subiu.', ipa: '/ʃi wɛnt/', pron: 'xi uént'}));
+  assert.equal(r.changes.length, 4);
+  assert.equal(r.pron, 'xi uént');
+  assert.equal(r.ok, false);
+  assert.equal(parseCorrection(JSON.stringify({natural: 'x', pron: 'ʃi'})).pron, '');
+  assert.equal(parseCorrection(JSON.stringify({natural: '', ok: true})), null);
+  assert.equal(parseCorrection('{quebrado'), null);
+});
+
+test('buildCorrectionPrompt inclui pergunta, resposta e intenção', () => {
+  const p = buildCorrectionPrompt({question: 'Where did she go?', answer: 'she go to second', intent: 'ela foi para o segundo andar', title: 'Filme'});
+  assert.match(p, /Where did she go\?/);
+  assert.match(p, /she go to second/);
+  assert.match(p, /segundo andar/);
+  assert.doesNotMatch(buildCorrectionPrompt({question: 'Q?', answer: 'a', title: 'T'}), /português do usuário/);
+});
+
+test('changedWords marca o que é novo', () => {
+  const w = changedWords('she go to second', 'She went to the second floor.');
+  assert.deepEqual(w.map(x => x.word), ['She', 'went', 'to', 'the', 'second', 'floor.']);
+  assert.deepEqual(w.map(x => x.changed), [false, true, false, true, false, true]);
+});
+
+test('buildAnswerCard monta o card', () => {
+  const correction = {ok: false, natural: 'She went upstairs.', changes: [], pt: 'Ela subiu.', ipa: 'ʃi wɛnt ʌpˈstɛrz', pron: 'xi uént apstérz'};
+  const c = buildAnswerCard({textId: 'T1', title: 'Vídeo X', deckId: 'D1', question: 'Where did she go?', answer: 'she go to second', correction, video: {id: 'abc', t: 2}, now: 10});
+  assert.equal(c.id, cardId('ans-T1', 'She went upstairs.'));
+  assert.equal(c.front, 'She went upstairs.');
+  assert.equal(c.back, 'Ela subiu.');
+  assert.match(c.notes, /Where did she go\?/);
+  assert.match(c.notes, /she go to second/);
+  assert.equal(c.source, 'Responder: Vídeo X');
+  assert.deepEqual(c.video, {id: 'abc', t: 2});
+  assert.equal(c.audioPending, true);
+  assert.equal(c.expression, null);
+  assert.equal(c.deckId, 'D1');
+});

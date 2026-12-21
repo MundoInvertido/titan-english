@@ -1,5 +1,7 @@
 // Responder ao vídeo: paradas nas perguntas, trecho de contexto, pedidos à IA e card (puro, testável).
 import {splitSentences} from './sentences.mjs';
+import {cleanIpa, cleanPron} from './gemini-format.mjs';
+import {cardId, withSlashes} from './prepare.mjs';
 
 const isQuestion = s => /\?[\s"')\]”’]*$/.test(s);
 
@@ -59,4 +61,90 @@ export function contextBefore(parts, part, para, index, n = 6) {
     sentences.push(...(p === para ? list.slice(0, index + 1) : list));
   });
   return sentences.slice(-(n + 1)).join(' ');
+}
+
+function readJson(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  const body = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { const data = JSON.parse(body); return data && typeof data === 'object' ? data : null; } catch { return null; }
+}
+
+const str = (v, max = 400) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** Pedido: uma pergunta curta para o espectador responder sobre o trecho que acabou de ouvir. */
+export function buildQuestionPrompt(context, title) {
+  return [
+    'Você ajuda um brasileiro (nível intermediário) a praticar inglês falando sobre um vídeo que ele está assistindo.',
+    `O vídeo se chama "${title}". Este é o trecho que ele acabou de ouvir:`,
+    context,
+    '---',
+    'Crie UMA pergunta curta em inglês, dirigida ao espectador, que o faça produzir uma ou duas frases: pode pedir a opinião dele, um resumo do que foi dito ou como aquilo se aplica à vida dele. Use inglês simples e natural.',
+    'Responda SOMENTE com JSON neste formato, sem texto extra: {"en": "pergunta em inglês terminando com ?", "pt": "tradução em português do Brasil"}'
+  ].join('\n');
+}
+
+export function parseQuestion(text) {
+  const data = readJson(text);
+  const en = str(data?.en, 200);
+  if (!en.endsWith('?')) return null;
+  return {en, pt: str(data?.pt, 300)};
+}
+
+/** Pedido: como um nativo diria a resposta do usuário, o que mudou e o necessário para o card. */
+export function buildCorrectionPrompt({question, answer, intent = '', title}) {
+  return [
+    'Você é um professor nativo de inglês americano ajudando um brasileiro a falar de forma natural.',
+    `Ele está assistindo ao vídeo "${title}" e respondeu, em inglês, a esta pergunta: "${question}"`,
+    `Resposta dele: "${answer}"`,
+    ...(intent.trim() ? [`O que ele queria dizer (português do usuário): "${intent.trim()}"`] : []),
+    'Se a resposta já soa natural e correta, responda "ok": true, "natural" igual à resposta e "changes" vazio. Não corrija só por estilo.',
+    'Senão, "ok": false e "natural" com a frase que um nativo americano diria, mantendo a ideia dele (e o que ele queria dizer, se veio).',
+    '"changes": até 4 itens {"from": trecho dele, "to": trecho certo, "why": motivo em português do Brasil, uma linha curta}.',
+    '"pt": tradução da frase natural para o português do Brasil. "ipa": IPA da frase natural inteira.',
+    '"pron": a pronúncia da frase natural inteira como um brasileiro leria em voz alta, usando SOMENTE letras e acentos do português, sem símbolos do IPA.',
+    'Responda SOMENTE com JSON neste formato, sem texto extra:',
+    '{"ok": false, "natural": "...", "changes": [{"from": "...", "to": "...", "why": "..."}], "pt": "...", "ipa": "...", "pron": "..."}'
+  ].join('\n');
+}
+
+export function parseCorrection(text) {
+  const data = readJson(text);
+  const natural = str(data?.natural);
+  if (!natural) return null;
+  const changes = (Array.isArray(data.changes) ? data.changes : [])
+    .map(c => ({from: str(c?.from, 200), to: str(c?.to, 200), why: str(c?.why, 300)}))
+    .filter(c => c.to || c.why)
+    .slice(0, 4);
+  return {ok: data.ok === true, natural, changes, pt: str(data.pt), ipa: cleanIpa(data.ipa), pron: cleanPron(data.pron)};
+}
+
+const bare = w => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+
+/** Palavras da frase natural; `changed` nas que não estão na maior subsequência comum com a resposta. */
+export function changedWords(mine, natural) {
+  const a = String(mine).split(/\s+/).filter(Boolean).map(bare);
+  const words = String(natural).split(/\s+/).filter(Boolean);
+  const b = words.map(bare);
+  const L = Array.from({length: a.length + 1}, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      L[i][j] = a[i] && a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const kept = new Set();
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] && a[i] === b[j]) { kept.add(j); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++;
+    else j++;
+  }
+  return words.map((word, j) => ({word, changed: !kept.has(j)}));
+}
+
+/** Card da resposta corrigida (formato de data/cards.ts). Id estável: criar de novo não duplica. */
+export function buildAnswerCard({textId, title, deckId, question, answer, correction, video, now}) {
+  return {
+    id: cardId(`ans-${textId}`, correction.natural), expression: null,
+    front: correction.natural, back: correction.pt, pronunciation: correction.pron, ipa: withSlashes(correction.ipa),
+    notes: `Pergunta: ${question}\nVocê disse: ${answer}`, source: `Responder: ${title}`,
+    deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now,
+    video: {id: video.id, t: video.t}
+  };
 }
