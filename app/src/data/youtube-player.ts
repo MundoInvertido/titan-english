@@ -2,7 +2,7 @@
 
 export interface YTPlayer {
   playVideo(): void; pauseVideo(): void; seekTo(seconds: number, allowSeekAhead: boolean): void;
-  getCurrentTime(): number; getDuration(): number; getPlayerState(): number; destroy(): void;
+  getCurrentTime(): number; setPlaybackRate(rate: number): void; getDuration(): number; getPlayerState(): number; destroy(): void;
 }
 interface YTNamespace {
   Player: new (el: HTMLElement, opts: {

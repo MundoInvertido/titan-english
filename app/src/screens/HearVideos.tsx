@@ -11,7 +11,7 @@ type Result = {score: number; words: Word[]};
 // Sem altura fixa: com ela o YouGlish rola por dentro e o vídeo some.
 const COMPONENTS = 84;
 
-function Ring({score}: {score: number}) {
+export function Ring({score}: {score: number}) {
   const r = 40, length = 2 * Math.PI * r;
   return (
     <div className={`score-ring band-${scoreBand(score)}`} role="img" aria-label={`Nota ${score} de 100`}>

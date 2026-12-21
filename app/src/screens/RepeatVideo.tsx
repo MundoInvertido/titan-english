@@ -1,0 +1,97 @@
+import {useEffect, useId, useRef, useState} from 'react';
+import {Highlighter, Mic, Play, Snail, Square, X} from 'lucide-react';
+import type {ProvidersDoc} from '../data/providers';
+import {listen, remoteScoring, speechSupport, transcribe} from '../data/speech';
+import {bestAlternative, compareSpeech} from '../domain/speech.mjs';
+import {Ring} from './HearVideos';
+
+type Scored = {score: number; words: {word: string; status: 'ok' | 'near' | 'miss'; heard: string}[]};
+
+/** Painel "Repita": o usuário repete a frase do vídeo em voz alta e recebe nota por palavra. Não grava nada. */
+export function RepeatVideo({sentence, providers, onReplay, onContinue, onHighlight}: {
+  sentence: string; providers: ProvidersDoc;
+  onReplay: (rate: number) => void; onContinue: () => void; onHighlight: () => Promise<void>;
+}) {
+  const [result, setResult] = useState<Scored | null>(null);
+  const [listening, setListening] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [marked, setMarked] = useState(false);
+  const stopListen = useRef<(() => void) | null>(null);
+  const titleId = useId();
+  const cbs = useRef({onReplay, onContinue});
+  cbs.current = {onReplay, onContinue};
+
+  useEffect(() => { setResult(null); setError(''); setMarked(false); }, [sentence]);
+
+  // Enter = continuar, R = ouvir de novo, Esc = continuar (fora de campos de texto e sem modificadores).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); cbs.current.onContinue(); }
+      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); cbs.current.onReplay(1); }
+    };
+    addEventListener('keydown', onKey);
+    return () => { removeEventListener('keydown', onKey); stopListen.current?.(); };
+  }, []);
+
+  function speak() {
+    if (listening) { stopListen.current?.(); return; }
+    const remote = remoteScoring(providers);
+    if (!remote && !speechSupport().recognition) { setError('Este navegador não reconhece a voz.'); return; }
+    setError(''); setResult(null); setListening(true);
+    const ctl = listen({
+      onDone: async heard => {
+        stopListen.current = null; setListening(false);
+        if (remote && heard.blob) {
+          setBusy('Conferindo…');
+          try { setResult(compareSpeech(sentence, (await transcribe(providers, heard.blob)).text) as Scored); }
+          catch (e) { setError((e as Error).message); }
+          finally { setBusy(''); }
+          return;
+        }
+        if (heard.alternatives.length) setResult(bestAlternative(sentence, heard.alternatives) as Scored);
+        else setError('Não ouvi nada. Tente de novo mais perto do microfone.');
+      },
+      onError: msg => { stopListen.current = null; setListening(false); setError(msg); }
+    }, remote ? 'record' : 'recognize');
+    stopListen.current = ctl.stop;
+  }
+
+  async function highlight() {
+    setError('');
+    try { await onHighlight(); setMarked(true); } catch (e) { setError((e as Error).message); }
+  }
+
+  return (
+    <div className="card answer-panel" role="dialog" aria-labelledby={titleId} onClick={e => e.stopPropagation()}>
+      <div className="answer-head">
+        <h3 id={titleId}>Repita</h3>
+        <button className="icon" aria-label="Fechar e continuar o vídeo" title="Fechar (Enter)" onClick={onContinue}><X size={18} /></button>
+      </div>
+      <p className="en answer-q">{sentence}</p>
+      <div className="row repeat-actions">
+        <button className="btn quiet" onClick={() => onReplay(1)} title="Tecla R"><Play size={16} aria-hidden="true" />Ouvir de novo</button>
+        <button className="btn quiet" onClick={() => onReplay(0.75)}><Snail size={16} aria-hidden="true" />Devagar</button>
+        <button className="btn primary" onClick={speak} aria-pressed={listening} disabled={Boolean(busy)}>
+          {listening ? <><Square size={16} aria-hidden="true" />Parar</> : <><Mic size={16} aria-hidden="true" />Falar</>}
+        </button>
+        {listening && <span className="muted" role="status">Ouvindo…</span>}
+      </div>
+      {result && (
+        <div className="hear-result">
+          <Ring score={result.score} />
+          <p className="en speech-words">{result.words.map((w, i) => (
+            <span key={i}><span className={`speech-word speech-${w.status}`} title={w.heard ? `Soou como "${w.heard}"` : undefined}>{w.word}</span>{' '}</span>
+          ))}</p>
+        </div>
+      )}
+      {busy && <p className="muted" role="status">{busy}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row repeat-actions">
+        <button className="btn quiet" onClick={() => void highlight()} disabled={marked}><Highlighter size={16} aria-hidden="true" />{marked ? 'Grifada ✓' : 'Grifar a frase'}</button>
+        <button className="btn primary" onClick={onContinue}>Continuar <span className="muted">(Enter)</span></button>
+      </div>
+    </div>
+  );
+}

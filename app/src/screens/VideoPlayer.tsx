@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {loadYouTubeApi, YT_PLAYING, type YTPlayer} from '../data/youtube-player';
 
 /** Pedido ao player: tocar de `start` até `end` (null = sem fim), em laço ou não. `n` muda a cada pedido. */
-export interface Seek { start: number; end: number | null; loop: boolean; n: number }
+export interface Seek { start: number; end: number | null; loop: boolean; n: number; /** Velocidade (padrão 1). */ rate?: number }
 
 /**
  * Player do YouTube. `seek` pula e toca; com `loop`, volta ao início ao chegar em `end`; sem laço, pausa em `end`
@@ -51,6 +51,7 @@ export function VideoPlayer({videoId, seek, stopAtEnd = false, pause = 0, onPlay
   useEffect(() => {
     range.current = seek;
     if (!ready || !seek || !player.current) return;
+    player.current.setPlaybackRate(seek.rate ?? 1);
     player.current.seekTo(seek.start, true);
     player.current.playVideo();
   }, [seek, ready]);

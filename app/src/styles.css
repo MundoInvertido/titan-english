@@ -715,3 +715,4 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 @media (max-width: 700px) {
   .answer-panel { width: 100vw; bottom: 0; border-radius: var(--radius) var(--radius) 0 0; max-height: 80dvh; }
 }
+.repeat-actions { flex-wrap: wrap; }
