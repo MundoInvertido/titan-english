@@ -22,7 +22,7 @@ com perguntas do vídeo e da IA, num painel dentro do leitor (abordagem A).
 - Corrigir o que já está natural só para mostrar serviço: se está bom, dizer que está bom.
 
 ## Abordagens consideradas
-- **A. Painel no leitor (escolhida):** chave "Parar nas perguntas" + "Responder aqui" no menu da frase; painel no
+- **A. Painel no leitor (escolhida):** chave "Parar nas perguntas" + botão "Responder aqui"; painel no
   rodapé. Produz no meio do que se consome; custo: mais um modo no leitor.
 - B. Tela própria por vídeo: fluxo limpo, mas tira o usuário do vídeo e a IA teria de escolher os trechos antes.
 - C. Reaproveitar o passo de Escrita das Lessons: rápido, mas só texto, sem português nem voz, e corrige como
@@ -32,7 +32,7 @@ com perguntas do vídeo e da IA, num painel dentro do leitor (abordagem A).
 1. **Parar nas perguntas** (chave junto de Repetir frase, lembrada em `localStorage`, desligada por padrão): com o
    vídeo tocando, ao terminar uma frase que termina com "?" (fim = tempo da frase seguinte), o vídeo pausa e abre o
    painel com essa frase como pergunta. Continuar retoma de onde parou; a mesma pergunta não para de novo na sessão.
-2. **Responder aqui** (menu ao tocar numa frase): a IA recebe o trecho (a frase e as ~6 anteriores) e devolve uma
+2. **Responder aqui** (botão junto de Repetir frase; vale a frase em que o vídeo está, e tocar numa frase leva o vídeo até ela): a IA recebe o trecho (a frase e as ~6 anteriores) e devolve uma
    pergunta curta em inglês para o espectador (opinião, resumo, situação pessoal) com tradução em português.
 3. **Painel:** pergunta (com Ouvir no vídeo), campo "Sua resposta em inglês" com **Falar** (gravação + transcrição
    pelo caminho do Falar: OpenAI, Gemini, navegador) ou digitar, e campo opcional "O que você queria dizer
