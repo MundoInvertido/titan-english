@@ -101,7 +101,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
               <label>Sua resposta em inglês
                 <textarea rows={2} value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Fale ou digite" />
               </label>
-              <label>O que você queria dizer <span className="muted">(português, opcional)</span>
+              <label><span>O que você queria dizer <span className="muted">(português, opcional)</span></span>
                 <input value={intent} onChange={e => setIntent(e.target.value)} />
               </label>
               <div className="row">

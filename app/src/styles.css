@@ -704,6 +704,8 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .answer-question p { margin: 0; }
 .answer-q { font-weight: 600; font-size: 1.1rem; }
 .answer-form { display: flex; flex-direction: column; gap: 8px; }
+.answer-form label { display: flex; flex-direction: column; gap: 4px; }
+.answer-form textarea, .answer-form input { width: 100%; box-sizing: border-box; }
 .answer-result { display: flex; flex-direction: column; gap: 4px; }
 .answer-result p { margin: 0; }
 .answer-natural mark { background: none; color: var(--accent); font-weight: 600; }
