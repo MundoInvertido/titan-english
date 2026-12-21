@@ -1,4 +1,4 @@
-# Titan English — handoff (2026-12-20, atualizado após a lição guiada das Lessons)
+# Titan English — handoff (2026-12-21, atualizado após o Responder ao vídeo)
 
 Documento para começar uma conversa nova sem perder o contexto. Leia inteiro antes de agir.
 
@@ -86,8 +86,11 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   - Passos de leitura têm `skill: 'read'`, botão "Continuar" e não contam em acertos nem XP. Telas em `screens/lesson-read-steps.tsx`; a explicação em português aparece recolhida nas seções da explicação. Durante a sessão, a página inteira fica em "Ver a lição inteira".
   - Lições longas (C1 cohesion) chegam a ~27 passos; dá para juntar seções curtas se o usuário achar comprido.
 - Dados de teste na conta do usuário (20/12): 20 XP de Lessons hoje (sessão de teste em Greetings, 1/11), "Começar daqui" em Numbers & age (`start.levels = 1`), duas lições geradas (de um texto em Estudar e do vídeo "Four Marks You Belong to Christ") e um grifo "philological" nesse texto; explicação em português guardada em Present perfect; status Vista em algumas lições. Apagáveis na tela.
+- **Responder ao vídeo** (spec `specs/2026-12-21-responder-video-design.md`, plano e ledger em `plans/2026-12-21-responder-video*`, publicado em 21/12; ideia do vídeo "Como eu fui de B1 pra C2": consumir para produzir, com correção a cada frase). No leitor de vídeo (Vídeos e aba Estudar do Music), em `.video-tools`: chave **Parar nas perguntas** (`titan-answer-stop`, desligada por padrão; o vídeo pausa no fim de cada frase terminada em "?", só reproduzindo, não em pulos; a mesma pergunta não para de novo na sessão; não dispara com Repetir frase) e **Responder aqui** (a IA cria uma pergunta em inglês, com tradução, sobre a frase atual e as 6 anteriores). Painel "Sua vez" (`screens/AnswerVideo.tsx`): responder falando (transcrição como no Falar) ou digitando, "o que você queria dizer" em português opcional, **Corrigir** → "Um nativo diria" com as palavras novas destacadas, até 4 mudanças com motivo, ou "Está natural"; Ouvir, Tentar de novo, **Criar card** (baralho do vídeo, frente = frase natural, verso = português, IPA e pronúncia, notas = pergunta e tentativa, `source` "Responder: <título>", `video` no segundo da pergunta, id estável), Continuar o vídeo (Esc). Lógica pura em `domain/answer.mjs` (testada), IA em `data/llm.ts` (`questionWithLlm`, `correctAnswerWithLlm`), card em `data/answer.ts`. Respostas não ficam guardadas.
+- Dado de teste (21/12): card "I think they pray only for things they want, not for God's glory." no baralho de "Do You Pray Like an Unbeliever?" (apagável na Biblioteca).
 
 ## 6. Não verificado (importante)
+- **Responder ao vídeo:** verificado com login no localhost:5174 em 21/12 (parada na pergunta, Esc, não repetir, parada na seguinte, Responder aqui e correção com a IA real, card na Biblioteca). Falta: responder **falando** (o microfone fica bloqueado no painel do Claude), o celular real e o "Ouvir no vídeo" do painel.
 - **Falar:** microfone real no PC e no Android, a OpenAI com a chave real (transcrição e gpt-audio-mini), a parada por silêncio com voz de verdade e o bipe/vibração num celular.
 - **Áudio:** a fila gerou áudio real pela OpenAI e o Gemini com chave respondeu 200, mas o formato WAV/PCM do Gemini gravado num card não foi conferido. ElevenLabs grátis não serve (402). **Ouvir no leitor** só foi testado numa prévia: falta testar com a voz real da OpenAI e no celular (tela bloqueada pode pausar).
 - A IA **real** devolvendo IPA, pronúncia e a marcação `**` no formato certo. Só foi vista com dados de exemplo; o usuário testou e disse que "deu certo", mas a qualidade da pronúncia foi criticada (letras estranhas), e o pedido foi endurecido em `867ab96` sem retestar.
@@ -114,6 +117,7 @@ npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164
   **Lição guiada:** verificada no localhost:5173 com login em 20/12 (Past simple: Introdução → questão → "Past simple" → 2 questões → "Past continuous"; phrasal GO (1) em 375×812: tabela em 3 pedaços com as questões do pedaço, exemplos com ditado e fala, a tela volta ao topo depois de um texto longo). Não foi até a tela final (para não gravar mais XP de teste); falta isso, o celular real e uma lição do meu conteúdo.
 
 ## 7. Próximos passos (ordem sugerida)
+0. **Responder ao vídeo:** publicado em 21/12. Ideias seguintes: parar só nas perguntas dirigidas ao espectador (hoje frases citadas com "?" também param); meta diária de frases produzidas; o mesmo corretor fora do vídeo ("Como se diz?").
 0. **Lessons:** publicado em 20/12. Próxima versão (o usuário pediu "na próxima versão"): trilha própria com as lições da **VOA Learning English** (domínio público, crédito a learningenglish.voanews.com; vídeos em MP4 na CDN da VOA, não YouTube). Pendências menores no fim do ledger `plans/2026-12-20-lessons-ledger.md`. O modo de jogo (20/12) deixou para depois:
   - corações ou vidas (talvez opcional, como "Com vida" no Music);
   - níveis de 1 a 5 por lição com revisão das lições fracas;
