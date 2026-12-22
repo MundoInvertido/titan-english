@@ -49,6 +49,39 @@ export function listenMode(): ListenMode {
   return speechSupport().recognition ? 'recognize' : 'record';
 }
 
+interface LiveResult {isFinal: boolean; length: number; [k: number]: RecognitionAlternative}
+interface LiveEvent {resultIndex: number; results: ArrayLike<LiveResult>}
+
+/**
+ * Reconhecimento contínuo (karaokê): entrega cada trecho enquanto é ouvido (`final` = texto fechado) com uma
+ * chave estável por trecho. Religa sozinho quando o navegador para (silêncio), até `stop`. Null sem suporte.
+ */
+export function listenContinuous(cb: {onResult: (key: string, text: string, final: boolean) => void; onState?: (on: boolean) => void; onError: (msg: string) => void}): {stop: () => void} | null {
+  const Ctor = recognitionCtor();
+  if (!Ctor) return null;
+  let stopped = false, session = 0;
+  let rec: Recognition | null = null;
+  const begin = () => {
+    const s = ++session;
+    const r = new Ctor();
+    r.lang = 'en-US'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    (r as unknown as {onresult: (e: LiveEvent) => void}).onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res[0]) cb.onResult(`${s}:${i}`, res[0].transcript, res.isFinal);
+      }
+    };
+    r.onerror = e => {
+      if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(e.error)) { stopped = true; cb.onError(message(e.error)); }
+    };
+    r.onend = () => { cb.onState?.(false); if (!stopped) setTimeout(() => { if (!stopped) begin(); }, 250); };
+    try { r.start(); cb.onState?.(true); } catch { stopped = true; cb.onError(message('')); }
+    rec = r;
+  };
+  begin();
+  return {stop() { stopped = true; rec?.abort(); }};
+}
+
 /** Reconhece e/ou grava uma fala. Fecha o microfone sempre. */
 export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void; onLevel?: (level: number) => void}, mode: ListenMode, maxMs = 15000): {stop: () => void} {
   const Ctor = mode === 'record' ? undefined : recognitionCtor();

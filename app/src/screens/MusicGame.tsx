@@ -1,24 +1,26 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Flame, Heart, Highlighter, Maximize2, Minimize2, Play, RotateCcw, SkipForward, Star, Timer, Volume2, VolumeX, X} from 'lucide-react';
+import {Flame, Headphones, Heart, Mic, Highlighter, Maximize2, Minimize2, Play, RotateCcw, SkipForward, Star, Timer, Volume2, VolumeX, X} from 'lucide-react';
 import {addHighlightTo, loadPartsWithTimes, type Highlight, type LevelId, type TextDoc} from '../data/texts';
 import {addMusicXp, saveBest, saveOffset, saveTop, watchMusicXp} from '../data/music';
 import {sfx} from './music-sfx';
 import type {ProvidersDoc} from '../data/providers';
 import {VideoPlayer, type Seek} from './VideoPlayer';
+import {MusicKaraoke} from './MusicKaraoke';
 import {buildBlanks, choicesFor, isRight, LEVELS, typedComplete, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
 import {bonusProgress, cheer, drainLife, levelFromXp, newScore, perfectVerse, rank, scoreAnswer} from '../domain/music-score.mjs';
 
 interface Blank { para: number; start: number; end: number; word: string }
 /** `late` = acertou depois de errar a mesma lacuna (conta como palavra que faltou). */
 type Status = 'pending' | 'right' | 'wrong' | 'late';
-type Mode = 'choice' | 'type';
+/** `sing` = karaokê com nota (sem lacunas). */
+type Mode = 'choice' | 'type' | 'sing';
 
 const LEVEL_KEY = 'titan-music-level';
 const MODE_KEY = 'titan-music-mode';
 const LIFE_KEY = 'titan-music-life';
 const SOUND_KEY = 'titan-music-sound';
 const savedLevel = (): LevelId => (LEVELS.some(l => l.id === localStorage.getItem(LEVEL_KEY)) ? localStorage.getItem(LEVEL_KEY) as LevelId : 'medium');
-const savedMode = (): Mode => (localStorage.getItem(MODE_KEY) === 'type' ? 'type' : 'choice');
+const savedMode = (): Mode => { const m = localStorage.getItem(MODE_KEY); return m === 'type' || m === 'sing' ? m : 'choice'; };
 const pct = (right: number, wrong: number) => Math.round(100 * right / Math.max(1, right + wrong));
 
 /** Jogo da letra: o vídeo toca e pausa no fim do verso com lacuna até a resposta (nunca trava o player). */
@@ -50,6 +52,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   const scoreRef = useRef(score);
   const [fullscreen, setFullscreen] = useState(false);
   const [phase, setPhase] = useState<'setup' | 'playing' | 'result'>('setup');
+  /** Karaokê aberto (cada partida nova remonta com outro número). */
+  const [karaoke, setKaraoke] = useState(0);
   const [status, setStatus] = useState<Status[][]>([]);
   const [index, setIndex] = useState(-1);
   /** Último verso que já tocou: lacunas depois dele não contam no resultado. */
@@ -109,6 +113,11 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 
   function start() {
     localStorage.setItem(LEVEL_KEY, level); localStorage.setItem(MODE_KEY, mode); localStorage.setItem(LIFE_KEY, lifeOn ? 'on' : 'off');
+    if (mode === 'sing') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      setKaraoke(k => k + 1);
+      return;
+    }
     scoreRef.current = newScore(); setScore(scoreRef.current); setToast(null); setXpBefore(null); setTried([]); setGain(null); setOverSeen(false); setPrevTop(text.music?.top?.[level] ?? 0);
     setStatus(blanks.map(v => v.map(() => 'pending' as Status)));
     setPrevBest(text.music?.best?.[level]);
@@ -320,6 +329,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     );
   }
 
+  if (karaoke) return <MusicKaraoke key={karaoke} text={text} verses={verses} starts={starts} highlights={highlights} providers={providers} onExit={() => setKaraoke(0)} />;
+
   const totalBlanks = blanks.reduce((n, v) => n + v.length, 0);
   const misses = blanks.flatMap((v, i) => v.filter((_, k) => status[i]?.[k] === 'wrong' || status[i]?.[k] === 'late' || (i <= reached && status[i]?.[k] === 'pending')));
   const best = text.music?.best?.[level];
@@ -337,24 +348,30 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
 
       {phase === 'setup' && (
         <>
-          <div className="music-levels" role="group" aria-label="Nível">
+          {mode !== 'sing' && <div className="music-levels" role="group" aria-label="Nível">
             {LEVELS.map((l, i) => (
               <button key={l.id} className={`music-level level-${i + 1}` + (level === l.id ? ' selected' : '')} aria-pressed={level === l.id} onClick={() => setLevel(l.id as LevelId)}>
                 <strong>{l.label}</strong>
                 <span>{perLevel[l.id]} palavras de {allWords.length}</span>
               </button>
             ))}
-          </div>
-          <div className="music-options" role="group" aria-label="Como responder">
+          </div>}
+          <div className="music-options" role="group" aria-label="Como jogar">
             <button className={'btn' + (mode === 'choice' ? ' primary' : '')} aria-pressed={mode === 'choice'} onClick={() => setMode('choice')}>4 opções</button>
             <button className={'btn' + (mode === 'type' ? ' primary' : '')} aria-pressed={mode === 'type'} onClick={() => setMode('type')}>Digitar</button>
+            <button className={'btn' + (mode === 'sing' ? ' primary' : '')} aria-pressed={mode === 'sing'} onClick={() => setMode('sing')}><Mic size={16} aria-hidden="true" />Cantar</button>
           </div>
+          {mode === 'sing' ? <>
+          <p className="muted">Karaokê: a música toca do começo sem parar e o microfone ouve você cantando. Cada verso ganha nota quando termina, e no fim aparecem as palavras para treinar.</p>
+          <p className="music-headphones"><Headphones size={16} aria-hidden="true" />Use fone de ouvido: pelo alto-falante, o microfone ouve a própria música e a nota não vale.</p>
+          </> : <>
           <div className="music-options" role="group" aria-label="Vida">
             <button className={'btn' + (lifeOn ? ' primary' : '')} aria-pressed={lifeOn} onClick={() => setLifeOn(true)}><Heart size={16} aria-hidden="true" />Com vida</button>
             <button className={'btn' + (!lifeOn ? ' primary' : '')} aria-pressed={!lifeOn} onClick={() => setLifeOn(false)}>Sem vida</button>
           </div>
           <p className="muted hint">{lifeOn ? 'A vida cai enquanto a música espera sua resposta e volta um pouco a cada acerto. Se acabar, a partida para de contar pontos.' : 'Sem pressa: a música espera o tempo que for preciso.'}</p>
           {(best || top) && <p className="muted">Neste nível: {top ? `recorde de ${top} pontos` : ''}{top && best ? ' · ' : ''}{best ? `melhor acerto ${pct(best.right, best.wrong)}%` : ''}</p>}
+          </>}
           <div className="row"><button className="btn primary" onClick={start}><Play size={16} aria-hidden="true" />Começar</button></div>
         </>
       )}
