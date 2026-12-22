@@ -74,6 +74,10 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
   /** O próprio jogo mandou tocar (resposta dada): não é o usuário seguindo pelo player. */
   const resuming = useRef(false);
   const flashTimer = useRef(0);
+  /** Campo da palavra no modo Digitar: os comandos não tiram o foco dele. */
+  const typing = useRef<HTMLInputElement>(null);
+  /** No modo Digitar, apertar um comando não tira o foco do campo (o teclado do celular fica aberto). */
+  const keepTyping = (e: React.MouseEvent) => { if (mode === 'type' && typing.current) e.preventDefault(); };
 
   useEffect(() => {
     let alive = true;
@@ -264,6 +268,8 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     if (phase !== 'playing') return;
     const on = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Digitar com o foco fora do campo (depois de clicar no vídeo, por exemplo): a letra vai para o campo.
+      if (mode === 'type' && typing.current && !overlay && e.key.length === 1) { typing.current.focus({preventScroll: true}); return; }
       if (e.key === 'r' || e.key === 'R') { if (!overlay) { e.preventDefault(); repeatVerse(); } return; }
       if (mode !== 'choice') return;
       const n = Number(e.key);
@@ -272,6 +278,14 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
   });
+
+  // Clicar no vídeo (outra origem) leva o foco para o player: no modo Digitar, ele volta para o campo.
+  useEffect(() => {
+    if (phase !== 'playing' || mode !== 'type') return;
+    const on = () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') typing.current?.focus({preventScroll: true}); }, 0);
+    addEventListener('blur', on);
+    return () => removeEventListener('blur', on);
+  }, [phase, mode]);
 
   // Vídeo parou depois do último verso: mostra o resultado.
   function onPlayingChange(playing: boolean) {
@@ -384,7 +398,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
             {[-2, -1, 0, 1, 2].map(d => index + d).filter(i => i >= 0 && i < verses.length).map(i => (
               <li key={i} className={'music-line ' + (i === index ? 'current' : i < index ? 'past' : 'next')}>
                 {renderVerse(verses[i], blanks[i] ?? [], status[i] ?? [], i === index ? activeK : -1, i === index && mode === 'type' && active && !flash ? (
-                  <input className="music-inline" value={typed} style={{width: `${Math.max(3, active.word.length) + 1}ch`}}
+                  <input ref={typing} className="music-inline" value={typed} style={{width: `${Math.max(3, active.word.length) + 1}ch`}}
                     onChange={e => { const v = e.target.value.replace(/\s/g, ''); setTyped(v); if (typedComplete(v, active.word)) answer(v); }}
                     onKeyDown={e => { if (e.key === 'Enter' && typed) { e.preventDefault(); answer(typed); } }}
                     aria-label="Palavra que falta" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus />
@@ -401,14 +415,14 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
             <p className="muted hint music-type-hint">Digite a palavra direto no verso. Ela é conferida sozinha quando você completa as letras (Enter confere antes).</p>
           ))}
           {syncOpen && (
-            <div className="music-sync" role="group" aria-label="Sincronia da letra">
+            <div className="music-sync" role="group" aria-label="Sincronia da letra" onMouseDown={keepTyping}>
               <span className="muted">Letra {offset > 0 ? '+' : ''}{offset.toFixed(2).replace('.', ',')} s</span>
               <button className="music-ctl" onClick={() => changeOffset(offset - 0.5)} aria-label="Adiantar a letra meio segundo">−0,5 s</button>
               <button className="music-ctl" onClick={() => changeOffset(offset + 0.5)} aria-label="Atrasar a letra meio segundo">+0,5 s</button>
               <button className="music-ctl" onClick={() => changeOffset(now.current - (rawStarts[Math.max(0, index)] ?? 0))}>O verso começa agora</button>
             </div>
           )}
-          <div className="music-controls" role="toolbar" aria-label="Controles do jogo">
+          <div className="music-controls" role="toolbar" aria-label="Controles do jogo" onMouseDown={keepTyping}>
             <button className="music-ctl" onClick={repeatVerse}><RotateCcw size={18} aria-hidden="true" /><span>Repetir<span className="long"> verso</span></span></button>
             <button className="music-ctl" onClick={skip} disabled={!active || !!flash}><SkipForward size={18} aria-hidden="true" /><span>Pular</span></button>
             <button className={'music-ctl' + (syncOpen ? ' on' : '')} aria-expanded={syncOpen} onClick={() => setSyncOpen(o => !o)}><Timer size={18} aria-hidden="true" /><span>Sincronia</span></button>
