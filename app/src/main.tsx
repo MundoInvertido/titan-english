@@ -101,9 +101,9 @@ function Workspace({user}: {user: User}) {
       {route === 'licoes' && !param && <Lessons states={lessons} game={game} />}
       {route === 'licoes' && param && <LessonPage key={param} id={param} states={lessons} highlights={highlights} providers={providers} game={game} />}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
-      {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} />}
+      {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} reviews={reviews} settings={settings} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' ? null : param} providers={providers} /></section>}
+      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' || param === 'personalizado' ? null : param} providers={providers} custom={param === 'personalizado'} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
       {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /><Voice key={providers.voice ? 'voz' : 'sem-voz'} providers={providers} settings={settings} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}

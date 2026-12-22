@@ -1,7 +1,8 @@
 import {useEffect, useMemo, useRef, useState, type MouseEvent} from 'react';
-import {ArrowLeft, ChevronDown, Plus, RefreshCw, RotateCcw, Sparkles, Trash2, X} from 'lucide-react';
+import {ArrowLeft, ChevronDown, Play, Plus, RefreshCw, RotateCcw, Sparkles, Trash2, X} from 'lucide-react';
+import {CustomStudyDialog} from './CustomStudy';
 import {
-  createCard, moveCards, purgeCards, redoAudio, restoreCards, saveCardText, trashCards, type Card
+  createCard, moveCards, purgeCards, redoAudio, restoreCards, saveCardText, trashCards, type Card, type ReviewLog, type Settings
 } from '../data/cards';
 import type {Deck} from '../data/decks';
 import type {ProvidersDoc} from '../data/providers';
@@ -61,7 +62,7 @@ function Groups({group, counts, tree, onPick}: {group: Group; counts: Counts; tr
   );
 }
 
-export function Library({cards, decks, providers}: {cards: Card[]; decks: Deck[]; providers: ProvidersDoc}) {
+export function Library({cards, decks, providers, reviews, settings}: {cards: Card[]; decks: Deck[]; providers: ProvidersDoc; reviews: ReviewLog[]; settings: Settings}) {
   const [group, setGroup] = useState<Group>({kind: 'all'});
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{key: SortKey; dir: 1 | -1}>({key: 'created', dir: -1});
@@ -72,6 +73,7 @@ export function Library({cards, decks, providers}: {cards: Card[]; decks: Deck[]
   const [creating, setCreating] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [undo, setUndo] = useState<string[] | null>(null);
+  const [studyOpen, setStudyOpen] = useState(false);
   const [error, setError] = useState('');
 
   const tree = useMemo(() => deckTree(decks) as TreeItem[], [decks]);
@@ -141,8 +143,10 @@ export function Library({cards, decks, providers}: {cards: Card[]; decks: Deck[]
         </button>
         <input className="lib-search" type="search" aria-label="Buscar cards" placeholder="Buscar em frente, tradução, IPA…" value={query} onChange={e => setQuery(e.target.value)} />
         <button className="btn primary" onClick={() => { setOpenId(null); setCreating(true); }}><Plus size={16} aria-hidden="true" />Novo card</button>
+        <button className="btn quiet" disabled={group.kind === 'trash' || !list.length} onClick={() => setStudyOpen(true)}><Play size={16} aria-hidden="true" />Estudar estes cards</button>
       </div>
 
+      {studyOpen && <CustomStudyDialog scope={{deckId: null, title: 'Biblioteca'}} cards={cards} decks={decks} reviews={reviews} settings={settings} fixedIds={list.map(c => c.id)} onClose={() => setStudyOpen(false)} />}
       {error && <p className="notice" role="alert">{error}</p>}
       {undo && (
         <p className="notice lib-undo" role="status">
