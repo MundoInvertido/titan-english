@@ -48,6 +48,9 @@ export function CustomStudyDialog(p: {
     : (customCandidates(kind, params, {...ctx, random: () => 0}) as string[]).length,
   [library, p.fixedIds, libraryCount, kind, values, state, ctx]); // eslint-disable-line
 
+  // Fecha e avisa a tela na hora: o evento close do <dialog> pode não chegar.
+  function close() { ref.current?.close(); p.onClose(); }
+
   function start() {
     const cardIds: string[] = library
       ? p.fixedIds!.slice(0, clampTo(libraryCount, LIBRARY))
@@ -63,7 +66,7 @@ export function CustomStudyDialog(p: {
       scope: library ? 'biblioteca' : p.scope.deckId,
       kind: library ? 'library' : kind, train, cardIds
     }, Date.now(), crypto.randomUUID()));
-    ref.current?.close();
+    close();
     location.hash = '#/revisar/personalizado';
   }
 
@@ -77,8 +80,8 @@ export function CustomStudyDialog(p: {
   );
 
   return (
-    <dialog ref={ref} className="cs-dialog" aria-labelledby="cs-title" onClose={p.onClose}
-      onClick={e => { if (e.target === ref.current) ref.current.close(); }}>
+    <dialog ref={ref} className="cs-dialog" aria-labelledby="cs-title" onClose={p.onClose} onCancel={e => { e.preventDefault(); close(); }}
+      onClick={e => { if (e.target === ref.current) close(); }}>
       <form method="dialog" onSubmit={e => { e.preventDefault(); start(); }}>
         <h3 id="cs-title">Estudo personalizado · {library ? 'Biblioteca' : p.scope.title}</h3>
 
@@ -121,7 +124,7 @@ export function CustomStudyDialog(p: {
         <p className="cs-count" role="status">{cardsLabel(count)} nesta sessão</p>
 
         <div className="row cs-actions">
-          <button type="button" className="btn quiet" onClick={() => ref.current?.close()}>Cancelar</button>
+          <button type="button" className="btn quiet" onClick={close}>Cancelar</button>
           <button type="submit" className="btn primary" disabled={!count}>Começar</button>
         </div>
       </form>
