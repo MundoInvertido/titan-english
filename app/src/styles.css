@@ -728,7 +728,8 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .video-stop { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Estudo personalizado: janela de montar a sessão */
-.cs-dialog { border: 0; border-radius: var(--radius); background: var(--card); color: var(--text); padding: 24px; width: min(440px, calc(100vw - 32px)); box-shadow: var(--shadow-float); }
+.cs-dialog { border: 0; border-radius: var(--radius); background: var(--card); color: var(--text); padding: 0; width: min(440px, calc(100vw - 32px)); box-shadow: var(--shadow-float); }
+.cs-dialog form { padding: 24px; }
 .cs-dialog::backdrop { background: #0006; }
 .cs-dialog h3 { margin: 0 0 16px; }
 .cs-kinds { border: 0; padding: 0; margin: 0 0 4px; display: grid; gap: 6px; }
