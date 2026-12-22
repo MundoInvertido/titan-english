@@ -10,7 +10,7 @@ export function buildQueue(cards, reviewsToday, options = {}, now = Date.now(), 
   const byId = new Map(cards.map(c => [c.id, c]));
   const newDone = new Set(), reviewDone = new Set(), expressionsDone = new Set();
   for (const log of reviewsToday) {
-    if (log.day !== today) continue;
+    if (log.day !== today || log.custom) continue; // estudo personalizado não gasta os limites
     if (log.wasNew) {
       newDone.add(log.cardId);
       const expression = byId.get(log.cardId)?.expression;

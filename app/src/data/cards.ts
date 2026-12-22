@@ -33,6 +33,8 @@ export interface Card {
 export interface ReviewLog {
   id: string; cardId: string; reviewedAt: string; day: string;
   answer: AnswerKey; wasNew: boolean; wasReview: boolean; after: Record<string, unknown>;
+  /** Resposta dada num estudo personalizado: não conta nos limites do dia. */
+  custom?: boolean;
 }
 
 export interface VoiceUsage {day: string; counts: Record<string, number>; exhausted: string[]}
@@ -77,12 +79,12 @@ export function watchRecentReviews(days: number, cb: (r: ReviewLog[]) => void): 
 
 const randomHex = () => [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-export async function answerCard(card: Card, answer: AnswerKey, options: Partial<Settings> = {}, now = Date.now()): Promise<void> {
+export async function answerCard(card: Card, answer: AnswerKey, options: Partial<Settings> = {}, now = Date.now(), custom = false): Promise<void> {
   const reviewId = `${card.id}_${now}_${randomHex()}`;
   const result = scheduleAnswer(card, answer, options, now, reviewId);
   const batch = writeBatch(db);
   batch.update(doc(cardsCol(), card.id), {srs: result.card.srs, updatedAt: now});
-  batch.set(doc(reviewsCol(), reviewId), result.log);
+  batch.set(doc(reviewsCol(), reviewId), custom ? {...result.log, custom: true} : result.log);
   await batch.commit();
 }
 

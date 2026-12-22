@@ -40,3 +40,11 @@ test('limite de revisões conta as já feitas hoje', () => {
   const done = [{day: today, cardId: 'z', wasReview: true}];
   assert.equal(buildQueue(cards, done, {reviewLimit: 2}, NOW).length, 1);
 });
+
+test('respostas do estudo personalizado não gastam os limites do dia', () => {
+  const cards = Array.from({length: 4}, (_, i) => fresh('n' + i, 'e' + i));
+  const custom = [{day: today, cardId: 'x1', wasNew: true, custom: true}, {day: today, cardId: 'x2', wasNew: true, custom: true}];
+  assert.equal(buildQueue(cards, custom, {newLimit: 3}, NOW).length, 3);
+  const old = [{day: today, cardId: 'x1', wasNew: true}];
+  assert.equal(buildQueue(cards, old, {newLimit: 3}, NOW).length, 2);
+});
