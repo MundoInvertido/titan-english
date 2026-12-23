@@ -29,16 +29,27 @@ export function sentencesOf(lesson) {
   return list.filter(s => s.en && !seen.has(s.en) && seen.add(s.en));
 }
 
-/** Intercala por habilidade: a cada passo, a habilidade com mais itens restantes que não faça 3 seguidos. */
+/** Frase que o passo pede (a resposta não pode ter aparecido antes) e frases que ele mostra. */
+const asks = s => (s.type === 'translate' ? s.sentence : s.exercise?.type === 'fill' ? s.exercise.speak : undefined);
+const shows = s => [s.sentence ?? s.exercise?.speak, ...(s.options ?? [])];
+
+/**
+ * Intercala por habilidade: a cada passo, a habilidade com mais itens restantes que não faça 3 seguidos.
+ * Um passo que mostra uma frase espera o que ainda vai pedir essa frase.
+ */
 function interleave(groups, rand) {
   const queues = Object.entries(groups).filter(([, q]) => q.length).map(([skill, q]) => ({skill, q: [...q], tie: rand()}));
   const out = [];
   while (queues.some(x => x.q.length)) {
+    const waiting = queues.flatMap(x => x.q).filter(asks);
+    const ready = s => !waiting.some(w => w !== s && shows(s).includes(asks(w)));
     const lastTwo = out.length >= 2 && out.at(-1).skill === out.at(-2).skill ? out.at(-1).skill : null;
-    const open = queues.filter(x => x.q.length);
+    const left = queues.filter(x => x.q.length);
+    const free = left.filter(x => x.q.some(ready));
+    const open = free.length ? free : left;
     const pool = open.filter(x => x.skill !== lastTwo);
     const pick = (pool.length ? pool : open).sort((a, b) => b.q.length - a.q.length || a.tie - b.tie)[0];
-    out.push(pick.q.shift());
+    out.push(pick.q.splice(Math.max(0, pick.q.findIndex(ready)), 1)[0]);
     pick.tie = rand();
   }
   return out;
@@ -52,7 +63,12 @@ export function buildSession(lesson, seed, caps = {voice: true, mic: true}) {
   const groups = {questions: [], listening: [], speaking: [], writing: []};
 
   const exercises = (lesson.exercises ?? []).filter(e => caps.voice || e.type !== 'listen');
-  groups.questions = shuffle(exercises, rand).slice(0, 4).map(exercise => ({skill: 'questions', type: 'exercise', exercise}));
+  // A tradução fica com uma frase só dela, e cada frase entra numa questão só.
+  const translate = sentences.filter(s => s.pt).at(-1);
+  const others = exercises.filter(e => !e.speak || e.speak !== translate?.en);
+  const used = new Set();
+  const once = shuffle(others.length ? others : exercises, rand).filter(e => !e.speak || (!used.has(e.speak) && used.add(e.speak)));
+  groups.questions = once.slice(0, 4).map(exercise => ({skill: 'questions', type: 'exercise', exercise}));
 
   if (sentences.length && caps.voice) {
     const n = Math.min(2, sentences.length);
@@ -67,9 +83,8 @@ export function buildSession(lesson, seed, caps = {voice: true, mic: true}) {
     const n = Math.min(2, sentences.length);
     for (let i = 0; i < n; i++) groups.speaking.push({skill: 'speaking', type: 'speak', sentence: at(i + 3).en});
   }
-  const withPt = sentences.filter(s => s.pt);
-  if (withPt.length) groups.writing.push({skill: 'writing', type: 'translate', pt: withPt[0].pt, sentence: withPt[0].en});
-  if (lesson.kind === 'grammar') groups.writing.push({skill: 'writing', type: 'free', topic: lesson.title});
+  if (translate) groups.writing.push({skill: 'writing', type: 'translate', pt: translate.pt, sentence: translate.en});
+  if (lesson.topic) groups.writing.push({skill: 'writing', type: 'free', topic: lesson.topic});
   if (lesson.kind === 'mine' && lesson.points?.length) {
     const p = lesson.points[Math.floor(rand() * lesson.points.length)];
     groups.writing.push({skill: 'writing', type: 'free', topic: p.target});

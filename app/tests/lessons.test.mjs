@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {checkAnswer, statusAfter, listView, lastOpened, lessonUrl, parseLessonResponse, isGeneratedId} from '../src/domain/lessons.mjs';
+import {checkAnswer, statusAfter, lastOpened} from '../src/domain/lessons.mjs';
 
 test('checkAnswer aceita maiúscula, pontuação final, espaço e apóstrofo curvo', () => {
   assert.ok(checkAnswer("I'm", 'i’m.'));
@@ -17,30 +17,9 @@ test('statusAfter', () => {
   assert.equal(statusAfter(0, 0), 'seen');
 });
 
-test('listView marca a situação de cada lição', () => {
-  const v = listView({tracks: [{id: 'levels', title: 'Níveis', groups: [{title: 'A1', lessons: [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}, {id: 'c', title: 'C'}]}]}]},
-    {a: {status: 'seen'}, c: {status: 'practiced'}});
-  assert.deepEqual(v[0].groups[0].lessons.map(l => l.status), ['seen', 'new', 'practiced']);
-  assert.equal(v[0].id, 'levels');
-});
-
-test('lastOpened', () => {
-  assert.equal(lastOpened({a: {openedAt: 1}, b: {openedAt: 5}, c: {}}), 'b');
-  assert.equal(lastOpened({}), null);
-});
-
-test('endereço e resposta da lição', () => {
-  assert.equal(lessonUrl('/titan-english/', 'pv-get-1'), '/titan-english/lessons/pv-get-1.json');
-  assert.equal(lessonUrl('/', 'a1-greetings'), '/lessons/a1-greetings.json');
-  assert.throws(() => parseLessonResponse(false, null), /Não foi possível abrir a lição\./);
-  assert.throws(() => parseLessonResponse(true, {nada: 1}), /Não foi possível abrir a lição\./);
-  assert.deepEqual(parseLessonResponse(true, {id: 'x', title: 'X'}), {id: 'x', title: 'X'});
-  assert.throws(() => lessonUrl('/', '../x'), /lição/);
-});
-
-test('isGeneratedId', () => {
-  assert.ok(isGeneratedId('mine-abc'));
-  assert.ok(!isGeneratedId('a1-greetings'));
+test('lastOpened ignora apagadas e lições que saíram', () => {
+  assert.equal(lastOpened([{id: 'a1-greetings', openedAt: 9}, {id: 'expr-x', openedAt: 8, deleted: true, entry: {}}, {id: 'expr-go-on', openedAt: 5, entry: {}}, {id: 'mine-1', openedAt: 3, generated: {}}]), 'expr-go-on');
+  assert.equal(lastOpened([]), null);
 });
 
 test('checkAnswer aceita qualquer forma de "a/b"', () => {

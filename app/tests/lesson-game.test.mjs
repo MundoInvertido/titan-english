@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sessionXp, goalProgress, streakDays, pathView, flattenTrack, XP, DEFAULT_GOAL, GOALS} from '../src/domain/lesson-game.mjs';
+import {sessionXp, goalProgress, streakDays, XP, DEFAULT_GOAL, GOALS} from '../src/domain/lesson-game.mjs';
 import {dashboardStats} from '../src/domain/dashboard.mjs';
 
 test('sessionXp: 10 por acerto, +10 ao terminar, +20 sem erro com 3+ passos', () => {
@@ -32,25 +32,4 @@ test('dashboardStats soma os dias extras (lições) à constância', () => {
   const reviews = [{day: '2026-12-19', answer: 'easy'}];
   assert.equal(dashboardStats([], reviews, {}, now).streak, 1);
   assert.equal(dashboardStats([], reviews, {}, now, ['2026-12-18', '2026-12-20']).streak, 3);
-});
-
-const L = (id, status = 'new') => ({id, title: id.toUpperCase(), status});
-
-test('pathView: 1ª aberta, próxima abre ao praticar, atual é a 1ª aberta não praticada', () => {
-  const v = pathView([L('a', 'practiced'), L('b'), L('c'), L('d')], 0);
-  assert.deepEqual(v.map(n => n.state), ['done', 'current', 'locked', 'locked']);
-  const w = pathView([L('a'), L('b'), L('c')], 0);
-  assert.deepEqual(w.map(n => n.state), ['current', 'locked', 'locked']);
-});
-
-test('pathView: lição já aberta (Vista) não tranca, e Começar daqui libera até o ponto', () => {
-  assert.deepEqual(pathView([L('a'), L('b'), L('c', 'seen'), L('d')], 0).map(n => n.state), ['current', 'locked', 'open', 'locked']);
-  assert.deepEqual(pathView([L('a'), L('b'), L('c'), L('d')], 2).map(n => n.state), ['current', 'open', 'open', 'locked']);
-  assert.deepEqual(pathView([L('a', 'practiced'), L('b', 'practiced')], 0).map(n => n.state), ['done', 'done']);
-  assert.equal(pathView([L('a')], 0)[0].index, 0);
-});
-
-test('flattenTrack mantém a ordem e o grupo', () => {
-  const t = {id: 'levels', groups: [{title: 'A1', lessons: [L('a'), L('b')]}, {title: 'A2', lessons: [L('c')]}]};
-  assert.deepEqual(flattenTrack(t).map(l => `${l.group}:${l.id}`), ['A1:a', 'A1:b', 'A2:c']);
 });

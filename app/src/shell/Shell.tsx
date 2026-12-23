@@ -44,7 +44,7 @@ const HEADINGS: Record<Route, [string, string]> = {
   livros: ['Livros', 'Leia seus livros grifando o que você ainda não domina.'],
   videos: ['Estudar vídeos', 'Assista com a legenda em texto, grifando o que você ainda não domina.'],
   musicas: ['Music', 'Treine o ouvido completando a letra das músicas de que você gosta.'],
-  licoes: ['Lessons', 'Gramática, phrasal verbs e verbos irregulares, com exemplos reais e exercícios.'],
+  licoes: ['Lessons', 'Phrasal verbs e expressões dos seus textos e vídeos, explicados sentido por sentido.'],
   preparar: ['Preparar', 'Transforme o que você grifou em cards com frase, IPA, pronúncia e áudio.'],
   revisar: ['Revisar', 'Responda cada card pelo esforço que precisou para lembrar.'],
   biblioteca: ['Biblioteca', 'Todos os seus cards: busque, corrija e organize.'],

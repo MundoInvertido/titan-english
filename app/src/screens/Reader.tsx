@@ -87,7 +87,8 @@ function readSelection(root: HTMLElement): {pending?: Pending; crossed?: boolean
 
 export function Reader({text, highlights, providers, lessons = [], load = loadParts, loadBook = loadBookParts, ask}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; lessons?: LessonDoc[]; load?: (textId: string) => Promise<string[][]>; loadBook?: typeof loadBookParts; ask?: typeof questionWithLlm}) {
   const [generating, setGenerating] = useState(false);
-  const made = lessons.filter(l => !l.deleted && l.generated?.origin?.textId === text.id).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const made = lessons.filter(l => !l.deleted && (l.generated?.origin?.textId === text.id || Object.values(l.entry?.moments ?? {}).some(m => m.textId === text.id)))
+    .map(l => ({id: l.id, title: l.entry?.phrase ?? l.generated!.title})).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
   const [parts, setParts] = useState<string[][] | null>(null);
   const [times, setTimes] = useState<(ParaTimes[] | null)[]>([]);
   const [formats, setFormats] = useState<ParaFormat[][]>([]);
@@ -570,12 +571,17 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
         )}
         {!text.video && practice.bar}
         {parts && paragraphs.length > 0 && (
-          <p className="row reader-lesson" onClick={e => e.stopPropagation()}>
+          <div className="row reader-lesson" onClick={e => e.stopPropagation()}>
             {!generating && <button className="btn quiet" onClick={() => setGenerating(true)}><Sparkles size={16} aria-hidden="true" />Gerar lição</button>}
-            {made && <a className="quiet-link" href={`#/licoes/${made.id}`}><GraduationCap size={15} aria-hidden="true" />Ver lição</a>}
-          </p>
+            {made.length > 0 && (
+              <details className="reader-lessons">
+                <summary><GraduationCap size={15} aria-hidden="true" /> Lições deste texto ({made.length})</summary>
+                <ul>{made.map(l => <li key={l.id}><a href={`#/licoes/${l.id}`}>{l.title}</a></li>)}</ul>
+              </details>
+            )}
+          </div>
         )}
-        {generating && <GenerateLesson key={part} text={text} part={part} paragraphs={paragraphs} times={times} providers={providers} onClose={() => setGenerating(false)} />}
+        {generating && <GenerateLesson key={part} text={text} part={part} paragraphs={paragraphs} times={times} providers={providers} lessons={lessons} onClose={() => setGenerating(false)} />}
         {!parts && !message && <p className="muted">Carregando o texto…</p>}
         {paragraphs.map((p, i) => {
           const format = formatOf.get(i);

@@ -5,7 +5,7 @@ import {buildSession, sentencesOf, textScore, sessionTotals} from '../src/domain
 const ex = i => ({en: `Sentence number ${i} is here.`, pt: `Frase ${i}.`, ref: `tatoeba:${i}`});
 const exercise = i => ({type: 'mcq', prompt: `Q${i}`, options: ['a', 'b'], answer: 'a'});
 const lesson = (over = {}) => ({
-  id: 'x', title: 'Present perfect', level: 'B1', kind: 'phrasal', sources: [],
+  id: 'x', title: 'Present perfect', level: 'B1', kind: 'entry', sources: [],
   examples: [1, 2, 3, 4, 5, 6].map(ex), exercises: [1, 2, 3, 4, 5, 6, 7, 8].map(exercise), ...over
 });
 const count = (steps, type) => steps.filter(s => s.type === type).length;
@@ -18,12 +18,12 @@ test('buildSession: quantidades por tipo', () => {
   assert.equal(count(s, 'speak'), 2);
   assert.equal(count(s, 'translate'), 1);
   assert.equal(count(s, 'free'), 0);
-  assert.equal(count(buildSession(lesson({kind: 'grammar'}), 'a'), 'free'), 1);
+  assert.equal(count(buildSession(lesson({topic: 'go on'}), 'a'), 'free'), 1);
 });
 
 test('buildSession: nunca 3 seguidos da mesma habilidade', () => {
   for (const seed of ['a', 'b', 'c', 'd', 'e']) {
-    const s = buildSession(lesson({kind: 'grammar'}), seed);
+    const s = buildSession(lesson({topic: 'go on'}), seed);
     for (let i = 2; i < s.length; i++) assert.ok(!(s[i].skill === s[i - 1].skill && s[i].skill === s[i - 2].skill), seed);
   }
 });

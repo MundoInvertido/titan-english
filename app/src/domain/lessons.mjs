@@ -1,4 +1,4 @@
-// Lessons: situação das lições, correção das respostas e leitura do pacote. Funções puras.
+// Lessons: situação das lições e correção das respostas. Funções puras.
 
 const norm = s => String(s ?? '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?;,]+\s*$/, '').replace(/\s+/g, ' ').trim();
 
@@ -16,30 +16,11 @@ export function statusAfter(right, total, prev) {
   return total > 0 && right / total >= 0.8 ? 'practiced' : 'seen';
 }
 
-/** Índice do pacote + estados salvos → trilhas com a situação de cada lição ('new' sem registro). */
-export function listView(index, states) {
-  return index.tracks.map(t => ({
-    ...t,
-    groups: t.groups.map(g => ({...g, lessons: g.lessons.map(l => ({...l, status: states[l.id]?.status ?? 'new'}))}))
-  }));
-}
-
-export function lastOpened(states) {
+/** A lição aberta por último que ainda abre: apagadas e as antigas do pacote (só o registro) ficam de fora. */
+export function lastOpened(docs) {
   let best = null, at = 0;
-  for (const [id, s] of Object.entries(states)) if ((s?.openedAt ?? 0) > at) { at = s.openedAt; best = id; }
+  for (const d of docs) if (!d.deleted && (d.entry || d.generated) && (d.openedAt ?? 0) > at) { at = d.openedAt; best = d.id; }
   return best;
-}
-
-export const isGeneratedId = id => id.startsWith('mine-');
-
-export function lessonUrl(base, id) {
-  if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Endereço de lição inválido.');
-  return `${base.endsWith('/') ? base : base + '/'}lessons/${id}.json`;
-}
-
-export function parseLessonResponse(ok, json) {
-  if (!ok || !json || typeof json.id !== 'string' || typeof json.title !== 'string') throw new Error('Não foi possível abrir a lição.');
-  return json;
 }
 
 /** Melhor resultado por habilidade: fica o de maior acerto (empate: mais questões); ausente em `now` mantém `prev`. */
