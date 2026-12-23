@@ -1,7 +1,7 @@
 import {askGemini, type Translation} from './gemini';
 import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
-import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
+import {buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
 import {buildDifferencePrompt, buildEntryPrompt, buildSensePrompt, parseEntry, parseSense} from '../domain/entry-ai.mjs';
 import {buildQuestionPrompt, parseQuestion, buildCorrectionPrompt, parseCorrection} from '../domain/answer.mjs';
 import {buildCardExplainPrompt, parseCardExplain} from '../domain/explain.mjs';
@@ -55,10 +55,6 @@ export interface PolishedSentence { line: number; text: string }
 /** Pontua e divide um pedaço da legenda (a conferência das palavras fica com quem chama). */
 export const polishWithLlm = (chunk: {from: number; lines: CaptionLine[]}, providers: ProvidersDoc): Promise<PolishedSentence[][]> =>
   ask(buildPolishPrompt(chunk), t => parsePolish(t) as PolishedSentence[][] | null, providers);
-
-/** Explicação em português de uma lição da trilha (o texto do livro está em inglês). */
-export const explainLessonWithLlm = (title: string, markdown: string, providers: ProvidersDoc): Promise<string> =>
-  ask(buildExplainPrompt(title, markdown), t => parseExplain(t), providers);
 
 /** Pontos de lição achados num trecho (a conferência contra o texto fica com quem chama: validatePoints). */
 export const lessonPointsWithLlm = (paragraphs: string[], providers: ProvidersDoc): Promise<Omit<Point, 'para'>[]> =>

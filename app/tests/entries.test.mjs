@@ -35,7 +35,8 @@ test('entryLesson serve à prática', () => {
   const l = entryLesson('expr-go-on', entry());
   assert.equal(l.kind, 'entry');
   assert.equal(l.examples.length, 4);
-  assert.ok(buildSession(l, 'a').length > 0);
+  assert.ok(buildSession(l, 'a').some(x => x.type === 'free' && x.topic === 'go on'));
+  assert.equal(entryLesson('dif-a--b', entry({category: 'difference'})).topic, undefined);
 });
 test('entryList: categorias, português e busca', () => {
   const docs = [{id: 'expr-go-on', entry: entry(), status: 'seen'}, {id: 'expr-x', entry: entry({phrase: 'x'}), deleted: true}, {id: 'a1-greetings', status: 'seen'},

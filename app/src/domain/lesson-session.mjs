@@ -69,7 +69,7 @@ export function buildSession(lesson, seed, caps = {voice: true, mic: true}) {
   }
   const withPt = sentences.filter(s => s.pt);
   if (withPt.length) groups.writing.push({skill: 'writing', type: 'translate', pt: withPt[0].pt, sentence: withPt[0].en});
-  if (lesson.kind === 'grammar') groups.writing.push({skill: 'writing', type: 'free', topic: lesson.title});
+  if (lesson.topic) groups.writing.push({skill: 'writing', type: 'free', topic: lesson.topic});
   if (lesson.kind === 'mine' && lesson.points?.length) {
     const p = lesson.points[Math.floor(rand() * lesson.points.length)];
     groups.writing.push({skill: 'writing', type: 'free', topic: p.target});

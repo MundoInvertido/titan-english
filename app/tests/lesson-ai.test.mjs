@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, validatePoints, blankExercise} from '../src/domain/lesson-ai.mjs';
+import {buildPointsPrompt, parsePoints, validatePoints, blankExercise} from '../src/domain/lesson-ai.mjs';
 
 test('validatePoints confere frase e alvo no texto, ignora aspas curvas, espaços e maiúsculas', () => {
   const paras = ['I’ve been putting it off  since Monday.', 'She gave up smoking.'];
@@ -39,12 +39,6 @@ test('buildPointsPrompt: sem gramática, forma base', () => {
   const p = buildPointsPrompt(['We went on.']);
   assert.ok(!/gramática|pronúncia|trailId/i.test(p));
   assert.ok(p.includes('forma base') && p.includes('We went on.') && p.includes('"points"'));
-});
-
-test('pedidos', () => {
-  assert.ok(buildExplainPrompt('The Perfect', '# The Perfect').includes('português do Brasil'));
-  assert.equal(parseExplain('  Resumo.  '), 'Resumo.');
-  assert.equal(parseExplain('   '), null);
 });
 
 test('placePoint: posição da frase e trecho do vídeo', async () => {

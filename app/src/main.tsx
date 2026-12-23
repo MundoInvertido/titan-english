@@ -103,7 +103,7 @@ function Workspace({user}: {user: User}) {
       {route === 'licoes' && param && (() => {
         const doc = lessons?.find(l => l.id === param && !l.deleted);
         if (doc?.entry) return <EntryPage key={param} doc={doc} entry={doc.entry} lessons={lessons!} texts={texts} highlights={highlights} providers={providers} game={game} />;
-        if (doc?.generated) return <LessonPage key={param} id={param} states={lessons!} highlights={highlights} providers={providers} game={game} />;
+        if (doc?.generated) return <LessonPage key={param} state={doc} lesson={doc.generated} highlights={highlights} providers={providers} game={game} />;
         return <section className="card page-card"><p className="muted">{lessons ? <>Esta lição não existe mais. <a href="#/licoes">Voltar às lições</a></> : 'Carregando a lição…'}</p></section>;
       })()}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}

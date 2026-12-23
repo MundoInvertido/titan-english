@@ -48,7 +48,8 @@ export function entryExercises(entry) {
 /** A lição no formato que a prática usa. */
 export const entryLesson = (id, entry) => ({
   id, title: entry.phrase, level: '', kind: 'entry', sources: [],
-  examples: entryExamples(entry).map(e => ({en: e.en, pt: e.pt, ref: ''})), exercises: entryExercises(entry)
+  examples: entryExamples(entry).map(e => ({en: e.en, pt: e.pt, ref: ''})), exercises: entryExercises(entry),
+  ...(entry.category === 'difference' ? {} : {topic: entry.phrase})
 });
 
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();

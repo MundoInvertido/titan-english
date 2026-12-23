@@ -11,24 +11,6 @@ export function readJson(text) {
   try { const data = JSON.parse(body); return data && typeof data === 'object' ? data : null; } catch { return null; }
 }
 
-export function buildExplainPrompt(title, markdown) {
-  return [
-    'Você ajuda um brasileiro a estudar inglês.',
-    `Abaixo está uma lição de gramática em inglês chamada "${title}".`,
-    'Explique a lição em português do Brasil, em até 250 palavras: a regra principal, quando usar e os erros mais comuns de brasileiros.',
-    'Mantenha os exemplos em inglês (pode traduzir entre parênteses). Use parágrafos curtos e listas com "- ". Não use tabelas.',
-    'Responda só com a explicação, sem introdução.',
-    '---',
-    markdown.slice(0, 12000)
-  ].join('\n');
-}
-
-export function parseExplain(text) {
-  if (typeof text !== 'string') return null;
-  const t = text.trim().replace(/^```(?:markdown)?\s*/i, '').replace(/\s*```$/, '').trim();
-  return t ? t.slice(0, 4000) : null;
-}
-
 export function buildPointsPrompt(paragraphs) {
   return [
     'Você ajuda um brasileiro a estudar inglês a partir de um texto que ele está lendo.',
