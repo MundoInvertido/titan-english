@@ -2,11 +2,12 @@ import {useEffect, useMemo, useState} from 'react';
 import {GitCompare, PenLine, Play, RefreshCw, Trash2, Video, Volume2} from 'lucide-react';
 import {markSeen, savePractice, type Entry, type Lesson, type LessonDoc, type Moment} from '../data/lessons';
 import {compareEntry, deleteEntry, redoEntry} from '../data/entries';
-import {addHighlightTo, addLessonHighlight, entryHighlightId, loadParts, sendEntryToPrepare, type Highlight, type TextDoc} from '../data/texts';
+import {addHighlightTo, addLessonHighlight, loadParts, sendEntryToPrepare, type Highlight, type TextDoc} from '../data/texts';
 import type {ProvidersDoc} from '../data/providers';
 import {addLessonXp, type LessonGame} from '../data/lesson-stats';
 import {browserSay} from '../data/browser-voice';
 import {basePhrase, differenceId, entryLesson} from '../domain/entries.mjs';
+import {entryHighlightId, exampleIndex} from '../domain/lesson-highlights.mjs';
 import {sessionXp} from '../domain/lesson-game.mjs';
 import {isPending} from '../domain/prepare.mjs';
 import {HearVideos} from './HearVideos';
@@ -39,10 +40,7 @@ export function EntryPage({doc, entry, lessons, texts, highlights, providers, ga
   const lesson = useMemo(() => entryLesson(id, entry) as Lesson, [id, entry.rev]); // eslint-disable-line
   const moments = Object.entries(entry.moments);
   const usedSenses = new Set(moments.map(([, m]) => m.sense));
-  // Posição de cada frase na lição, para o grifo; `rev` separa as frases de antes de refazer.
-  const firstIndex = entry.senses.map((_, s) => entry.senses.slice(0, s).reduce((n, x) => n + x.examples.length, 0));
-  const exampleIndex = (sense: number, k: number) => 1000 * (entry.rev + 1) + firstIndex[sense] + k;
-  const cards = highlights.find(h => h.id === entryHighlightId(id) && !h.dismissed);
+  const cards = highlights.find(h => h.id === entryHighlightId(id, entry) && !h.dismissed);
   const alive = (lessonId: string) => lessons.some(l => l.id === lessonId && l.entry && !l.deleted);
 
   useEffect(() => { markSeen(id, doc).catch(() => {}); }, [id]); // eslint-disable-line
@@ -123,7 +121,7 @@ export function EntryPage({doc, entry, lessons, texts, highlights, providers, ga
               {s.examples.map((e, k) => (
                 <li key={`${entry.rev}-${k}`}>
                   <p className="en">
-                    <Selectable text={e.en} mark={e.target} onPick={(a, b) => addLessonHighlight(id, entry.phrase, exampleIndex(i, k), e.en, a, b, highlights, providers).then(() => {})} />
+                    <Selectable text={e.en} mark={e.target} onPick={(a, b) => addLessonHighlight(id, entry.phrase, exampleIndex(entry, i, k), e.en, a, b, highlights, providers).then(() => {})} />
                     {' '}<Say text={e.en} />
                   </p>
                   <p className="muted">{e.pt}</p>

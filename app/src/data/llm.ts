@@ -2,7 +2,7 @@ import {askGemini, type Translation} from './gemini';
 import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
 import {buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
-import {buildDifferencePrompt, buildEntryPrompt, buildSensePrompt, parseEntry, parseSense} from '../domain/entry-ai.mjs';
+import {buildDifferencePrompt, buildEntryPrompt, buildSensePrompt, parseDifference, parseEntry, parseSense} from '../domain/entry-ai.mjs';
 import {buildQuestionPrompt, parseQuestion, buildCorrectionPrompt, parseCorrection} from '../domain/answer.mjs';
 import {buildCardExplainPrompt, parseCardExplain} from '../domain/explain.mjs';
 import type {Explanation} from './cards';
@@ -67,7 +67,7 @@ export const entryWithLlm = (phrase: string, category: EntryCategory, sentences:
   ask(buildEntryPrompt(phrase, category, sentences), t => parseEntry(t) as ParsedEntry | null, providers);
 
 export const differenceWithLlm = (a: string, b: string, providers: ProvidersDoc): Promise<ParsedEntry> =>
-  ask(buildDifferencePrompt(a, b), t => { const e = parseEntry(t) as ParsedEntry | null; return e?.senses.length === 2 ? e : null; }, providers);
+  ask(buildDifferencePrompt(a, b), t => parseDifference(t, a, b) as ParsedEntry | null, providers);
 
 /** Em qual dos sentidos da lição a expressão aparece na frase. */
 export const senseWithLlm = (phrase: string, senses: Sense[], sentence: string, providers: ProvidersDoc): Promise<{sense: number | null}> =>

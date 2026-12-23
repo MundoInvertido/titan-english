@@ -39,6 +39,8 @@ export interface Entry {
   moments: Record<string, Moment>;
   /** Sobe a cada Refazer. */
   rev: number;
+  /** Quando foi criada: apagar e gerar de novo começa do zero. */
+  born: number;
   /** Nas diferenças: a lição em que nasceu. */
   from?: string;
 }

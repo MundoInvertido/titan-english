@@ -616,18 +616,6 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 
 /* Lessons */
 .lesson-foot { margin-top: 24px; }
-.md { line-height: 1.6; }
-.md h3.md-h1 { font-size: 1.05rem; margin: 24px 0 8px; }
-.md h4 { font-size: 1rem; margin: 16px 0 8px; }
-.md p { margin: 0 0 12px; }
-.md blockquote { margin: 0 0 12px; padding: 4px 16px; border-left: 3px solid var(--line); color: var(--muted); }
-.md code { background: var(--surface-raised); border-radius: 6px; padding: 0 4px; }
-.md-callout { margin: 12px 0; }
-.md-callout.warning { border-left: 3px solid var(--accent); }
-.md-table { overflow-x: auto; margin: 0 0 12px; }
-.md-table table { border-collapse: collapse; width: 100%; }
-.md-table th, .md-table td { text-align: left; padding: 8px; border-top: 1px solid var(--line); vertical-align: top; }
-.md-table th { color: var(--muted); font-weight: 500; }
 .lesson-examples, .lesson-points { list-style: none; margin: 0; padding: 0; }
 .lesson-examples li, .lesson-points li { padding: 12px 0; border-top: 1px solid var(--line); }
 .lesson-examples p, .lesson-points p { margin: 0 0 4px; }

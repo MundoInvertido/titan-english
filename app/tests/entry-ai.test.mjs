@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildDifferencePrompt, buildEntryPrompt, parseEntry, parseSense} from '../src/domain/entry-ai.mjs';
+import {parseDifference, buildDifferencePrompt, buildEntryPrompt, parseEntry, parseSense} from '../src/domain/entry-ai.mjs';
 
 const raw = {answer: 'Continuar.', pt: ['continuar', 'Continuar', ''], similar: ['carry on'], used: [1, 0, 9],
   senses: [{title: 'continuar', note: '', examples: [{en: 'We went on.', pt: 'Continuamos.', target: 'WENT ON'}, {en: 'Go on!', pt: 'Continue!', target: 'inexistente'}, {en: 'We went on.', pt: 'repetida'}]}]};
@@ -37,4 +37,15 @@ test('parseEntry: sentido descartado não desloca o número usado', () => {
 });
 test('parseEntry: parecida sem letras não entra (viraria um endereço inválido)', () => {
   assert.deepEqual(parseEntry(JSON.stringify({...raw, similar: ['…', '-', 'carry on']})).similar, ['carry on']);
+});
+test('parseEntry: parecida só entre parênteses não entra (quebraria a página)', () => {
+  assert.deepEqual(parseEntry(JSON.stringify({...raw, similar: ['(carry on)', 'привет', 'keep on']})).similar, ['keep on']);
+});
+test('parseDifference: os títulos são os dois termos, na ordem pedida', () => {
+  const ex = [{en: 'A one.', pt: 'a'}, {en: 'B two.', pt: 'b'}];
+  const d = (...titles) => JSON.stringify({answer: 'x', senses: titles.map(title => ({title, examples: ex}))});
+  assert.deepEqual(parseDifference(d('To carry on', 'Go on'), 'go on', 'carry on').senses.map(s => s.title), ['go on', 'carry on']);
+  assert.equal(parseDifference(d('go on', 'go on'), 'go on', 'carry on'), null);
+  assert.equal(parseDifference(d('go on', 'continuar'), 'go on', 'carry on'), null);
+  assert.equal(parseDifference(d('go on'), 'go on', 'carry on'), null);
 });

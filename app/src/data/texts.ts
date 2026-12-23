@@ -7,7 +7,7 @@ import type {Entry} from './lessons';
 import {translateWithLlm} from './llm';
 import type {ProvidersDoc} from './providers';
 import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight} from '../domain/texts.mjs';
-import {entryHighlight, lessonTextId} from '../domain/lesson-highlights.mjs';
+import {entryHighlight, entryHighlightId, lessonTextId} from '../domain/lesson-highlights.mjs';
 
 export interface TextDoc {
   id: string; title: string; deckId: string; partCount: number;
@@ -39,7 +39,7 @@ export interface Highlight {
   text: string; context: string; status: 'pending' | 'done' | 'error';
   translation: string; examples: Translation['examples']; error?: string; quick?: string;
   pronunciation?: string; ipa?: string; prepared?: string[]; dismissed?: boolean;
-  /** Só nos grifos feitos nos exemplos de uma lição da trilha (textId 'lesson:<id>'). */
+  /** Só nos grifos feitos nos exemplos de uma lição (textId 'lesson:<id>'). */
   lessonTitle?: string;
   createdAt: number; updatedAt: number; deleted: boolean;
 }
@@ -118,7 +118,7 @@ export async function addHighlightTo(
   return id;
 }
 
-/** Grifo num exemplo de lição da trilha: textId 'lesson:<id>', parte 0, parágrafo = índice do exemplo. */
+/** Grifo num exemplo de lição: textId 'lesson:<id>', parte 0, parágrafo = índice do exemplo. */
 export async function addLessonHighlight(
   lessonId: string, lessonTitle: string, exampleIndex: number, sentence: string, start: number, end: number,
   existing: Highlight[], providers: ProvidersDoc
@@ -139,13 +139,10 @@ export async function addLessonHighlight(
   return id;
 }
 
-/** Id do grifo que "Criar cards" faz: um por lição, para tocar de novo não duplicar. */
-export const entryHighlightId = (lessonId: string) => `lesson-${lessonId}`;
-
 /** "Criar cards" da lição de expressão: leva as frases prontas ao Preparar, sem pedir tradução. */
 export async function sendEntryToPrepare(lessonId: string, entry: Entry): Promise<void> {
   const now = Date.now();
-  await acked(setDoc(highlightDoc(entryHighlightId(lessonId)), {
+  await acked(setDoc(highlightDoc(entryHighlightId(lessonId, entry)), {
     textId: lessonTextId(lessonId), lessonTitle: entry.phrase, part: 0, para: 0, start: 0, end: 0, quick: '',
     ...entryHighlight(entry), status: 'done', createdAt: now, updatedAt: now, deleted: false
   }));

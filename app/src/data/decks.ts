@@ -63,7 +63,7 @@ export async function deleteDeck(id: string): Promise<number> {
 
 export const moveCard = (cardId: string, deckId: string) => updateDoc(doc(cardsCol(), cardId), {deckId, updatedAt: Date.now()});
 
-/** O baralho "Lessons" (cards dos grifos feitos nas lições da trilha); cria na primeira vez. */
+/** O baralho "Lessons" (cards dos grifos feitos nas lições); cria na primeira vez. */
 export async function ensureLessonsDeck(decks: Deck[]): Promise<string> {
   const found = decks.find(d => d.kind === 'lessons' && !d.deleted);
   return found ? found.id : createDeck('Lessons', 'lessons');

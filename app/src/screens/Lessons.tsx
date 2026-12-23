@@ -32,7 +32,7 @@ function OldLessons({docs}: {docs: LessonDoc[]}) {
         {docs.map(d => (
           <li key={d.id}>
             <a className="text-title" href={`#/licoes/${d.id}`}>{d.generated!.title}</a>
-            <span className="muted">{d.generated!.points?.length ?? 0} pontos · {STATUS[d.status ?? 'seen']}</span>
+            <span className="muted">{d.generated!.points?.length ?? 0} {d.generated!.points?.length === 1 ? 'ponto' : 'pontos'} · {STATUS[d.status ?? 'seen']}</span>
             <button className="icon" aria-label={`Renomear ${d.generated!.title}`} title="Renomear" onClick={() => void rename(d)}><Pencil size={16} /></button>
             <button className="icon" aria-label={`Apagar ${d.generated!.title}`} title="Apagar lição" onClick={() => void remove(d)}><Trash2 size={16} /></button>
           </li>

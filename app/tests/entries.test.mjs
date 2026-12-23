@@ -13,7 +13,7 @@ test('entryId: mesma expressão, mesmo id', () => {
   for (const s of ['go on', 'Go On', ' to go  on ', 'go on.']) assert.equal(entryId(s), 'expr-go-on');
   assert.equal(entryId('look after someone'), 'expr-look-after');
   assert.equal(entryId('give up (something)'), 'expr-give-up');
-  assert.equal(entryId('push someone over the edge'), 'expr-push-someone-over-the-edge');
+  assert.equal(entryId('push someone over the edge'), 'expr-push-over-the-edge');
   assert.equal(entryId('that’s it'), entryId("that's it"));
   assert.throws(() => entryId('…'), /Expressão inválida/);
 });
@@ -72,4 +72,41 @@ test('groupPoints: uma linha por expressão, com todas as frases; título invál
   const g = groupPoints([p('go on', 'A.'), p('over the edge', 'B.', 'expression'), p('To go on', 'C.'), p('…', 'D.')]);
   assert.deepEqual(g.map(x => [x.id, x.phrase, x.kind, x.points.map(q => q.sentence)]),
     [['expr-go-on', 'go on', 'phrasal', ['A.', 'C.']], ['expr-over-the-edge', 'over the edge', 'expression', ['B.']]]);
+});
+test('entryId: flexão, objeto no meio, possessivo e "be" não criam outra lição', () => {
+  const same = (...xs) => assert.equal(new Set(xs.map(entryId)).size, 1, xs.map(entryId).join(' | '));
+  same('go on', 'went on', 'going on', 'goes on', 'gone on');
+  same('turn off', 'turn something off', 'turned off', 'turning sth off');
+  same('look after', 'look after someone/something', 'looks after sb');
+  same('carry on', 'carried on', 'carries on');
+  same('get on', 'getting on', 'got on');
+  same('fed up with', 'be fed up with', 'to be fed up with something');
+  same("get on someone's nerves", "get on one's nerves", 'get on your nerves', "getting on somebody's nerves");
+  assert.notEqual(entryId('used to'), entryId('be used to'));
+  assert.notEqual(entryId('go on'), entryId('go off'));
+  assert.equal(entryId('or something'), 'expr-or-something');
+});
+test('entryExercises: verbo separado pelo objeto não vira lacuna', () => {
+  const e = entry({phrase: 'turn off', senses: [{title: 'apagar', examples: [
+    {en: 'She turned the light off.', pt: 'Ela apagou a luz.', target: 'turned the light off'},
+    {en: 'Turn off the TV.', pt: 'Desligue a TV.', target: 'Turn off'}]}]});
+  assert.deepEqual(entryExercises(e).map(x => x.answer), ['Turn off']);
+});
+test('groupPoints: título sem letras latinas sai sem derrubar a lista', () => {
+  assert.deepEqual(groupPoints([{title: 'привет'}, {title: 'go on'}]).map(g => g.id), ['expr-go-on']);
+});
+test('prática da expressão: lacuna e tradução vêm antes de a frase aparecer', () => {
+  const sense = (n, k) => ({title: `s${n}`, examples: Array.from({length: k}, (_, i) => ({en: `They went on ${n}-${i}.`, pt: `P ${n}-${i}`, target: 'went on'}))});
+  for (const [senses, k] of [[1, 2], [1, 3], [2, 3], [3, 4], [5, 4]]) {
+    const l = entryLesson('expr-go-on', entry({senses: Array.from({length: senses}, (_, n) => sense(n, k))}));
+    for (let seed = 0; seed < 200; seed++) {
+      const seen = new Set(), steps = buildSession(l, seed);
+      assert.ok(steps.some(x => x.type === 'exercise') && steps.some(x => x.type === 'translate'));
+      for (const x of steps) {
+        const own = x.sentence ?? x.exercise?.speak;
+        if (x.type === 'translate' || x.exercise?.type === 'fill') assert.ok(!seen.has(own), `${senses}x${k} semente ${seed}: ${own}`);
+        for (const en of [own, ...(x.options ?? [])]) if (en) seen.add(en);
+      }
+    }
+  }
 });

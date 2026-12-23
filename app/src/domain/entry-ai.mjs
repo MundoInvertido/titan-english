@@ -1,4 +1,5 @@
 // Lições de expressão: pedidos à IA e conferência das respostas. Funções puras.
+import {basePhrase, validPhrase} from './entries.mjs';
 import {locate, readJson} from './lesson-ai.mjs';
 
 const MAX_SENSES = 8;
@@ -38,7 +39,7 @@ export function buildDifferencePrompt(a, b) {
     '- "pt": [];',
     `- "senses": exatamente 2 itens, um para cada termo, com "title" igual a "${a}" e "${b}", nesta ordem; "note" diz quando usar esse termo;`,
     ...RULES,
-    '- prefira frases em que só um dos dois termos serve;',
+    '- use só frases em que um dos termos serve e o outro ficaria errado ou estranho; se os dois servirem numa frase, deixe "target" vazio nela;',
     '- "similar": []; "used": [].',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
     FORMAT
@@ -81,7 +82,16 @@ export function parseEntry(text) {
     senses.push({title, ...(note ? {note} : {}), examples});
   });
   if (!senses.length) return null;
-  return {answer, pt: uniq(d.pt, 4), senses, similar: uniq(list(d.similar).filter(x => /[a-z0-9]/i.test(String(x))), 3), used: list(d.used).map(n => place.get(n) ?? null)};
+  return {answer, pt: uniq(d.pt, 4), senses, similar: uniq(list(d.similar).filter(x => typeof x === 'string' && validPhrase(x)), 3), used: list(d.used).map(n => place.get(n) ?? null)};
+}
+
+/** Lição de diferença: um item para cada termo, na ordem pedida e com o nome exato do termo; senão null. */
+export function parseDifference(text, a, b) {
+  const e = parseEntry(text);
+  if (e?.senses.length !== 2) return null;
+  const [first, second] = [a, b].map(term => e.senses.find(s => basePhrase(s.title) === basePhrase(term)));
+  if (!first || !second || first === second) return null;
+  return {...e, senses: [{...first, title: a}, {...second, title: b}]};
 }
 
 export function buildSensePrompt(phrase, senses, sentence) {

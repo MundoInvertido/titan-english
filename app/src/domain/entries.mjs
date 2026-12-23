@@ -1,17 +1,31 @@
 // Lições de expressão: ids, exercícios, categorias e busca. Funções puras.
 import {blankExercise} from './lesson-ai.mjs';
+import {baseVerb} from './verb-forms.mjs';
 
-/** Forma usada para saber se duas expressões são a mesma: "To go on." e "go on" → "go on". */
+const OBJECT = /^(someone|somebody|something|sb|sth)(\/(someone|somebody|something|sb|sth))*$/;
+const OWNER = /^((someone|somebody|one|sb)'s|my|your|his|her|its|our|their)(\/.*)?$/;
+
+/** Forma usada para saber se duas expressões são a mesma: "To go on.", "went on" e "go on" → "go on". Não é para mostrar. */
 export function basePhrase(s) {
-  const words = String(s ?? '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/\([^)]*\)/g, ' ')
+  let words = String(s ?? '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/\([^)]*\)/g, ' ')
     .replace(/[^\p{L}\p{N}]+$/u, '').trim().replace(/^to\s+/, '').split(/\s+/).filter(Boolean);
-  // O objeto genérico do fim não faz parte da expressão ("look after someone").
-  while (words.length > 2 && /^(someone|somebody|something|sb|sth)$/.test(words.at(-1))) words.pop();
+  // O objeto genérico não faz parte da expressão ("look after someone", "turn something off").
+  const bare = words.filter(w => !OBJECT.test(w));
+  if (bare.length >= 2) words = bare;
+  words = words.map(w => (OWNER.test(w) ? "one's" : w));
+  if (words.length < 2) return words.join(' ');
+  words[0] = baseVerb(words[0]);
+  // "be fed up with" = "fed up with"; já "be used to" não é "used to".
+  if (words[0] === 'be' && words.length >= 4) { words.shift(); words[0] = baseVerb(words[0]); }
   return words.join(' ');
 }
 
+const slugOf = phrase => basePhrase(phrase).normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-+|-+$/g, '');
+/** Dá para fazer uma lição com este texto? */
+export const validPhrase = phrase => slugOf(phrase) !== '';
+
 function slug(phrase) {
-  const s = basePhrase(phrase).normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-+|-+$/g, '');
+  const s = slugOf(phrase);
   if (!s) throw new Error('Expressão inválida.');
   return s;
 }
@@ -37,8 +51,10 @@ export function entryExercises(entry) {
   if (entry.category === 'difference') {
     return withTarget.map(e => ({type: 'mcq', prompt: `Qual completa melhor? ${blanked(e).prompt}`, options, answer: entry.senses[e.sense].title, speak: e.en}));
   }
+  // Com o objeto no meio ("turned the light off") haveria mais de uma resposta certa.
+  const size = basePhrase(entry.phrase).split(' ').length;
   return [
-    ...withTarget.map(blanked),
+    ...withTarget.filter(e => e.target.split(/\s+/).length <= size).map(blanked),
     ...(options.length < 2 ? [] : examples.map(e => ({
       type: 'mcq', prompt: `Qual é o sentido de “${entry.phrase}” em: “${e.en}”?`, options, answer: entry.senses[e.sense].title, speak: e.en
     })))
@@ -76,7 +92,7 @@ export function applySenses(moments, keys, used) {
 export function groupPoints(points) {
   const groups = new Map();
   for (const p of points) {
-    if (!basePhrase(p.title)) continue;
+    if (!validPhrase(p.title)) continue;
     const id = entryId(p.title);
     if (!groups.has(id)) groups.set(id, {id, phrase: p.title, kind: p.kind, points: []});
     groups.get(id).points.push(p);
