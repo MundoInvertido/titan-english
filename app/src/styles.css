@@ -232,6 +232,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .card-player-foot .listen-rates { width: fit-content; }
 .card-player-foot .error { margin: 0; font-size: .88rem; }
 ::highlight(speaking) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
+::highlight(practice) { text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
 mark.hl { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; cursor: pointer; }
 mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .hl-translation { font-size: 1.15rem; font-weight: 600; margin: 4px 0 8px; }
@@ -345,6 +346,16 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .video-off { aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: var(--control-radius); background: var(--surface-raised); }
 .video-tools { margin-top: 8px; flex-wrap: wrap; }
 .video-tools .hint { margin-top: 0; }
+/* Fixa logo abaixo do cabeçalho (64px); uma linha só, para não cobrir o texto. */
+.text-practice { position: sticky; top: 64px; z-index: 3; gap: 8px; background: var(--card); padding: 6px 0; }
+.text-practice .btn { padding: 10px 14px; }
+@media (max-width: 700px), (min-width: 901px) and (max-width: 1300px) {
+  .text-practice { flex-wrap: nowrap; }
+  .text-practice .video-stop { flex: 0 1 280px; min-width: 0; }
+  .text-practice .lib-select { flex: 1; width: 0; min-width: 0; }
+  .text-practice .btn { flex: none; }
+  .text-practice .btn span { display: none; }
+}
 .btn.quiet.on { background: var(--surface-raised); }
 .card-video { max-width: 480px; margin: 12px 0; }
 
