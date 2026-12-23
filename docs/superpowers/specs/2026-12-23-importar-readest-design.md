@@ -1,6 +1,6 @@
 # Importar destaques do Readest — desenho curto (2026-12-23)
 
-Situação: aguardando aprovação.
+Situação: aprovado em 23/12/2026.
 
 ## Por quê
 O usuário lê no Readest e quer transformar os destaques em cards, sem redigitar. Ao avançar na leitura, importa de
@@ -38,8 +38,8 @@ iguais no mesmo ponto do livro, a menos de espaços e pontuação, viram um só;
 próprio trecho é ignorada.
 
 **Frase do card.**
-1. Se um destaque maior do mesmo parágrafo contém a expressão, a frase vem dele e é do livro (só no `.json`, que traz
-   a posição).
+1. Se um destaque maior do mesmo parágrafo contém a expressão, a frase vem dele e é do livro (nos dois formatos: o link
+   do `.md` também traz a posição).
 2. Senão, a IA cria as frases. O pedido leva o título do livro e a nota do usuário como pista do sentido.
 3. Um campo opcional "Frase do livro" permite colar a frase original; ela passa a ser a primeira linha.
 
@@ -50,6 +50,8 @@ tradução no verso; a IA não cria outros exemplos.
 
 **IA.** Os destaques do Readest aparecem recolhidos no Preparar. O pedido só acontece ao abrir um deles, uma vez. Se
 falhar, dá para tentar de novo ou preencher à mão.
+
+**Internet.** Importar exige conexão: sem ela, o app não tem como saber com certeza o que já entrou.
 
 **Erros.** Arquivo que não é do Readest, versão desconhecida ou sem destaques: aviso claro, nada gravado.
 

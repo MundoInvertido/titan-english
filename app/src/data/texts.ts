@@ -45,13 +45,18 @@ export interface VideoInfo { id: string; lang: string; kind: string }
 /** Tempos (segundos) de cada frase de um parágrafo, alinhados com splitSentences. */
 export interface ParaTimes { t: number[] }
 
+/** Frase de exemplo do grifo. `book`: veio do livro, e não da IA (só nos destaques do Readest). */
+export type Example = Translation['examples'][number] & {notes?: string; book?: boolean};
+
 export interface Highlight {
   id: string; textId: string; part: number; para: number; start: number; end: number;
-  text: string; context: string; status: 'pending' | 'done' | 'error';
-  translation: string; examples: Translation['examples']; error?: string; quick?: string;
+  text: string; context: string; status: 'new' | 'pending' | 'done' | 'error';
+  translation: string; examples: Example[]; error?: string; quick?: string;
   pronunciation?: string; ipa?: string; prepared?: string[]; dismissed?: boolean;
   /** Só nos grifos feitos nos exemplos de uma lição (textId 'lesson:<id>'). */
   lessonTitle?: string;
+  /** Só nos destaques do Readest (textId 'readest:<livro>'); `quick` guarda a nota, e "new" quer dizer que a IA ainda não foi chamada. */
+  bookTitle?: string; passage?: boolean;
   createdAt: number; updatedAt: number; deleted: boolean;
 }
 

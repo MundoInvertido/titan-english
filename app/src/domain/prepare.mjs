@@ -56,7 +56,7 @@ export function buildCards(h, items, {deckId, title, now, video = null, chapter}
     if (seen.has(id)) continue;
     seen.add(id);
     cards.push({
-      id, expression: h.text, front: markExpression(en, h.text), back: pt,
+      id, expression: h.passage ? null : h.text, front: h.passage ? en : markExpression(en, h.text), back: pt,
       pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: String(item.notes ?? '').trim(), source: chapter !== undefined ? bookSource(title, chapter) : `${video ? 'Vídeo' : 'Texto'}: ${title}`,
       deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now,
       ...(video ? {video: {id: video.id, t: video.t}} : {})

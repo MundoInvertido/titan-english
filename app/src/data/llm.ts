@@ -1,5 +1,5 @@
 import {askGemini, type Translation} from './gemini';
-import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
+import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildPassagePrompt, parsePassage, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
 import {buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
 import {buildDifferencePrompt, buildEntryPrompt, buildSensePrompt, parseDifference, parseEntry, parseSense} from '../domain/entry-ai.mjs';
@@ -36,8 +36,12 @@ export const translateWithLlm = (expression: string, context: string, providers:
 export interface Generated { items: {pt: string; pron: string; ipa: string; notes: string}[]; examples: {en: string; pt: string; pron: string; ipa: string; notes: string}[] }
 
 /** Um pedido: completa as frases dadas e cria `newCount` frases novas (até 5), cada uma com tradução marcada, IPA, pronúncia e dicas. */
-export const generateWithLlm = (expression: string, context: string, sentences: string[], newCount: number, providers: ProvidersDoc): Promise<Generated> =>
-  ask(buildGeneratePrompt(expression, context, sentences, newCount), t => parseGenerate(t, sentences.length) as Generated | null, providers);
+export const generateWithLlm = (expression: string, context: string, sentences: string[], newCount: number, providers: ProvidersDoc, clue: {title: string; note: string} | null = null): Promise<Generated> =>
+  ask(buildGeneratePrompt(expression, context, sentences, newCount, clue), t => parseGenerate(t, sentences.length) as Generated | null, providers);
+
+/** Tradução de uma citação inteira. */
+export const passageWithLlm = (text: string, title: string, providers: ProvidersDoc): Promise<{pt: string}> =>
+  ask(buildPassagePrompt(text, title), t => parsePassage(t) as {pt: string} | null, providers);
 
 export interface Tips { notes: string; pron: string; ipa: string }
 

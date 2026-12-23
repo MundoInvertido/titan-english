@@ -117,3 +117,10 @@ test('sentenceOf: frase muito longa mantém a expressão', () => {
   const s = sentenceOf('Word ' + 'word '.repeat(90) + 'and carry on then.', 'carry on');
   assert.ok(s.length <= 300 && s.includes('carry on'));
 });
+
+test('citação vira card com o trecho inteiro, sem negrito nem expressão', () => {
+  const text = 'Long words '.repeat(60).trim() + '.';
+  const [c] = buildCards({id: 'h1', text, passage: true}, [{en: text, pt: 'Tradução.'}], {deckId: 'd', title: 'Emma', now: 1, chapter: ''});
+  assert.equal(c.front, text);
+  assert.equal(c.expression, null);
+});
