@@ -12,3 +12,4 @@ Final: Ruling: os 6 Minor foram consertados, em vez de adiados — microfone cap
 Final: fixed voz da correção no microfone; duas vozes juntas; Continuar do player repetia a parada; painel aberto ao ir a um grifo de outra parte; marca antiga depois de trocar de parte; toque em silêncio ligava a leitura. Conferidos na prévia, menos as duas vozes juntas (só com a voz da OpenAI, por leitura do código); sem teste automático de tela no projeto. Suíte 406/406.
 Final: minor (deferred): no Sua vez não há "pular a pergunta": fechar sem responder desliga as paradas até o próximo Ouvir (é o desenho aprovado).
 Task 5: falta teste com login, IA e microfone reais antes de publicar.
+Task 5: usuário autorizou publicar em 23/12 ("Pode publicar"), sem informar o resultado do teste com login; build completo e suíte 406/406 antes do deploy.
