@@ -126,3 +126,22 @@ test('replayTick só pausa depois de ver o trecho começar (ignora o tempo antig
   out = replayTick(out.state, 36.1);
   assert.equal(out.done, true);
 });
+
+import {nextStop} from '../src/domain/answer.mjs';
+
+test('nextStop dá só a próxima frase, pulando as curtas e atravessando parágrafos e partes', () => {
+  const p = [['I want to go home. Yes. Where did she go now?', 'She went to the store.'], ['This is the last one.']];
+  const t = [[{t: [0, 3, 4]}, {t: [8]}], [{t: [12]}]];
+  const all = stopsFor(p, t, 'every');
+  const at = (part, para, index, end) => nextStop(all, {part, para, index, end});
+  assert.equal(at(0, 0, 0, 3).text, 'Where did she go now?');
+  assert.equal(at(0, 0, 1, 4).text, 'Where did she go now?'); // a partir de uma frase curta
+  assert.equal(at(0, 0, 2, 8).text, 'She went to the store.');
+  assert.equal(at(0, 1, 0, 12).text, 'This is the last one.');
+  assert.equal(at(1, 0, 0, 16), null);
+});
+
+test('nextStop pula frase sem duração (mesmo tempo da atual)', () => {
+  const all = stopsFor([['One two three four. Five six seven eight. Nine ten eleven twelve.']], [[{t: [0, 5, 5]}]], 'every');
+  assert.equal(nextStop(all, {part: 0, para: 0, index: 0, end: 5}).index, 2);
+});

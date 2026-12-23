@@ -12,7 +12,7 @@ import {voiceConfig} from '../data/voice';
 import {HearVideos} from './HearVideos';
 import {GenerateLesson} from './GenerateLesson';
 import {AnswerVideo, type AnswerQuestion} from './AnswerVideo';
-import {stopsFor, readStopMode, replayTick, dueStop, stopKey, contextBefore} from '../domain/answer.mjs';
+import {stopsFor, readStopMode, replayTick, dueStop, nextStop, stopKey, contextBefore} from '../domain/answer.mjs';
 import {RepeatVideo} from './RepeatVideo';
 import {questionWithLlm} from '../data/llm';
 import {showFromTop, sideScroll} from '../shell/side-scroll';
@@ -95,6 +95,8 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const [asking, setAsking] = useState<{q: AnswerQuestion; error: string; end: number | null} | null>(null);
   const askedStops = useRef(new Set<string>());
   const replayEnd = useRef<{start: number; end: number; armed: boolean} | null>(null);
+  /** Continuar no painel Repita: a próxima frase, que toca sozinha e abre o painel de novo no fim. */
+  const nextRepeat = useRef<ReturnType<typeof nextStop>>(null);
   const jumpTimer = useRef<number | undefined>(undefined);
   const [part, setPart] = useState(text.readPos?.part ?? 0);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -191,6 +193,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   }
 
   function playSentence(pt: number, para: number, sent: number, loop: boolean) {
+    nextRepeat.current = null;
     const r = sentenceRange(times, pt, para, sent);
     if (r) setSeek(n => ({start: loop ? r.start : Math.max(0, r.start - 1), end: r.end, loop, n: (n?.n ?? 0) + 1}));
   }
@@ -215,16 +218,31 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
       if (r.done) setPauseVideo(n => n + 1);
       return;
     }
+    if (nextRepeat.current) {
+      const next = nextRepeat.current;
+      if (dueStop([next], prev, sec, new Set())) openRepeat(next);
+      else if (sec > next.end) nextRepeat.current = null; // O usuário pulou para depois dela na barra do vídeo.
+      return;
+    }
     if (stopMode === 'off' || asking || repeating || looping) return;
     const stop = dueStop(stops, prev, sec, askedStops.current);
     if (!stop) return;
+    if (stopMode === 'every') { openRepeat(stop); return; }
     askedStops.current.add(stopKey(stop));
     setPauseVideo(n => n + 1);
-    if (stopMode === 'every') setRepeating({text: stop.text, part: stop.part, para: stop.para, index: stop.index, t: stop.start, end: stop.end});
-    else setAsking({q: {en: stop.text, t: stop.start}, error: '', end: stop.end});
+    setAsking({q: {en: stop.text, t: stop.start}, error: '', end: stop.end});
+  }
+
+  /** Pausa e abre o painel Repita na frase que acabou de tocar. */
+  function openRepeat(stop: NonNullable<ReturnType<typeof nextStop>>) {
+    nextRepeat.current = null;
+    askedStops.current.add(stopKey(stop));
+    setPauseVideo(n => n + 1);
+    setRepeating({text: stop.text, part: stop.part, para: stop.para, index: stop.index, t: stop.start, end: stop.end});
   }
 
   function changeStopMode(mode: 'off' | 'questions' | 'every') {
+    nextRepeat.current = null;
     setStopMode(mode);
     if (mode === 'off') localStorage.removeItem('titan-answer-stop'); else localStorage.setItem('titan-answer-stop', mode);
   }
@@ -236,6 +254,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     const r = sentenceRange(times, at.part, at.para, at.index);
     const sentence = splitSentences(parts[at.part]?.[at.para] ?? '')[at.index];
     if (!r || !sentence) return;
+    nextRepeat.current = null;
     setPauseVideo(n => n + 1);
     setRepeating({text: sentence.text, part: at.part, para: at.para, index: at.index, t: r.start, end: r.end});
   }
@@ -261,6 +280,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     const at = sentenceAtTime(times, videoNow.current + 0.3) ?? {part: 0, para: 0, index: 0};
     const r = sentenceRange(times, at.part, at.para, at.index);
     const t = r?.start ?? 0;
+    nextRepeat.current = null;
     setPauseVideo(n => n + 1);
     setAsking({q: {pending: true, t}, error: '', end: r?.end ?? null});
     try {
@@ -275,6 +295,19 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     if (!asking) return;
     replayEnd.current = {start: asking.q.t, end: asking.end ?? asking.q.t + 4, armed: false};
     setSeek(n => ({start: asking.q.t, end: null, loop: false, n: (n?.n ?? 0) + 1}));
+  }
+
+  /** Continuar no painel Repita: toca só até o fim da próxima frase (qualquer que seja o "Parar"); sem próxima, segue o vídeo. */
+  function continueRepeat() {
+    const end = repeating?.end ?? null;
+    const next = repeating && parts && end !== null ? nextStop(stopsFor(parts, times, 'every'), {...repeating, end}) : null;
+    if (!next || end === null) { continueVideo(); return; }
+    setRepeating(null);
+    setLooping(false);
+    replayEnd.current = null;
+    nextRepeat.current = next;
+    videoNow.current = end;
+    setSeek(n => ({start: end, end: null, loop: false, rate: 1, n: (n?.n ?? 0) + 1}));
   }
 
   function continueVideo() {
@@ -528,7 +561,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {message && <span className="error">{message}</span>}
         </div>
       )}
-      {repeating && <RepeatVideo sentence={repeating.text} providers={providers} onReplay={replayRepeat} onContinue={continueVideo} onHighlight={highlightRepeat} />}
+      {repeating && <RepeatVideo sentence={repeating.text} providers={providers} onReplay={replayRepeat} onContinue={continueRepeat} onClose={continueVideo} onHighlight={highlightRepeat} />}
       {asking && <AnswerVideo text={text} question={asking.q} error={asking.error} providers={providers} onReplay={replayQuestion} onContinue={continueVideo} />}
       {hearing && <HearVideos query={hearing} onClose={() => setHearing(null)} />}
     </div>

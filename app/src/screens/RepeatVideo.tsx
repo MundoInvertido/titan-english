@@ -8,9 +8,14 @@ import {Ring} from './HearVideos';
 type Scored = {score: number; words: {word: string; status: 'ok' | 'near' | 'miss'; heard: string}[]};
 
 /** Painel "Repita": o usuário repete a frase do vídeo em voz alta e recebe nota por palavra. Não grava nada. */
-export function RepeatVideo({sentence, providers, onReplay, onContinue, onHighlight}: {
+export function RepeatVideo({sentence, providers, onReplay, onContinue, onClose, onHighlight}: {
   sentence: string; providers: ProvidersDoc;
-  onReplay: (rate: number) => void; onContinue: () => void; onHighlight: () => Promise<void>;
+  onReplay: (rate: number) => void;
+  /** Vai para a próxima frase. */
+  onContinue: () => void;
+  /** Sai do painel e deixa o vídeo seguir. */
+  onClose: () => void;
+  onHighlight: () => Promise<void>;
 }) {
   const [result, setResult] = useState<Scored | null>(null);
   const [listening, setListening] = useState(false);
@@ -19,16 +24,17 @@ export function RepeatVideo({sentence, providers, onReplay, onContinue, onHighli
   const [marked, setMarked] = useState(false);
   const stopListen = useRef<(() => void) | null>(null);
   const titleId = useId();
-  const cbs = useRef({onReplay, onContinue});
-  cbs.current = {onReplay, onContinue};
+  const cbs = useRef({onReplay, onContinue, onClose});
+  cbs.current = {onReplay, onContinue, onClose};
 
   useEffect(() => { setResult(null); setError(''); setMarked(false); }, [sentence]);
 
-  // Enter = continuar, R = ouvir de novo, Esc = continuar (fora de campos de texto e sem modificadores).
+  // Enter = próxima frase, R = ouvir de novo, Esc = fechar (fora de campos de texto e sem modificadores).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
-      if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); cbs.current.onContinue(); }
+      if (e.key === 'Enter') { e.preventDefault(); cbs.current.onContinue(); }
+      else if (e.key === 'Escape') { e.preventDefault(); cbs.current.onClose(); }
       else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); cbs.current.onReplay(1); }
     };
     addEventListener('keydown', onKey);
@@ -67,7 +73,7 @@ export function RepeatVideo({sentence, providers, onReplay, onContinue, onHighli
     <div className="card answer-panel" role="dialog" aria-labelledby={titleId} onClick={e => e.stopPropagation()}>
       <div className="answer-head">
         <h3 id={titleId}>Repita</h3>
-        <button className="icon" aria-label="Fechar e continuar o vídeo" title="Fechar (Enter)" onClick={onContinue}><X size={18} /></button>
+        <button className="icon" aria-label="Fechar e continuar o vídeo" title="Fechar (Esc)" onClick={onClose}><X size={18} /></button>
       </div>
       <p className="en answer-q">{sentence}</p>
       <div className="row repeat-actions">
@@ -90,7 +96,7 @@ export function RepeatVideo({sentence, providers, onReplay, onContinue, onHighli
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row repeat-actions">
         <button className="btn quiet" onClick={() => void highlight()} disabled={marked}><Highlighter size={16} aria-hidden="true" />{marked ? 'Grifada ✓' : 'Grifar a frase'}</button>
-        <button className="btn primary" onClick={onContinue} title="Tecla Enter">Continuar</button>
+        <button className="btn primary" onClick={onContinue} title="Ir para a próxima frase (Enter)">Continuar</button>
       </div>
     </div>
   );

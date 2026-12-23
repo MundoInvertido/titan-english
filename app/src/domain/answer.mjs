@@ -71,6 +71,16 @@ export function dueStop(stops, prevSec, nowSec, done) {
   return stops.find(s => prevSec < s.end && s.end <= nowSec && !done.has(stopKey(s))) ?? null;
 }
 
+/**
+ * A primeira parada depois da frase `from`, na ordem do texto; null se não houver. Pula as que terminam junto com ela
+ * (tempos iguais na legenda), que não teriam nada para tocar.
+ * @param {{part: number, para: number, index: number, text: string, start: number, end: number}[]} stops
+ * @param {{part: number, para: number, index: number, end: number}} from
+ */
+export function nextStop(stops, from) {
+  return stops.find(s => (s.part - from.part || s.para - from.para || s.index - from.index) > 0 && s.end > from.end) ?? null;
+}
+
 /** A frase e até `n` frases anteriores do mesmo trecho (parte), para a IA criar a pergunta. */
 export function contextBefore(parts, part, para, index, n = 6) {
   const sentences = [];
