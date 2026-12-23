@@ -11,9 +11,14 @@ import {changedWords} from '../domain/answer.mjs';
 export type AnswerQuestion = {en: string; pt?: string; t: number} | {pending: true; t: number};
 
 /** Painel "Sua vez": o usuário responde em inglês (fala ou texto) e a IA mostra como um nativo diria. */
-export function AnswerVideo({text, question, error: questionError = '', providers, onReplay, onContinue, correct = correctAnswerWithLlm, saveCard = createAnswerCard}: {
+export function AnswerVideo({text, question, error: questionError = '', providers, source = 'video', onReplay, onContinue, onClose = onContinue, onListen, correct = correctAnswerWithLlm, saveCard = createAnswerCard}: {
   text: TextDoc; question: AnswerQuestion; error?: string; providers: ProvidersDoc;
+  source?: 'video' | 'text';
   onReplay: () => void; onContinue: () => void;
+  /** X e Esc; sem ela, o mesmo que Continuar. */
+  onClose?: () => void;
+  /** O microfone vai abrir: no texto, a voz do leitor precisa calar. */
+  onListen?: () => void;
   /** Trocáveis na prévia sem login. */
   correct?: typeof correctAnswerWithLlm; saveCard?: typeof createAnswerCard;
 }) {
@@ -26,15 +31,16 @@ export function AnswerVideo({text, question, error: questionError = '', provider
   const [saved, setSaved] = useState(false);
   const stopListen = useRef<(() => void) | null>(null);
   const titleId = useId();
+  const onText = source === 'text';
   const ready = !('pending' in question);
   const q = ready ? question as {en: string; pt?: string; t: number} : null;
 
   // O leitor redesenha com frequência (nova função a cada vez): o Esc lê a mais recente por ref, e o microfone
   // só fecha quando o painel sai da tela.
-  const continueRef = useRef(onContinue);
-  continueRef.current = onContinue;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') continueRef.current(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     addEventListener('keydown', onKey);
     return () => { removeEventListener('keydown', onKey); stopListen.current?.(); };
   }, []);
@@ -47,6 +53,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
     const remote = remoteScoring(providers);
     if (!remote && !speechSupport().recognition) { setError('Este navegador não reconhece a voz. Digite a resposta.'); return; }
     setError(''); setListening(true);
+    onListen?.();
     const ctl = listen({
       onDone: async heard => {
         stopListen.current = null; setListening(false);
@@ -68,18 +75,18 @@ export function AnswerVideo({text, question, error: questionError = '', provider
     if (!q || !answer.trim()) return;
     setError(''); setBusy('Corrigindo…'); setSaved(false);
     try {
-      const c = await correct({question: q.en, answer: answer.trim(), intent, title: text.title}, providers);
+      const c = await correct({question: q.en, answer: answer.trim(), intent, title: text.title, kind: source}, providers);
       setResult({answer: answer.trim(), c});
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   }
 
   async function makeCard() {
-    if (!q || !result || !text.video) return;
+    if (!q || !result) return;
     setError(''); setBusy('Criando o card…');
     try {
       await saveCard({textId: text.id, title: text.title, deckId: text.deckId, question: q.en, answer: result.answer,
-        correction: result.c, video: {id: text.video.id, t: q.t}, now: Date.now()});
+        correction: result.c, ...(text.video ? {video: {id: text.video.id, t: q.t}} : {}), now: Date.now()});
       setSaved(true);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
@@ -89,16 +96,17 @@ export function AnswerVideo({text, question, error: questionError = '', provider
     <div className="card answer-panel" role="dialog" aria-labelledby={titleId} onClick={e => e.stopPropagation()}>
       <div className="answer-head">
         <h3 id={titleId}>Sua vez</h3>
-        <button className="icon" aria-label="Fechar e continuar o vídeo" title="Fechar" onClick={onContinue}><X size={18} /></button>
+        <button className="icon" aria-label={onText ? 'Fechar e continuar a leitura' : 'Fechar e continuar o vídeo'} title="Fechar" onClick={onClose}><X size={18} /></button>
       </div>
-      {!q && !questionError && <p className="muted" role="status">Criando uma pergunta sobre o trecho…</p>}
+      {!q && !questionError && <p className="muted" role="status">Criando uma pergunta sobre o {onText ? 'parágrafo' : 'trecho'}…</p>}
       {questionError && <p className="error" role="alert">{questionError}</p>}
+      {questionError && onText && <div className="row"><button className="btn primary" onClick={onContinue}>Continuar</button></div>}
       {q && (
         <>
           <div className="answer-question">
             <p className="en answer-q">{q.en}</p>
             {q.pt && <p className="muted">{q.pt}</p>}
-            <button className="btn quiet" onClick={onReplay}><Play size={16} aria-hidden="true" />Ouvir no vídeo</button>
+            <button className="btn quiet" onClick={onReplay} disabled={onText && listening}><Play size={16} aria-hidden="true" />{onText ? 'Ouvir o trecho' : 'Ouvir no vídeo'}</button>
           </div>
           {!result && (
             <form className="answer-form" onSubmit={e => { e.preventDefault(); void check(); }}>
@@ -143,7 +151,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
                 <button className="btn quiet" onClick={() => browserSay(result.c.natural)}><Volume2 size={16} aria-hidden="true" />Ouvir</button>
                 <button className="btn quiet" onClick={() => { setResult(null); setSaved(false); }}><RotateCcw size={16} aria-hidden="true" />Tentar de novo</button>
                 <button className="btn" onClick={makeCard} disabled={saved || Boolean(busy) || !result.c.pt}>{saved ? 'Card criado ✓' : 'Criar card'}</button>
-                <button className="btn primary" onClick={onContinue}>Continuar o vídeo</button>
+                <button className="btn primary" onClick={onContinue}>{onText ? 'Continuar' : 'Continuar o vídeo'}</button>
               </div>
             </div>
           )}

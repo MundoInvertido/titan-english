@@ -65,6 +65,8 @@ interface Options {
   onSentence: (pos: Pos | null) => void;
   onState: (state: PlayerState) => void;
   onNotice: (message: string) => void;
+  /** A voz terminou a frase: true segura a leitura nela (não vale dentro de playRange). */
+  onSentenceEnd?: (pos: Pos) => boolean;
 }
 
 export class ReaderPlayer {
@@ -74,6 +76,8 @@ export class ReaderPlayer {
   private rate = 1;
   private config: VoiceConfig | null = null;
   private state: PlayerState = 'stopped';
+  /** Trecho avulso em andamento (playRange): segura ao terminar `to`. */
+  private range: {to: Pos; rate?: number} | null = null;
   private inflight = new Map<string, Promise<string>>();
 
   constructor(private o: Options) {}
@@ -84,14 +88,36 @@ export class ReaderPlayer {
 
   setRate(rate: number) {
     this.rate = rate;
-    if (this.audio) this.audio.playbackRate = rate;
+    if (this.audio) this.audio.playbackRate = this.speed();
   }
 
   play(pos: Pos) {
+    this.range = null;
+    this.start(pos);
+  }
+
+  /** Toca só de `from` a `to` e segura no fim. `rate` vale só para este trecho. */
+  playRange(from: Pos, to: Pos, rate?: number) {
+    this.range = {to, rate};
+    this.start(from);
+  }
+
+  /** Cala a voz agora e fica parado na frase, sem sair da leitura. */
+  hold() {
+    if (this.state === 'stopped') return;
+    this.gen++;
+    this.range = null;
+    this.silence();
+    this.setState('paused');
+  }
+
+  private start(pos: Pos) {
     this.silence();
     this.setState('playing');
     void this.say(pos, ++this.gen);
   }
+
+  private speed() { return this.range?.rate ?? this.rate; }
 
   pause() {
     if (this.state !== 'playing') return;
@@ -109,6 +135,7 @@ export class ReaderPlayer {
 
   stop() {
     this.gen++;
+    this.range = null;
     this.silence();
     this.pos = null;
     this.o.onSentence(null);
@@ -124,6 +151,9 @@ export class ReaderPlayer {
 
   private next(pos: Pos, gen: number) {
     if (gen !== this.gen) return;
+    const to = this.range?.to;
+    const held = to ? to.part === pos.part && to.para === pos.para && to.sent === pos.sent : this.o.onSentenceEnd?.(pos);
+    if (held) { this.hold(); return; }
     const n = nextPos(this.o.counts, pos);
     if (n) void this.say(n, gen); else this.stop();
   }
@@ -141,7 +171,7 @@ export class ReaderPlayer {
         const after = nextPos(this.o.counts, pos);
         if (after) this.fetchAudio(config, this.o.text(after)).catch(() => {});
         const a = new Audio(`data:audio/mpeg;base64,${b64}`);
-        a.playbackRate = this.rate;
+        a.playbackRate = this.speed();
         a.onended = () => { this.audio = null; this.next(pos, gen); };
         this.audio = a;
         if (this.state === 'playing') await a.play();
@@ -154,7 +184,7 @@ export class ReaderPlayer {
       }
     }
     browserSay(text, {
-      rate: this.rate,
+      rate: this.speed(),
       onEnd: () => this.next(pos, gen),
       onError: err => {
         if (err === 'not-allowed' || err === 'unsupported') { this.o.onNotice('O navegador não deixou a voz falar. Toque em Ouvir de novo.'); this.stop(); }
