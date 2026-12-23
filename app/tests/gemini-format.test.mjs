@@ -149,3 +149,22 @@ test('parseGenerate descarta IPA em português', () => {
   const out = parseGenerate(JSON.stringify({items: [{pt: 'Essa **afirmação**.', ipa: '/ˈɛsɐ aˈfiʁmaˌsɐ̃w̃/'}]}), 1);
   assert.equal(out.items[0].ipa, '');
 });
+
+import {buildPassagePrompt, parsePassage} from '../src/domain/gemini-format.mjs';
+
+test('buildGeneratePrompt com pista do livro: título, nota e nenhuma frase de origem vazia', () => {
+  const p = buildGeneratePrompt('given in', '', [], 3, {title: 'My Book', note: 'Cedido'});
+  assert.ok(p.includes('My Book') && p.includes('Cedido') && p.includes('3 frases novas'));
+  assert.ok(!p.includes('Frase de origem'));
+  assert.ok(!buildGeneratePrompt('given in', '', [], 3, {title: 'My Book', note: ''}).includes('Anotação'));
+  assert.ok(buildGeneratePrompt('given in', 'He had given in.', [], 3).includes('Frase de origem: "He had given in."'));
+});
+
+test('citação: pedido com o trecho inteiro e tradução sem corte de 300', () => {
+  const text = 'word '.repeat(200).trim();
+  const p = buildPassagePrompt(text, 'My Book');
+  assert.ok(p.includes(text) && p.includes('My Book'));
+  assert.equal(parsePassage(JSON.stringify({pt: 'a'.repeat(900)})).pt.length, 900);
+  assert.equal(parsePassage(JSON.stringify({pt: ' '})), null);
+  assert.equal(parsePassage('nada'), null);
+});

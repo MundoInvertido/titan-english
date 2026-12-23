@@ -83,14 +83,19 @@ export function parsePronunciation(text) {
   return pronunciation || ipa ? {pronunciation, ipa} : null;
 }
 
-/** Um pedido só: completa as frases dadas (tradução marcada, IPA, pronúncia, dicas) e escreve `newCount` frases novas. */
-export function buildGeneratePrompt(expression, context, sentences, newCount) {
+/**
+ * Um pedido só: completa as frases dadas (tradução marcada, IPA, pronúncia, dicas) e escreve `newCount` frases novas.
+ * @param {{title: string, note: string} | null} [clue] livro e anotação, quando a frase de origem não basta
+ */
+export function buildGeneratePrompt(expression, context, sentences, newCount, clue = null) {
   const n = Math.min(Math.max(0, newCount | 0), MORE_MAX);
   const format = [sentences.length ? '"items": [{"pt": "...", "ipa": "...", "pron": "...", "notes": "..."}]' : '', n ? '"examples": [{"en": "...", "pt": "...", "ipa": "...", "pron": "...", "notes": "..."}]' : ''].filter(Boolean).join(', ');
   return [
     'Você ajuda um brasileiro a estudar inglês.',
     `Expressão estudada: "${expression}"`,
-    `Frase de origem: "${String(context ?? '').slice(0, 600)}"`,
+    context ? `Frase de origem: "${String(context).slice(0, 600)}"` : '',
+    clue ? `A expressão foi grifada no livro "${clue.title}". Use o sentido mais provável nesse livro.` : '',
+    clue?.note ? `Anotação do estudante sobre o sentido (siga-a, se fizer sentido para a expressão): "${clue.note.slice(0, 300)}"` : '',
     sentences.length ? `Para cada frase abaixo, na mesma ordem, dê em "items": a tradução da frase inteira em português do Brasil, ${MARK}; o IPA da FRASE INTEIRA EM INGLÊS (nunca da tradução); ${PRON_RULE}; e, em "notes", ${NOTES_RULE}.\n${sentences.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
     n ? `Escreva também, em "examples", ${n} frases novas, curtas e naturais em inglês, usando a mesma expressão no mesmo sentido, cada uma com tradução em português do Brasil da frase inteira, ${MARK}, o IPA da FRASE INTEIRA EM INGLÊS (nunca da tradução), ${PRON_RULE} e, em "notes", ${NOTES_RULE}.` : '',
     n && sentences.length ? 'Não repita as frases acima.' : '',
@@ -110,6 +115,24 @@ export function parseGenerate(text, count) {
     .filter(e => e.en && e.pt).slice(0, MORE_MAX);
   const useful = items.some(i => i.pt || i.pron || i.ipa || i.notes) || examples.length;
   return useful ? {items, examples} : null;
+}
+
+const MAX_PASSAGE = 4000;
+
+/** Citação de um livro: só a tradução do trecho inteiro. */
+export function buildPassagePrompt(text, title) {
+  return [
+    'Você ajuda um brasileiro a estudar inglês.',
+    `Traduza para o português do Brasil, por inteiro e com naturalidade, este trecho do livro "${title}":`,
+    text.slice(0, MAX_PASSAGE),
+    'Responda SOMENTE com JSON neste formato, sem texto extra:',
+    '{"pt": "..."}'
+  ].join('\n');
+}
+
+export function parsePassage(text) {
+  const pt = readJson(text)?.pt;
+  return typeof pt === 'string' && pt.trim() ? {pt: pt.trim().slice(0, MAX_PASSAGE)} : null;
 }
 
 /** Dicas (e pronúncia e IPA, se faltarem) para um card que já existe. */

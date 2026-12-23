@@ -22,7 +22,7 @@ type Counts = {all: number; trash: number; noAudio: number; decks: Record<string
 
 const PAGE = 100;
 const STAGE_LABELS: [string, string][] = [['new', 'Novos'], ['due', 'Para hoje'], ['learning', 'Em aprendizagem'], ['scheduled', 'Agendados']];
-const ORIGIN_LABELS: [string, string][] = [['text', 'Textos'], ['video', 'Vídeos'], ['obsidian', 'Importados do Obsidian'], ['manual', 'Manual']];
+const ORIGIN_LABELS: [string, string][] = [['text', 'Textos'], ['book', 'Livros'], ['video', 'Vídeos'], ['obsidian', 'Importados do Obsidian'], ['manual', 'Manual']];
 
 const sameGroup = (a: Group, b: Group) => a.kind === b.kind && ('id' in a ? a.id : '') === ('id' in b ? b.id : '');
 

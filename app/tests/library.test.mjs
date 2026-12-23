@@ -132,3 +132,8 @@ test('chunks splits by 200', () => {
   const sizes = chunks(Array.from({length: 450}, (_, i) => i)).map(c => c.length);
   assert.deepEqual(sizes, [200, 200, 50]);
 });
+
+test('origem Livros', () => {
+  assert.equal(originOf({source: 'Livro: Emma — Chapter 2'}), 'book');
+  assert.equal(groupCounts([{id: 'a', front: 'x', back: 'y', source: 'Livro: Emma'}], [], 0).origin.book, 1);
+});
