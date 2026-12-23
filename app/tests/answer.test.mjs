@@ -145,3 +145,24 @@ test('nextStop pula frase sem duração (mesmo tempo da atual)', () => {
   const all = stopsFor([['One two three four. Five six seven eight. Nine ten eleven twelve.']], [[{t: [0, 5, 5]}]], 'every');
   assert.equal(nextStop(all, {part: 0, para: 0, index: 0, end: 5}).index, 2);
 });
+
+import {originOf} from '../src/domain/library.mjs';
+
+test('pedidos para texto não falam de vídeo; o padrão continua igual', () => {
+  const q = buildQuestionPrompt('He left.', 'Livro', 'text');
+  assert.doesNotMatch(q, /vídeo|ouvir|espectador/);
+  assert.match(q, /He left\./);
+  assert.match(buildQuestionPrompt('He left.', 'Filme'), /vídeo/);
+  const c = {question: 'Why?', answer: 'because', title: 'Livro'};
+  assert.doesNotMatch(buildCorrectionPrompt({...c, kind: 'text'}), /vídeo/);
+  assert.match(buildCorrectionPrompt(c), /vídeo/);
+});
+
+test('buildAnswerCard sem vídeo: origem Texto e sem o campo video', () => {
+  const correction = {ok: true, natural: 'He left early.', changes: [], pt: 'Ele saiu cedo.', ipa: '', pron: ''};
+  const c = buildAnswerCard({textId: 'T1', title: 'Livro', deckId: 'D1', question: 'Why?', answer: 'x', correction, now: 10});
+  assert.equal('video' in c, false); // o Firestore recusa undefined
+  assert.equal(c.source, 'Texto: Livro');
+  assert.equal(originOf(c), 'text');
+  assert.equal(c.deckId, 'D1');
+});

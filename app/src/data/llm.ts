@@ -73,10 +73,10 @@ export const correctWritingWithLlm = (input: WritingTask, providers: ProvidersDo
 export interface AnswerChange { from: string; to: string; why: string }
 export interface Correction { ok: boolean; natural: string; changes: AnswerChange[]; pt: string; ipa: string; pron: string }
 
-/** Responder ao vídeo: uma pergunta para o espectador sobre o trecho que acabou de ouvir. */
-export const questionWithLlm = (context: string, title: string, providers: ProvidersDoc): Promise<{en: string; pt: string}> =>
-  ask(buildQuestionPrompt(context, title), t => parseQuestion(t) as {en: string; pt: string} | null, providers);
+/** Responder: uma pergunta sobre o trecho que o usuário acabou de ouvir (vídeo) ou de ler (texto). */
+export const questionWithLlm = (context: string, title: string, providers: ProvidersDoc, kind: 'video' | 'text' = 'video'): Promise<{en: string; pt: string}> =>
+  ask(buildQuestionPrompt(context, title, kind), t => parseQuestion(t) as {en: string; pt: string} | null, providers);
 
-/** Responder ao vídeo: como um nativo diria a resposta, o que mudou, tradução, IPA e pronúncia. */
-export const correctAnswerWithLlm = (input: {question: string; answer: string; intent?: string; title: string}, providers: ProvidersDoc): Promise<Correction> =>
+/** Responder: como um nativo diria a resposta, o que mudou, tradução, IPA e pronúncia. */
+export const correctAnswerWithLlm = (input: {question: string; answer: string; intent?: string; title: string; kind?: 'video' | 'text'}, providers: ProvidersDoc): Promise<Correction> =>
   ask(buildCorrectionPrompt(input), t => parseCorrection(t) as Correction | null, providers);

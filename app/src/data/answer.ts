@@ -6,10 +6,12 @@ import {buildAnswerCard} from '../domain/answer.mjs';
 
 export interface AnswerCardInput {
   textId: string; title: string; deckId: string; question: string; answer: string;
-  correction: Correction; video: {id: string; t: number}; now: number;
+  correction: Correction;
+  /** Só nos vídeos. */
+  video?: {id: string; t: number}; now: number;
 }
 
-/** Grava o card da resposta corrigida no baralho do vídeo (id estável: não duplica). Devolve o id. */
+/** Grava o card da resposta corrigida no baralho do vídeo ou do texto (id estável: não duplica). Devolve o id. */
 export async function createAnswerCard(input: AnswerCardInput): Promise<string> {
   const card = buildAnswerCard(input) as {id: string};
   await acked(setDoc(doc(cardsCol(), card.id), card));

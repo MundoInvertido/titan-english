@@ -99,14 +99,15 @@ function readJson(text) {
 
 const str = (v, max = 400) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
-/** Pedido: uma pergunta curta para o espectador responder sobre o trecho que acabou de ouvir. */
-export function buildQuestionPrompt(context, title) {
+/** Pedido: uma pergunta curta sobre o trecho que o usuário acabou de ouvir (vídeo) ou de ler (`kind` = 'text'). */
+export function buildQuestionPrompt(context, title, kind = 'video') {
+  const text = kind === 'text';
   return [
-    'Você ajuda um brasileiro (nível intermediário) a praticar inglês falando sobre um vídeo que ele está assistindo.',
-    `O vídeo se chama "${title}". Este é o trecho que ele acabou de ouvir:`,
+    `Você ajuda um brasileiro (nível intermediário) a praticar inglês falando sobre ${text ? 'um texto que ele está lendo' : 'um vídeo que ele está assistindo'}.`,
+    `O ${text ? 'texto' : 'vídeo'} se chama "${title}". Este é o trecho que ele acabou de ${text ? 'ler' : 'ouvir'}:`,
     context,
     '---',
-    'Crie UMA pergunta curta em inglês, dirigida ao espectador, que o faça produzir uma ou duas frases: pode pedir a opinião dele, um resumo do que foi dito ou como aquilo se aplica à vida dele. Use inglês simples e natural.',
+    `Crie UMA pergunta curta em inglês, dirigida ao ${text ? 'leitor' : 'espectador'}, que o faça produzir uma ou duas frases: pode pedir a opinião dele, um resumo do que foi dito ou como aquilo se aplica à vida dele. Use inglês simples e natural.`,
     'Responda SOMENTE com JSON neste formato, sem texto extra: {"en": "pergunta em inglês terminando com ?", "pt": "tradução em português do Brasil"}'
   ].join('\n');
 }
@@ -119,10 +120,10 @@ export function parseQuestion(text) {
 }
 
 /** Pedido: como um nativo diria a resposta do usuário, o que mudou e o necessário para o card. */
-export function buildCorrectionPrompt({question, answer, intent = '', title}) {
+export function buildCorrectionPrompt({question, answer, intent = '', title, kind = 'video'}) {
   return [
     'Você é um professor nativo de inglês americano ajudando um brasileiro a falar de forma natural.',
-    `Ele está assistindo ao vídeo "${title}" e respondeu, em inglês, a esta pergunta: "${question}"`,
+    `Ele está ${kind === 'text' ? 'lendo o texto' : 'assistindo ao vídeo'} "${title}" e respondeu, em inglês, a esta pergunta: "${question}"`,
     `Resposta dele: "${answer}"`,
     ...(intent.trim() ? [`O que ele queria dizer (português do usuário): "${intent.trim()}"`] : []),
     'Se a resposta já soa natural e correta, responda "ok": true, "natural" igual à resposta e "changes" vazio. Não corrija só por estilo.',
@@ -166,14 +167,17 @@ export function changedWords(mine, natural) {
   return words.map((word, j) => ({word, changed: !kept.has(j)}));
 }
 
-/** Card da resposta corrigida (formato de data/cards.ts). Id estável: criar de novo não duplica. */
+/**
+ * Card da resposta corrigida (formato de data/cards.ts), com ou sem vídeo. Id estável: criar de novo não duplica.
+ * @param {{textId: string, title: string, deckId: string, question: string, answer: string, correction: any, video?: {id: string, t: number}, now: number}} input
+ */
 export function buildAnswerCard({textId, title, deckId, question, answer, correction, video, now}) {
   return {
     id: cardId(`ans-${textId}`, correction.natural), expression: null,
     front: correction.natural, back: correction.pt, pronunciation: correction.pron, ipa: withSlashes(correction.ipa),
-    notes: `Pergunta: ${question}\nVocê disse: ${answer}`, source: `Responder: ${title}`,
+    notes: `Pergunta: ${question}\nVocê disse: ${answer}`, source: `${video ? 'Responder' : 'Texto'}: ${title}`,
     deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now,
-    video: {id: video.id, t: video.t}
+    ...(video ? {video: {id: video.id, t: video.t}} : {})
   };
 }
 
