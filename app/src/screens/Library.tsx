@@ -7,6 +7,7 @@ import {
 import type {Deck} from '../data/decks';
 import type {ProvidersDoc} from '../data/providers';
 import {generateWithLlm} from '../data/llm';
+import {showFromTop, sideScroll} from '../shell/side-scroll';
 import {
   deckOf, deckTree, dueLabel, filterCards, groupCounts, manualCard, newCardId, sortCards
 } from '../domain/library.mjs';
@@ -156,7 +157,7 @@ export function Library({cards, decks, providers, reviews, settings}: {cards: Ca
       )}
 
       <div className={'lib-body' + (panelOpen ? ' has-panel' : '')}>
-        <nav className={'lib-groups' + (groupsOpen ? ' open' : '')} aria-label="Grupos">
+        <nav ref={sideScroll} className={'lib-groups' + (groupsOpen ? ' open' : '')} aria-label="Grupos">
           <Groups group={group} counts={counts} tree={tree} onPick={pick} />
         </nav>
 
@@ -213,7 +214,7 @@ export function Library({cards, decks, providers, reviews, settings}: {cards: Ca
           <p className="muted hint">{list.length === 1 ? '1 card' : `${list.length} cards`} · Ctrl ou Shift + clique marca vários.</p>
         </div>
 
-        <aside className={'lib-panel' + (panelOpen ? ' open' : '')} aria-label="Card">
+        <aside ref={sideScroll} className={'lib-panel' + (panelOpen ? ' open' : '')} aria-label="Card">
           {creating ? (
             <CardPanel key="novo" mode="new" decks={decks} tree={tree} providers={providers}
               defaultDeckId={group.kind === 'deck' ? group.id : NO_DECK}
@@ -299,7 +300,7 @@ function CardPanel(p: PanelProps) {
 
   const isNew = p.mode === 'new';
   return (
-    <div className="lib-card">
+    <div className="lib-card" ref={showFromTop}>
       <div className="row lib-card-head">
         <button className="icon lib-back" aria-label="Voltar" title="Voltar" onClick={p.onClose}><ArrowLeft size={18} /></button>
         <h3>{isNew ? 'Novo card' : card?.deleted ? 'Card na lixeira' : 'Card'}</h3>

@@ -15,6 +15,7 @@ import {AnswerVideo, type AnswerQuestion} from './AnswerVideo';
 import {stopsFor, readStopMode, replayTick, dueStop, stopKey, contextBefore} from '../domain/answer.mjs';
 import {RepeatVideo} from './RepeatVideo';
 import {questionWithLlm} from '../data/llm';
+import {showFromTop, sideScroll} from '../shell/side-scroll';
 import type {LessonDoc} from '../data/lessons';
 
 const RATES = [0.8, 1, 1.2];
@@ -466,9 +467,9 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
         )}
       </div>
 
-      <aside className="reader-side">
+      <aside className="reader-side" ref={sideScroll}>
         {open ? (
-          <div className="card hl-panel">
+          <div className="card hl-panel" key={open.id} ref={showFromTop}>
             <h2>{open.text}</h2>
             {open.status !== 'done' && open.quick && <p className="hl-translation">{open.quick}</p>}
             {open.status === 'pending' && <p className="muted">Buscando o sentido e os exemplos…</p>}

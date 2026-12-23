@@ -746,3 +746,16 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .cs-tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: .78rem; }
 .answers.cs-train-answers { grid-template-columns: repeat(2, 1fr); }
 .cs-resume { justify-content: space-between; gap: 12px; }
+
+/* Laterais e janelas rolam sozinhas: a roda sobre elas não move a página (ver shell/side-scroll.ts). */
+.sidebar, .reader-side, .lib-groups, .lib-panel, .hear-sheet, .answer-panel, .cs-dialog { overscroll-behavior: contain; }
+.sidebar { overflow-y: auto; scrollbar-width: thin; }
+@media (min-width: 901px) {
+  .reader-side { top: 80px; max-height: var(--side-max); overflow-y: auto; scrollbar-width: thin; }
+}
+@media (min-width: 701px) {
+  .lib-panel { top: 80px; max-height: var(--side-max); overflow-y: auto; scrollbar-width: thin; }
+}
+@media (min-width: 1101px) {
+  .lib-groups { position: sticky; top: 80px; max-height: var(--side-max); overflow-y: auto; scrollbar-width: thin; }
+}
