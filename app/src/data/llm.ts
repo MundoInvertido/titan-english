@@ -61,8 +61,8 @@ export const explainLessonWithLlm = (title: string, markdown: string, providers:
   ask(buildExplainPrompt(title, markdown), t => parseExplain(t), providers);
 
 /** Pontos de lição achados num trecho (a conferência contra o texto fica com quem chama: validatePoints). */
-export const lessonPointsWithLlm = (paragraphs: string[], trail: {id: string; title: string}[], providers: ProvidersDoc): Promise<Omit<Point, 'para'>[]> =>
-  ask(buildPointsPrompt(paragraphs, trail), t => parsePoints(t) as Omit<Point, 'para'>[] | null, providers);
+export const lessonPointsWithLlm = (paragraphs: string[], providers: ProvidersDoc): Promise<Omit<Point, 'para'>[]> =>
+  ask(buildPointsPrompt(paragraphs), t => parsePoints(t) as Omit<Point, 'para'>[] | null, providers);
 
 export type ParsedEntry = Pick<Entry, 'answer' | 'pt' | 'senses' | 'similar'> & {used: (number | null)[]};
 

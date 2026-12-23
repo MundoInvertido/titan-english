@@ -81,7 +81,7 @@ export function parseEntry(text) {
     senses.push({title, ...(note ? {note} : {}), examples});
   });
   if (!senses.length) return null;
-  return {answer, pt: uniq(d.pt, 4), senses, similar: uniq(d.similar, 3), used: list(d.used).map(n => place.get(n) ?? null)};
+  return {answer, pt: uniq(d.pt, 4), senses, similar: uniq(list(d.similar).filter(x => /[a-z0-9]/i.test(String(x))), 3), used: list(d.used).map(n => place.get(n) ?? null)};
 }
 
 export function buildSensePrompt(phrase, senses, sentence) {

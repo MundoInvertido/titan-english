@@ -2,7 +2,7 @@
 import {sentenceRange} from './video-text.mjs';
 import {splitSentences} from './sentences.mjs';
 
-const KINDS = ['grammar', 'phrasal', 'expression', 'pronunciation'];
+const KINDS = ['phrasal', 'expression'];
 const MAX_POINTS = 12;
 
 export function readJson(text) {
@@ -29,22 +29,18 @@ export function parseExplain(text) {
   return t ? t.slice(0, 4000) : null;
 }
 
-export function buildPointsPrompt(paragraphs, trail) {
+export function buildPointsPrompt(paragraphs) {
   return [
     'Você ajuda um brasileiro a estudar inglês a partir de um texto que ele está lendo.',
-    `Encontre no texto até ${MAX_POINTS} pontos que valem uma lição: estruturas de gramática (tempos verbais, modais, condicionais, voz passiva…), phrasal verbs, expressões idiomáticas ou fixas e fenômenos de pronúncia (sons ligados, reduções).`,
-    'Para cada ponto:',
+    `Encontre no texto até ${MAX_POINTS} phrasal verbs e expressões idiomáticas ou fixas que valem uma lição. Prefira os que não dá para entender palavra por palavra. Não inclua regras de estrutura, palavras soltas nem nomes próprios.`,
+    'Para cada um:',
     '- "sentence": a frase do texto onde ele aparece, COPIADA EXATAMENTE, letra por letra;',
-    '- "target": o trecho exato dessa frase que mostra o ponto;',
-    '- "kind": "grammar", "phrasal", "expression" ou "pronunciation";',
-    '- "title": nome curto do ponto em inglês (ex.: "Present perfect", "give up");',
-    '- "explanation": explicação em português do Brasil, em 2 a 4 frases, dizendo o sentido e quando usar;',
-    '- "pattern": a fórmula, se houver (ex.: "have/has + particípio"), senão "";',
-    '- "trailId": o id da lição da lista abaixo que trata do mesmo assunto, ou "" se nenhuma servir.',
-    'Lições disponíveis (id: título):',
-    ...trail.map(t => `${t.id}: ${t.title}`),
+    '- "target": o trecho exato dessa frase com a expressão (se o verbo estiver separado, inclua o que está no meio);',
+    '- "kind": "phrasal" (verbo + partícula) ou "expression";',
+    '- "title": a expressão na forma base, como no dicionário: verbo no infinitivo, sem "to" e sem o objeto (ex.: "went on" vira "go on"; "turned it off" vira "turn off");',
+    '- "explanation": o sentido nesta frase, em português do Brasil, em 1 frase curta.',
     'Responda SOMENTE com JSON neste formato, sem texto extra:',
-    '{"points": [{"kind": "...", "title": "...", "sentence": "...", "target": "...", "explanation": "...", "pattern": "...", "trailId": "..."}]}',
+    '{"points": [{"kind": "...", "title": "...", "sentence": "...", "target": "...", "explanation": "..."}]}',
     'Texto:',
     paragraphs.join('\n\n')
   ].join('\n');
@@ -56,10 +52,11 @@ export function parsePoints(text) {
   const data = readJson(text);
   if (!data || !Array.isArray(data.points)) return null;
   return data.points
+    .filter(p => KINDS.includes(p?.kind))
     .map(p => ({
-      kind: KINDS.includes(p?.kind) ? p.kind : 'expression',
-      title: str(p?.title).slice(0, 120), sentence: str(p?.sentence), target: str(p?.target),
-      explanation: str(p?.explanation).slice(0, 1200), pattern: str(p?.pattern).slice(0, 200), trailId: str(p?.trailId)
+      kind: p.kind,
+      title: str(p.title).slice(0, 120), sentence: str(p.sentence), target: str(p.target),
+      explanation: str(p.explanation).slice(0, 1200)
     }))
     .filter(p => p.sentence && p.target && p.title);
 }
@@ -92,7 +89,7 @@ export function locate(hay, needle) {
 }
 
 /** Só ficam os pontos cuja frase existe no texto e cujo alvo está na frase. */
-export function validatePoints(points, paragraphs, trailIds) {
+export function validatePoints(points, paragraphs) {
   const seen = new Set();
   const out = [];
   for (const p of points) {
@@ -107,11 +104,7 @@ export function validatePoints(points, paragraphs, trailIds) {
     const key = `${sentence}\u0000${target}`.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const v = {...p, sentence, target, para};
-    v.trailId = p.trailId && trailIds.has(p.trailId) ? p.trailId : undefined;
-    if (!v.trailId) delete v.trailId;
-    if (!v.pattern) delete v.pattern;
-    out.push(v);
+    out.push({...p, sentence, target, para});
   }
   return out;
 }

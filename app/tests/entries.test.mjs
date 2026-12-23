@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applySenses, basePhrase, differenceId, entryExercises, entryId, entryLesson, entryList, isEntryId, momentKey} from '../src/domain/entries.mjs';
+import {applySenses, basePhrase, differenceId, entryExercises, entryId, entryLesson, entryList, groupPoints, isEntryId, momentKey} from '../src/domain/entries.mjs';
 import {buildSession} from '../src/domain/lesson-session.mjs';
 
 const entry = (over = {}) => ({phrase: 'go on', category: 'phrasal', answer: 'Continuar ou acontecer.', pt: ['continuar', 'acontecer'], similar: ['carry on'], moments: {}, rev: 0,
@@ -65,4 +65,10 @@ test('applySenses: cada frase recebe o sentido novo; sem resposta fica null', ()
   const m = {a: {sense: 3}, b: {sense: 1}, c: {sense: 0}};
   assert.deepEqual(applySenses(m, ['a', 'b'], [0, null]), {a: {sense: 0}, b: {sense: null}, c: {sense: null}});
   assert.equal(m.a.sense, 3); // não altera o original
+});
+test('groupPoints: uma linha por expressão, com todas as frases; título inválido sai', () => {
+  const p = (title, sentence, kind = 'phrasal') => ({title, sentence, kind, explanation: sentence});
+  const g = groupPoints([p('go on', 'A.'), p('over the edge', 'B.', 'expression'), p('To go on', 'C.'), p('…', 'D.')]);
+  assert.deepEqual(g.map(x => [x.id, x.phrase, x.kind, x.points.map(q => q.sentence)]),
+    [['expr-go-on', 'go on', 'phrasal', ['A.', 'C.']], ['expr-over-the-edge', 'over the edge', 'expression', ['B.']]]);
 });

@@ -35,3 +35,6 @@ test('parseEntry: sentido descartado não desloca o número usado', () => {
   assert.deepEqual(e.senses.map(s => s.title), ['a', 'c']);
   assert.deepEqual(e.used, [1, null, 0]);
 });
+test('parseEntry: parecida sem letras não entra (viraria um endereço inválido)', () => {
+  assert.deepEqual(parseEntry(JSON.stringify({...raw, similar: ['…', '-', 'carry on']})).similar, ['carry on']);
+});

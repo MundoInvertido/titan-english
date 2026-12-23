@@ -70,3 +70,15 @@ export function entryList(docs, tab, query = '') {
 export function applySenses(moments, keys, used) {
   return Object.fromEntries(Object.entries(moments).map(([k, m]) => [k, {...m, sense: used[keys.indexOf(k)] ?? null}]));
 }
+
+/** Pontos achados no texto → uma linha por expressão, na ordem do texto, com todas as frases dela. */
+export function groupPoints(points) {
+  const groups = new Map();
+  for (const p of points) {
+    if (!basePhrase(p.title)) continue;
+    const id = entryId(p.title);
+    if (!groups.has(id)) groups.set(id, {id, phrase: p.title, kind: p.kind, points: []});
+    groups.get(id).points.push(p);
+  }
+  return [...groups.values()];
+}
