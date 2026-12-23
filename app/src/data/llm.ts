@@ -3,6 +3,8 @@ import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGene
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
 import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
 import {buildQuestionPrompt, parseQuestion, buildCorrectionPrompt, parseCorrection} from '../domain/answer.mjs';
+import {buildCardExplainPrompt, parseCardExplain} from '../domain/explain.mjs';
+import type {Explanation} from './cards';
 import type {Point} from './lessons';
 import {chatComplete, fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
@@ -41,6 +43,10 @@ export interface Tips { notes: string; pron: string; ipa: string }
 /** Dicas de pronúncia (e pronúncia e IPA) para um card que já existe. */
 export const tipsWithLlm = (front: string, back: string, providers: ProvidersDoc): Promise<Tips> =>
   ask(buildTipsPrompt(front, back), t => parseTips(t) as Tips | null, providers);
+
+/** Explica em português a expressão do card (ou a frase, com `target` vazio). */
+export const explainCardWithLlm = (target: string, front: string, back: string, providers: ProvidersDoc): Promise<Explanation> =>
+  ask(buildCardExplainPrompt(target, front, back), t => parseCardExplain(t) as Explanation | null, providers);
 
 export interface CaptionLine { start: number; text: string }
 export interface PolishedSentence { line: number; text: string }

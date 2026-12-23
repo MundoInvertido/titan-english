@@ -6,12 +6,13 @@ import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import {Speak} from './Speak';
-import {Lightbulb, SlidersHorizontal, Sparkles, Video} from 'lucide-react';
+import {Lightbulb, RefreshCw, SlidersHorizontal, Sparkles, Video} from 'lucide-react';
 import {markAnswered, sessionNext, trainAnswer} from '../domain/custom-study.mjs';
 import {clearSession, loadSession, saveSession, useCustomSession, type CustomSession} from '../data/custom-study';
 import {CustomStudyDialog} from './CustomStudy';
 import {VideoPlayer} from './VideoPlayer';
-import {tipsWithLlm} from '../data/llm';
+import {explainCardWithLlm, tipsWithLlm} from '../data/llm';
+import {explainLabel, explainTarget} from '../domain/explain.mjs';
 import {cardAudio} from '../data/card-audio';
 import {CardPlayer} from './CardPlayer';
 
@@ -64,6 +65,44 @@ function CardTips({card, providers}: {card: Card; providers: ProvidersDoc}) {
         <Sparkles size={14} aria-hidden="true" />{busy ? 'Gerando dicas…' : 'Gerar dicas de pronúncia'}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
+  );
+}
+
+/** Explicação do sentido e do uso; a IA gera uma vez e ela fica no card. Refazer que falha mantém a anterior. */
+function CardExplain({card, providers}: {card: Card; providers: ProvidersDoc}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const target = explainTarget(card);
+  const x = card.explanation;
+  async function generate() {
+    setBusy(true); setError('');
+    try { await saveCardText(card.id, {explanation: await explainCardWithLlm(target, card.front, card.back, providers)}); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  if (!x) return (
+    <div className="card-tips-empty">
+      <button className="btn quiet" disabled={busy} onClick={() => void generate()}>
+        <Sparkles size={14} aria-hidden="true" />{busy ? 'Explicando…' : explainLabel(target)}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+  return (
+    <aside className="card-tips card-explain" aria-label="Explicação">
+      <div className="row card-explain-head">
+        <span className="card-tips-label"><Sparkles size={15} aria-hidden="true" />Explicação</span>
+        <button className="btn quiet" disabled={busy} onClick={() => void generate()}>
+          <RefreshCw size={14} aria-hidden="true" />{busy ? 'Explicando…' : 'Refazer'}</button>
+      </div>
+      <p><strong>Sentido nesta frase:</strong> <Marked text={x.meaning} /></p>
+      {x.usage && <p><strong>Quando usar:</strong> <Marked text={x.usage} /></p>}
+      {x.examples.length > 0 && <>
+        <p><strong>Exemplos:</strong></p>
+        <ul>{x.examples.map((e, i) => <li key={i}><span lang="en"><Marked text={e.en} /></span><br /><span className="muted"><Marked text={e.pt} /></span></li>)}</ul>
+      </>}
+      {x.caution && <p><strong>Cuidado:</strong> <Marked text={x.caution} /></p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </aside>
   );
 }
 
@@ -208,6 +247,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
           {card.ipa && <p className="muted">{withSlashes(card.ipa)}</p>}
           {card.pronunciation && <p className="muted" style={{whiteSpace: 'pre-line'}}><Marked text={card.pronunciation} /></p>}
           <p className="pt"><Marked text={card.back} /></p>
+          <CardExplain key={`${card.id}-explain`} card={card} providers={providers} />
           <CardTips key={card.id} card={card} providers={providers} />
           {card.video && <CardVideo key={`${card.id}-video`} video={card.video} />}
           {card.source && <p className="muted">Origem: {card.source}</p>}

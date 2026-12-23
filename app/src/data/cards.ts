@@ -9,6 +9,9 @@ import {chunks} from '../domain/library.mjs';
 
 export type AnswerKey = 'veryHard' | 'hard' | 'medium' | 'easy' | 'veryEasy';
 
+/** Explicação da IA para a expressão (ou a frase) do card. */
+export interface Explanation { meaning: string; usage: string; examples: {en: string; pt: string}[]; caution: string }
+
 export interface Card {
   id: string;
   expression: string | null;
@@ -17,6 +20,7 @@ export interface Card {
   pronunciation: string;
   ipa: string;
   notes: string;
+  explanation?: Explanation;
   source: string;
   deckId?: string;
   audio: boolean;
@@ -102,7 +106,7 @@ export async function repairConflicts(cards: Card[], reviews: ReviewLog[]): Prom
   return fixed;
 }
 
-export const saveCardText = (id: string, text: Partial<Pick<Card, 'front' | 'back' | 'pronunciation' | 'ipa' | 'notes' | 'expression'>>) =>
+export const saveCardText = (id: string, text: Partial<Pick<Card, 'front' | 'back' | 'pronunciation' | 'ipa' | 'notes' | 'expression' | 'explanation'>>) =>
   updateDoc(doc(cardsCol(), id), {...text, updatedAt: Date.now()});
 
 export const softDelete = (id: string) => updateDoc(doc(cardsCol(), id), {deleted: true, updatedAt: Date.now()});

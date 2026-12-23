@@ -113,6 +113,9 @@ main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 24px 32px 96px; 
 .card-tips-label { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: var(--accent); }
 .card-tips-empty { margin: 16px 0; }
 .card-tips p { margin: 6px 0 0; white-space: pre-line; }
+.card-explain-head { justify-content: space-between; }
+.card-explain ul { margin: 6px 0 0; padding-left: 20px; }
+.card-explain li + li { margin-top: 6px; }
 .answers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 24px; }
 .answers .btn { padding: 12px 4px; display: flex; flex-direction: column; gap: 2px; align-items: center; border-radius: 14px; font-size: .9rem; background: var(--surface-raised); }
 .answers .btn:hover { background: var(--theme-button); color: var(--theme-on-button); }
