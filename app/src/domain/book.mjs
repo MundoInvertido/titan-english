@@ -25,6 +25,23 @@ function isNote(el, name) {
   return name === 'sup' ? !!el.querySelector('a') : name === 'a' && !!el.querySelector('sup');
 }
 
+const PUNCT = '.,;:!?)\\]"\'”’»…';
+const NOTE_LINK = new RegExp(`^\\s*([${PUNCT}]*)\\s*(?:\\[?\\d{1,3}\\]?|[*†‡]+)\\s*$`);
+const GLUED = new RegExp(`[\\p{L}${PUNCT}]$`, 'u');
+const AFTER_SENTENCE = /[.!?…]["'”’»)]* $/;
+const ABBREV = /(?:^|[\s(])(?:p|pp|pg|ch|chap|vol|no|nos|n|fig|figs|sec|art|v|vv|cap|pág|págs)\. $/i;
+
+/**
+ * Nota sem sup: link curto só com o número (ou pontuação e número), colado à palavra ou logo depois da frase.
+ * Devolve a pontuação que fica no texto, ou null se não for nota.
+ */
+function noteLink(el, name, before) {
+  if (name !== 'a' || !(el.getAttribute('href') || '').includes('#')) return null;
+  const m = NOTE_LINK.exec(el.textContent || '');
+  if (!m) return null;
+  return (m[1] ? /\p{L}$/u : GLUED).test(before) || (!m[1] && AFTER_SENTENCE.test(before) && !ABBREV.test(before)) ? m[1] : null;
+}
+
 function skipped(el, name) {
   if (SKIP.has(name) || el.hasAttribute('hidden')) return true;
   const type = (el.getAttribute('epub:type') || '').split(/\s+/);
@@ -86,6 +103,8 @@ export function extractBlocks(body) {
       const id = child.getAttribute('id') || (name === 'a' && child.getAttribute('name'));
       if (id && !(id in anchors)) anchors[id] = blocks.length;
       if (skipped(child, name)) continue;
+      const kept = noteLink(child, name, text);
+      if (kept !== null) { add(kept + (/\s$/.test(child.textContent) ? ' ' : ''), style); continue; }
       if (name === 'br') { if (++breaks > 1) flush(kind); else add(' ', style); continue; }
       if ((name === 'td' || name === 'th') && text) add(' · ', 0);
       const inner = style | (ITALIC.has(name) ? 1 : 0) | (BOLD.has(name) ? 2 : 0);

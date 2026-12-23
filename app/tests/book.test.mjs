@@ -144,3 +144,20 @@ test('livro sem sumário ganha um com os capítulos encontrados', () => {
   const r = buildBook([sec('a', ['1']), sec('b', ['2'])], []);
   assert.deepEqual(r.toc, [{title: 'Seção 1', depth: 0, part: 0, para: 0}, {title: 'Seção 2', depth: 0, part: 1, para: 0}]);
 });
+
+test('número de nota em link colado à palavra sai, sem juntar as palavras; link numérico comum fica', () => {
+  const t = h => extractBlocks(body(h)).blocks[0].text;
+  assert.equal(t('<p>He prayed.<a href="n.html#f2">2</a> Then left.</p>'), 'He prayed. Then left.');
+  assert.equal(t('<p>He prayed.<a href="n.html#f2">2 </a>Then <i>left</i><a href="#f3">3</a></p>'), 'He prayed. Then left');
+  assert.equal(t('<p>See chapter <a href="c3.html#x">3</a> now.</p>'), 'See chapter 3 now.');
+  assert.equal(t('<p><a href="#r1">1</a> The note.</p>'), '1 The note.');
+});
+
+test('nota com a pontuação dentro do link, ou depois do ponto final com espaço', () => {
+  const t = h => extractBlocks(body(h)).blocks[0].text;
+  assert.equal(t('<p>says Phelps<a href="n.html#p">.2</a> His point</p>'), 'says Phelps. His point');
+  assert.equal(t('<p>the work. <a href="n.html#p">1</a>  One work</p>'), 'the work. One work');
+  assert.equal(t('<p>“all of it.” <a href="n.html#p">16</a></p>'), '“all of it.”');
+  assert.equal(t('<p>See p. <a href="c.html#p">16</a> and Fig. <a href="c.html#f">2</a></p>'), 'See p. 16 and Fig. 2');
+  assert.equal(t('<p>version 3<a href="c.html#p">.2</a></p>'), 'version 3.2');
+});
