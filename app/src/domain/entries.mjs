@@ -1,0 +1,67 @@
+// Lições de expressão: ids, exercícios, categorias e busca. Funções puras.
+import {blankExercise} from './lesson-ai.mjs';
+
+/** Forma usada para saber se duas expressões são a mesma: "To go on." e "go on" → "go on". */
+export function basePhrase(s) {
+  const words = String(s ?? '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/\([^)]*\)/g, ' ')
+    .replace(/[^\p{L}\p{N}]+$/u, '').trim().replace(/^to\s+/, '').split(/\s+/).filter(Boolean);
+  // O objeto genérico do fim não faz parte da expressão ("look after someone").
+  while (words.length > 2 && /^(someone|somebody|something|sb|sth)$/.test(words.at(-1))) words.pop();
+  return words.join(' ');
+}
+
+function slug(phrase) {
+  const s = basePhrase(phrase).normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-+|-+$/g, '');
+  if (!s) throw new Error('Expressão inválida.');
+  return s;
+}
+
+export const entryId = phrase => `expr-${slug(phrase)}`;
+export const differenceId = (a, b) => `dif-${[slug(a), slug(b)].sort().join('--')}`;
+export const isEntryId = id => /^(expr|dif)-/.test(id);
+export const momentKey = m => `${m.textId}_${m.part}_${m.para}_${m.offset}`;
+
+/** Todas as frases da lição, com o índice do sentido. */
+export const entryExamples = entry => entry.senses.flatMap((s, sense) => s.examples.map(e => ({...e, sense})));
+
+const blanked = e => {
+  const x = blankExercise({sentence: e.en, target: e.target});
+  return {...x, prompt: `${x.prompt} (${e.pt})`};
+};
+
+/** Questões: lacuna e sentido da frase; nas diferenças, qual dos termos completa. */
+export function entryExercises(entry) {
+  const examples = entryExamples(entry);
+  const options = [...new Set(entry.senses.map(s => s.title))];
+  const withTarget = examples.filter(e => e.target);
+  if (entry.category === 'difference') {
+    return withTarget.map(e => ({type: 'mcq', prompt: `Qual completa melhor? ${blanked(e).prompt}`, options, answer: entry.senses[e.sense].title, speak: e.en}));
+  }
+  return [
+    ...withTarget.map(blanked),
+    ...(options.length < 2 ? [] : examples.map(e => ({
+      type: 'mcq', prompt: `Qual é o sentido de “${entry.phrase}” em: “${e.en}”?`, options, answer: entry.senses[e.sense].title, speak: e.en
+    })))
+  ];
+}
+
+/** A lição no formato que a prática usa. */
+export const entryLesson = (id, entry) => ({
+  id, title: entry.phrase, level: '', kind: 'entry', sources: [],
+  examples: entryExamples(entry).map(e => ({en: e.en, pt: e.pt, ref: ''})), exercises: entryExercises(entry)
+});
+
+const fold = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+/** Linhas de uma categoria. "say" (Como se diz) lista as mesmas lições pelo português. */
+export function entryList(docs, tab, query = '') {
+  const q = fold(query);
+  const live = docs.filter(d => d.entry && !d.deleted);
+  const row = (d, title, subtitle) => ({id: d.id, title, subtitle, status: d.status ?? 'seen'});
+  const rows = tab === 'say'
+    ? live.filter(d => d.entry.category !== 'difference')
+      .flatMap(d => d.entry.pt.filter(pt => fold(`${pt}\n${d.entry.phrase}`).includes(q)).map(pt => row(d, pt, d.entry.phrase)))
+    : live.filter(d => d.entry.category === tab && fold([d.entry.phrase, ...d.entry.pt, d.entry.answer].join('\n')).includes(q))
+      .map(d => row(d, d.entry.phrase, d.entry.answer));
+  return rows.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+}

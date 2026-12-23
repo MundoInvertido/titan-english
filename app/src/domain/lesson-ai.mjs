@@ -5,7 +5,7 @@ import {splitSentences} from './sentences.mjs';
 const KINDS = ['grammar', 'phrasal', 'expression', 'pronunciation'];
 const MAX_POINTS = 12;
 
-function readJson(text) {
+export function readJson(text) {
   if (typeof text !== 'string' || !text.trim()) return null;
   const body = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   try { const data = JSON.parse(body); return data && typeof data === 'object' ? data : null; } catch { return null; }
@@ -82,7 +82,7 @@ function normMap(s) {
 }
 
 /** Onde `needle` está em `hay`, sem diferença de maiúsculas, aspas e espaços; devolve o trecho original ou null. */
-function locate(hay, needle) {
+export function locate(hay, needle) {
   const h = normMap(hay);
   const n = normMap(needle).out.trim();
   if (!n) return null;
