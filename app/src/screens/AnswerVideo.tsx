@@ -11,9 +11,11 @@ import {changedWords} from '../domain/answer.mjs';
 export type AnswerQuestion = {en: string; pt?: string; t: number} | {pending: true; t: number};
 
 /** Painel "Sua vez": o usuário responde em inglês (fala ou texto) e a IA mostra como um nativo diria. */
-export function AnswerVideo({text, question, error: questionError = '', providers, source = 'video', onReplay, onContinue, onClose = onContinue, onQuiet, correct = correctAnswerWithLlm, saveCard = createAnswerCard}: {
+export function AnswerVideo({text, question, error: questionError = '', providers, source = 'video', chapter, onReplay, onContinue, onClose = onContinue, onQuiet, correct = correctAnswerWithLlm, saveCard = createAnswerCard}: {
   text: TextDoc; question: AnswerQuestion; error?: string; providers: ProvidersDoc;
   source?: 'video' | 'text';
+  /** Só nos livros: o capítulo da pergunta, para a origem do card. */
+  chapter?: string;
   onReplay: () => void; onContinue: () => void;
   /** X e Esc; sem ela, o mesmo que Continuar. */
   onClose?: () => void;
@@ -86,7 +88,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
     setError(''); setBusy('Criando o card…');
     try {
       await saveCard({textId: text.id, title: text.title, deckId: text.deckId, question: q.en, answer: result.answer,
-        correction: result.c, ...(text.video ? {video: {id: text.video.id, t: q.t}} : {}), now: Date.now()});
+        correction: result.c, ...(text.video ? {video: {id: text.video.id, t: q.t}} : {}), chapter, now: Date.now()});
       setSaved(true);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }

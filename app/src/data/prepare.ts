@@ -9,9 +9,9 @@ import {shiftTimes} from '../domain/lyrics.mjs';
 export interface SentenceItem { en: string; pt: string; pron?: string; ipa?: string; notes?: string }
 
 /** Grava os cards e marca o grifo como preparado, numa só gravação. Devolve quantos cards foram criados. */
-export async function createCards(h: Highlight, items: SentenceItem[], deckId: string, title: string, video: {id: string; t: number} | null = null): Promise<number> {
+export async function createCards(h: Highlight, items: SentenceItem[], deckId: string, title: string, video: {id: string; t: number} | null = null, chapter?: string): Promise<number> {
   const now = Date.now();
-  const cards = buildCards(h, items, {deckId, title, now, video}) as {id: string}[];
+  const cards = buildCards(h, items, {deckId, title, now, video, chapter}) as {id: string}[];
   if (!cards.length) throw new Error('Marque ao menos uma frase com inglês e português.');
   const batch = writeBatch(db);
   cards.forEach(c => batch.set(doc(cardsCol(), c.id), c));

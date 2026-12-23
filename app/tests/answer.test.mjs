@@ -166,3 +166,10 @@ test('buildAnswerCard sem vídeo: origem Texto e sem o campo video', () => {
   assert.equal(originOf(c), 'text');
   assert.equal(c.deckId, 'D1');
 });
+
+test('card da resposta sobre um livro guarda o capítulo', () => {
+  const c = buildAnswerCard({textId: 't', title: 'Emma', deckId: 'd', question: 'q', answer: 'a', chapter: 'Chapter 2',
+    correction: {natural: 'I agree.', pt: 'Concordo.', pron: '', ipa: ''}, now: 1});
+  assert.equal(c.source, 'Livro: Emma — Chapter 2');
+  assert.equal(originOf(c), 'book');
+});

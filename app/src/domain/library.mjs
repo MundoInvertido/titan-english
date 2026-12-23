@@ -4,11 +4,11 @@ import {markExpression, withSlashes} from './prepare.mjs';
 
 /**
  * @typedef {{kind: 'all'} | {kind: 'deck', id: string} | {kind: 'stage', id: 'new'|'due'|'learning'|'scheduled'}
- *   | {kind: 'origin', id: 'text'|'video'|'obsidian'|'manual'} | {kind: 'noAudio'} | {kind: 'trash'}} Group
+ *   | {kind: 'origin', id: 'text'|'book'|'video'|'obsidian'|'manual'} | {kind: 'noAudio'} | {kind: 'trash'}} Group
  */
 
 export const STAGES = ['new', 'due', 'learning', 'scheduled'];
-export const ORIGINS = ['text', 'video', 'obsidian', 'manual'];
+export const ORIGINS = ['text', 'book', 'video', 'obsidian', 'manual'];
 
 /** Situação do card: novo, para hoje (vencido), em aprendizagem ou agendado. Nunca lança erro. */
 export function stageOf(card, now) {
@@ -24,6 +24,7 @@ export function originOf(card) {
   const src = String(card.source ?? '');
   if (card.video || src.startsWith('Vídeo:')) return 'video';
   if (src.startsWith('Texto:')) return 'text';
+  if (src.startsWith('Livro:')) return 'book';
   if (src === 'Manual') return 'manual';
   return 'obsidian';
 }

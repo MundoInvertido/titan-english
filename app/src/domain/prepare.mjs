@@ -26,6 +26,9 @@ export function markExpression(sentence, expression) {
   return sentence.replace(new RegExp(esc(e), 'i'), m => `**${m}**`);
 }
 
+/** Origem do card de um livro; sem nome de capítulo, só o livro. */
+export const bookSource = (title, chapter) => `Livro: ${title}${chapter ? ` — ${chapter}` : ''}`;
+
 /** Id estável por grifo e frase: criar de novo não duplica. */
 export function cardId(highlightId, en) {
   let hash = 5381;
@@ -34,12 +37,12 @@ export function cardId(highlightId, en) {
 }
 
 /**
- * Cards a gravar: descarta frases sem inglês ou sem português e repetidas. Com `video`, o card guarda o vídeo e o segundo.
+ * Cards a gravar: descarta frases sem inglês ou sem português e repetidas. Com `video`, o card guarda o vídeo e o segundo; com `chapter`, o livro e o capítulo.
  * @param {any} h
  * @param {any[]} items
- * @param {{deckId: string, title: string, now: number, video?: {id: string, t: number} | null}} ctx
+ * @param {{deckId: string, title: string, now: number, video?: {id: string, t: number} | null, chapter?: string}} ctx
  */
-export function buildCards(h, items, {deckId, title, now, video = null}) {
+export function buildCards(h, items, {deckId, title, now, video = null, chapter}) {
   const seen = new Set();
   const cards = [];
   for (const item of items) {
@@ -51,7 +54,7 @@ export function buildCards(h, items, {deckId, title, now, video = null}) {
     seen.add(id);
     cards.push({
       id, expression: h.text, front: markExpression(en, h.text), back: pt,
-      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: String(item.notes ?? '').trim(), source: `${video ? 'Vídeo' : 'Texto'}: ${title}`,
+      pronunciation: String(item.pron ?? '').trim() || h.pronunciation || '', ipa: withSlashes(item.ipa) || withSlashes(h.ipa), notes: String(item.notes ?? '').trim(), source: chapter !== undefined ? bookSource(title, chapter) : `${video ? 'Vídeo' : 'Texto'}: ${title}`,
       deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now,
       ...(video ? {video: {id: video.id, t: video.t}} : {})
     });

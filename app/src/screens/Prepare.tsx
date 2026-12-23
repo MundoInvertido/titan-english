@@ -61,7 +61,7 @@ function Item({h, text, providers, decks}: {h: Highlight; text: TextDoc; provide
     try {
       // Grifo de lição: o baralho Lessons só nasce quando o primeiro card é criado.
       const deckId = text.deckId || await ensureLessonsDeck(decks);
-      await createCards(h, chosen, deckId, text.title, await videoMomentOf(h, text).catch(() => null));
+      await createCards(h, chosen, deckId, text.title, await videoMomentOf(h, text).catch(() => null), text.book && (text.book.chapters[h.part] ?? ''));
     }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }

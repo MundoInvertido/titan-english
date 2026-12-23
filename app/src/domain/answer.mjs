@@ -1,7 +1,7 @@
 // Responder ao vídeo: paradas nas perguntas, trecho de contexto, pedidos à IA e card (puro, testável).
 import {splitSentences} from './sentences.mjs';
 import {cleanIpa, cleanPron} from './gemini-format.mjs';
-import {cardId, withSlashes} from './prepare.mjs';
+import {bookSource, cardId, withSlashes} from './prepare.mjs';
 
 const isQuestion = s => /\?[\s"')\]”’]*$/.test(s);
 
@@ -171,11 +171,11 @@ export function changedWords(mine, natural) {
  * Card da resposta corrigida (formato de data/cards.ts), com ou sem vídeo. Id estável: criar de novo não duplica.
  * @param {{textId: string, title: string, deckId: string, question: string, answer: string, correction: any, video?: {id: string, t: number}, now: number}} input
  */
-export function buildAnswerCard({textId, title, deckId, question, answer, correction, video, now}) {
+export function buildAnswerCard({textId, title, deckId, question, answer, correction, video, chapter, now}) {
   return {
     id: cardId(`ans-${textId}`, correction.natural), expression: null,
     front: correction.natural, back: correction.pt, pronunciation: correction.pron, ipa: withSlashes(correction.ipa),
-    notes: `Pergunta: ${question}\nVocê disse: ${answer}`, source: `${video ? 'Responder' : 'Texto'}: ${title}`,
+    notes: `Pergunta: ${question}\nVocê disse: ${answer}`, source: chapter !== undefined ? bookSource(title, chapter) : `${video ? 'Responder' : 'Texto'}: ${title}`,
     deckId, audio: false, audioPending: true, deleted: false, createdAt: now, updatedAt: now,
     ...(video ? {video: {id: video.id, t: video.t}} : {})
   };

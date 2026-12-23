@@ -105,3 +105,10 @@ test('buildCards de vídeo guarda o vídeo e o segundo; sem vídeo, nada muda', 
   const [d] = buildCards(h, [{en: 'He tends to put on an act.', pt: 'fingir'}], ctx);
   assert.equal('video' in d, false);
 });
+
+test('card de livro guarda o livro e o capítulo', () => {
+  const make = chapter => buildCards({id: 'h1', text: 'give up'}, [{en: 'Never give up.', pt: 'Nunca desista.'}], {deckId: 'd', title: 'Emma', now: 1, chapter})[0].source;
+  assert.equal(make('Chapter 2'), 'Livro: Emma — Chapter 2');
+  assert.equal(make(''), 'Livro: Emma');
+  assert.equal(make(undefined), 'Texto: Emma');
+});

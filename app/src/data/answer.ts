@@ -8,7 +8,9 @@ export interface AnswerCardInput {
   textId: string; title: string; deckId: string; question: string; answer: string;
   correction: Correction;
   /** Só nos vídeos. */
-  video?: {id: string; t: number}; now: number;
+  video?: {id: string; t: number};
+  /** Só nos livros. */
+  chapter?: string; now: number;
 }
 
 /** Grava o card da resposta corrigida no baralho do vídeo ou do texto (id estável: não duplica). Devolve o id. */

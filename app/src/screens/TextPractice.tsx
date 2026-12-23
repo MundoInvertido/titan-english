@@ -133,7 +133,7 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
       onContinue={continueRepeat} onClose={dismiss} onHighlight={() => highlight(at)} />;
   } else if (panel?.kind === 'ask') {
     const {from, to} = panel;
-    view = <AnswerVideo source="text" text={text} question={panel.q} error={panel.error} providers={providers}
+    view = <AnswerVideo source="text" chapter={text.book && (text.book.chapters[from.part] ?? '')} text={text} question={panel.q} error={panel.error} providers={providers}
       onReplay={() => player.current?.playRange(from, to)} onQuiet={() => player.current?.hold()}
       onContinue={continueAsk} onClose={dismiss} />;
   }
