@@ -2,10 +2,11 @@ import {askGemini, type Translation} from './gemini';
 import {buildTranslationPrompt, parseTranslation, buildGeneratePrompt, parseGenerate, buildTipsPrompt, parseTips} from '../domain/gemini-format.mjs';
 import {buildPolishPrompt, parsePolish} from '../domain/video-text.mjs';
 import {buildExplainPrompt, parseExplain, buildPointsPrompt, parsePoints, buildWritingPrompt, parseWriting} from '../domain/lesson-ai.mjs';
+import {buildDifferencePrompt, buildEntryPrompt, buildSensePrompt, parseEntry, parseSense} from '../domain/entry-ai.mjs';
 import {buildQuestionPrompt, parseQuestion, buildCorrectionPrompt, parseCorrection} from '../domain/answer.mjs';
 import {buildCardExplainPrompt, parseCardExplain} from '../domain/explain.mjs';
 import type {Explanation} from './cards';
-import type {Point} from './lessons';
+import type {Entry, EntryCategory, Point, Sense} from './lessons';
 import {chatComplete, fail, initialOrder, runChain} from '../domain/providers.mjs';
 import {today} from '../domain/voice.mjs';
 import type {ProviderConfig, ProvidersDoc} from './providers';
@@ -62,6 +63,19 @@ export const explainLessonWithLlm = (title: string, markdown: string, providers:
 /** Pontos de lição achados num trecho (a conferência contra o texto fica com quem chama: validatePoints). */
 export const lessonPointsWithLlm = (paragraphs: string[], trail: {id: string; title: string}[], providers: ProvidersDoc): Promise<Omit<Point, 'para'>[]> =>
   ask(buildPointsPrompt(paragraphs, trail), t => parsePoints(t) as Omit<Point, 'para'>[] | null, providers);
+
+export type ParsedEntry = Pick<Entry, 'answer' | 'pt' | 'senses' | 'similar'> & {used: (number | null)[]};
+
+/** Lição de uma expressão. `used`: o sentido de cada frase dada. */
+export const entryWithLlm = (phrase: string, category: EntryCategory, sentences: string[], providers: ProvidersDoc): Promise<ParsedEntry> =>
+  ask(buildEntryPrompt(phrase, category, sentences), t => parseEntry(t) as ParsedEntry | null, providers);
+
+export const differenceWithLlm = (a: string, b: string, providers: ProvidersDoc): Promise<ParsedEntry> =>
+  ask(buildDifferencePrompt(a, b), t => { const e = parseEntry(t) as ParsedEntry | null; return e?.senses.length === 2 ? e : null; }, providers);
+
+/** Em qual dos sentidos da lição a expressão aparece na frase. */
+export const senseWithLlm = (phrase: string, senses: Sense[], sentence: string, providers: ProvidersDoc): Promise<{sense: number | null}> =>
+  ask(buildSensePrompt(phrase, senses, sentence), t => parseSense(t, senses.length) as {sense: number | null} | null, providers);
 
 export interface WritingCheck { correct: boolean; corrected: string; explanation: string }
 export interface WritingTask { task: 'translate' | 'free'; pt?: string; reference?: string; topic?: string; answer: string }

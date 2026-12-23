@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {basePhrase, differenceId, entryExercises, entryId, entryLesson, entryList, isEntryId, momentKey} from '../src/domain/entries.mjs';
+import {applySenses, basePhrase, differenceId, entryExercises, entryId, entryLesson, entryList, isEntryId, momentKey} from '../src/domain/entries.mjs';
 import {buildSession} from '../src/domain/lesson-session.mjs';
 
 const entry = (over = {}) => ({phrase: 'go on', category: 'phrasal', answer: 'Continuar ou acontecer.', pt: ['continuar', 'acontecer'], similar: ['carry on'], moments: {}, rev: 0,
@@ -60,4 +60,9 @@ test('entryExercises: diferença pede o termo que completa', () => {
   const e = entryExercises(d);
   assert.deepEqual(e.map(x => x.type), ['mcq', 'mcq']);
   assert.deepEqual(e[1], {type: 'mcq', prompt: 'Qual completa melhor? The show must ___. (O show tem de continuar.)', options: ['carry on', 'go on'], answer: 'go on', speak: 'The show must go on.'});
+});
+test('applySenses: cada frase recebe o sentido novo; sem resposta fica null', () => {
+  const m = {a: {sense: 3}, b: {sense: 1}, c: {sense: 0}};
+  assert.deepEqual(applySenses(m, ['a', 'b'], [0, null]), {a: {sense: 0}, b: {sense: null}, c: {sense: null}});
+  assert.equal(m.a.sense, 3); // não altera o original
 });

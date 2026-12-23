@@ -65,3 +65,8 @@ export function entryList(docs, tab, query = '') {
       .map(d => row(d, d.entry.phrase, d.entry.answer));
   return rows.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
 }
+
+/** As frases da pessoa com o sentido novo: `used[i]` é o de `keys[i]`; as que ficaram de fora perdem o número. */
+export function applySenses(moments, keys, used) {
+  return Object.fromEntries(Object.entries(moments).map(([k, m]) => [k, {...m, sense: used[keys.indexOf(k)] ?? null}]));
+}
