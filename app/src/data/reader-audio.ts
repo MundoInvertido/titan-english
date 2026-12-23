@@ -102,9 +102,9 @@ export class ReaderPlayer {
     this.start(from);
   }
 
-  /** Cala a voz agora e fica parado na frase, sem sair da leitura. */
+  /** Cala a voz agora (também a de outra fala do app, como o Ouvir da correção) e fica parado na frase, sem sair da leitura. */
   hold() {
-    if (this.state === 'stopped') return;
+    if (this.state === 'stopped') { stopBrowserVoice(); return; }
     this.gen++;
     this.range = null;
     this.silence();

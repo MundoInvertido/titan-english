@@ -176,6 +176,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
 
   // Frase marcada para praticar em silêncio.
   const {marked} = practice;
+  useEffect(() => { practice.clearMark(); }, [part]); // Mudou de parte (botão, grifo ou a voz): a marca ficou para trás.
   useEffect(() => {
     const reg = (globalThis.CSS as unknown as {highlights?: Map<string, unknown>})?.highlights;
     const HL = (globalThis as unknown as {Highlight?: new (r: Range) => unknown}).Highlight;
@@ -202,7 +203,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const active = playing !== 'stopped';
   const step = (move: typeof nextPos) => { if (speaking) { const to = move(counts, speaking); if (to) { practice.close(); player.current?.play(to); } } };
   const stopVoice = () => { practice.close(); player.current?.stop(); };
-  const changePart = (n: number) => { stopVoice(); practice.clearMark(); setPart(n); scrollTo(0, 0); };
+  const changePart = (n: number) => { stopVoice(); setPart(n); scrollTo(0, 0); };
   const many = (parts?.length ?? 0) > 1;
 
   // Com o player ativo, tocar numa frase continua a leitura dali (sem atrapalhar a seleção para grifar).
@@ -217,8 +218,9 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     const sent = sentenceAt(sents[part]?.[para] ?? [], hit.offset);
     if (sent < 0) return;
     if (!video) {
+      const quiet = playing === 'stopped' || practice.silent;
       practice.close();
-      if (playing === 'stopped') practice.toggleMark({part, para, sent});
+      if (quiet) { player.current?.stop(); practice.toggleMark({part, para, sent}); }
       else player.current?.play({part, para, sent});
       return;
     }
@@ -456,7 +458,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
             <button className="icon" aria-label="Frase anterior" title="Frase anterior" onClick={() => step(prevPos)}><SkipBack size={18} /></button>
             {playing === 'playing'
               ? <button className="icon listen-play" aria-label="Pausar" title="Pausar" onClick={() => player.current?.pause()}><Pause size={20} /></button>
-              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={() => { practice.close(); player.current?.resume(); }}><Play size={20} /></button>}
+              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={practice.resume}><Play size={20} /></button>}
             <button className="icon" aria-label="Próxima frase" title="Próxima frase" onClick={() => step(nextPos)}><SkipForward size={18} /></button>
             <button className="icon" aria-label="Parar" title="Parar" onClick={stopVoice}><X size={18} /></button>
             <span className="listen-progress" style={{width: `${prog?.percent ?? 0}%`}} />
@@ -576,7 +578,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {!mine.length && <p className="muted">Nada grifado ainda.</p>}
           <ul className="hl-list">
             {mine.sort((a, b) => a.part - b.part || a.para - b.para || a.start - b.start).map(h => (
-              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.clearMark(); setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
+              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.close(); setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
             ))}
           </ul>
         </div>

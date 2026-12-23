@@ -8,7 +8,7 @@ import {Ring} from './HearVideos';
 type Scored = {score: number; words: {word: string; status: 'ok' | 'near' | 'miss'; heard: string}[]};
 
 /** Painel "Repita": o usuário repete a frase do vídeo (ou do texto) em voz alta e recebe nota por palavra. Não grava nada. */
-export function RepeatVideo({sentence, providers, source = 'video', onReplay, onContinue, onClose, onHighlight, onListen}: {
+export function RepeatVideo({sentence, providers, source = 'video', onReplay, onContinue, onClose, onHighlight, onQuiet}: {
   sentence: string; providers: ProvidersDoc;
   source?: 'video' | 'text';
   onReplay: (rate: number) => void;
@@ -18,7 +18,7 @@ export function RepeatVideo({sentence, providers, source = 'video', onReplay, on
   onClose: () => void;
   onHighlight: () => Promise<void>;
   /** O microfone vai abrir: no texto, a voz do leitor precisa calar. */
-  onListen?: () => void;
+  onQuiet?: () => void;
 }) {
   const [result, setResult] = useState<Scored | null>(null);
   const [listening, setListening] = useState(false);
@@ -51,7 +51,7 @@ export function RepeatVideo({sentence, providers, source = 'video', onReplay, on
     const remote = remoteScoring(providers);
     if (!remote && !speechSupport().recognition) { setError('Este navegador não reconhece a voz.'); return; }
     setError(''); setResult(null); setListening(true);
-    onListen?.();
+    onQuiet?.();
     const ctl = listen({
       onDone: async heard => {
         stopListen.current = null; setListening(false);
