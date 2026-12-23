@@ -199,6 +199,7 @@ test('buildAnswerCard sem vídeo: origem Texto e sem o campo video', () => {
 - **Fechar (X, Esc):** em vigor = `off`; toca `resume`, ou `stop()` se for null.
 - **Ouvir de novo / Devagar:** `playRange(frase, frase, 1 | 0.75)`. **Ouvir o trecho:** `playRange(from, to)`.
 - Cada pergunta tem um número; resposta ou erro da IA com número antigo é descartado. `close()` invalida o número.
+- `close()` só tira o painel da tela, sem mexer na voz; é diferente da ação Fechar (X, Esc), que também retoma a leitura.
 
 - [ ] **Step 1: Hook e barra.** `bar` é um `div.text-practice` com o conteúdo descrito em "Padrões de tela"; botões `disabled` sem partes carregadas ou com painel aberto; dica: "Toque numa frase para escolher qual praticar."
 - [ ] **Step 2: Leitor.** Só quando `!text.video`:
