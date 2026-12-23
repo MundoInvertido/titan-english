@@ -23,7 +23,7 @@ export interface Lesson {
   items?: (PhrasalItem | VerbItem)[];
   examples: Example[]; exercises: Exercise[]; sources: Source[];
   points?: Point[];
-  origin?: {textId: string; part: number; title: string; videoId?: string};
+  origin?: {textId: string; part: number; title: string; videoId?: string; book?: boolean};
 }
 export interface IndexLesson { id: string; title: string; level: string; kind: Lesson['kind'] }
 export interface LessonIndex { tracks: {id: string; title: string; groups: {title: string; lessons: IndexLesson[]}[]}[]; trail: {id: string; title: string}[] }

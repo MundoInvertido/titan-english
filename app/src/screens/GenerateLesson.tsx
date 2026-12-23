@@ -50,10 +50,10 @@ export function GenerateLesson({text, part, paragraphs, times, providers, onClos
     try {
       const id = await saveGenerated({
         title: `Lição de ${text.title}`, level: '', kind: 'mine',
-        description: `${chosen.length} ${chosen.length === 1 ? 'ponto' : 'pontos'} encontrados em “${text.title}”${text.partCount > 1 ? `, parte ${part + 1}` : ''}.`,
+        description: `${chosen.length} ${chosen.length === 1 ? 'ponto' : 'pontos'} encontrados em “${text.title}”${text.book ? `, ${text.book.chapters[part]}` : text.partCount > 1 ? `, parte ${part + 1}` : ''}.`,
         examples: [], sources: [], points: chosen,
         exercises: chosen.map(p => blankExercise(p) as Exercise),
-        origin: {textId: text.id, part, title: text.title, ...(text.video ? {videoId: text.video.id} : {})}
+        origin: {textId: text.id, part, title: text.title, ...(text.video ? {videoId: text.video.id} : {}), ...(text.book ? {book: true} : {})}
       });
       location.hash = `#/licoes/${id}`;
     } catch (e) { setError((e as Error).message); setSaving(false); }

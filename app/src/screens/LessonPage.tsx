@@ -151,7 +151,7 @@ export function LessonPage({id, states, highlights, providers, game}: {id: strin
         <p className="muted lesson-best">Melhor: {SKILLS.filter(k => state.skills![k]).map(k => `${SKILL_LABEL[k]} ${state.skills![k]!.right}/${state.skills![k]!.total}`).join(' · ')}</p>
       )}
       {lesson.description && <p>{lesson.description}</p>}
-      {lesson.origin && <p className="muted">De <a href={`#/${video ? 'videos' : 'estudar'}/${lesson.origin.textId}`}>{lesson.origin.title}</a></p>}
+      {lesson.origin && <p className="muted">De <a href={`#/${lesson.origin.book ? 'livros' : video ? 'videos' : 'estudar'}/${lesson.origin.textId}`}>{lesson.origin.title}</a></p>}
 
       {practice && (
         <div className="prep-group">
