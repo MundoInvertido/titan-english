@@ -129,17 +129,21 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
   if (panel?.kind === 'repeat') {
     const {at} = panel;
     view = <RepeatVideo source="text" sentence={sents[at.part]?.[at.para]?.[at.sent]?.text ?? ''} providers={providers}
-      onReplay={rate => player.current?.playRange(at, at, rate)} onListen={() => player.current?.hold()}
+      onReplay={rate => player.current?.playRange(at, at, rate)} onQuiet={() => player.current?.hold()}
       onContinue={continueRepeat} onClose={dismiss} onHighlight={() => highlight(at)} />;
   } else if (panel?.kind === 'ask') {
     const {from, to} = panel;
     view = <AnswerVideo source="text" text={text} question={panel.q} error={panel.error} providers={providers}
-      onReplay={() => player.current?.playRange(from, to)} onListen={() => player.current?.hold()}
+      onReplay={() => player.current?.playRange(from, to)} onQuiet={() => player.current?.hold()}
       onContinue={continueAsk} onClose={dismiss} />;
   }
 
   return {
     bar, panel: view, marked, onSentenceEnd, close,
+    /** Painel aberto em silêncio: a voz só tocou o trecho avulso, não há leitura para retomar. */
+    silent: Boolean(panel && !panel.resume),
+    /** Continuar do player: com painel aberto, é o Continuar do painel; senão, reler a frase abriria a mesma parada. */
+    resume: () => { if (panel?.kind === 'repeat') continueRepeat(); else if (panel) continueAsk(); else player.current?.resume(); },
     /** Marca a frase para praticar em silêncio; tocar de novo desmarca. */
     toggleMark: (pos: Pos) => setMarked(m => (m && m.part === pos.part && m.para === pos.para && m.sent === pos.sent ? null : pos)),
     clearMark: () => setMarked(null),

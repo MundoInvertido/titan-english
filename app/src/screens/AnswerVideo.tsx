@@ -11,14 +11,14 @@ import {changedWords} from '../domain/answer.mjs';
 export type AnswerQuestion = {en: string; pt?: string; t: number} | {pending: true; t: number};
 
 /** Painel "Sua vez": o usuário responde em inglês (fala ou texto) e a IA mostra como um nativo diria. */
-export function AnswerVideo({text, question, error: questionError = '', providers, source = 'video', onReplay, onContinue, onClose = onContinue, onListen, correct = correctAnswerWithLlm, saveCard = createAnswerCard}: {
+export function AnswerVideo({text, question, error: questionError = '', providers, source = 'video', onReplay, onContinue, onClose = onContinue, onQuiet, correct = correctAnswerWithLlm, saveCard = createAnswerCard}: {
   text: TextDoc; question: AnswerQuestion; error?: string; providers: ProvidersDoc;
   source?: 'video' | 'text';
   onReplay: () => void; onContinue: () => void;
   /** X e Esc; sem ela, o mesmo que Continuar. */
   onClose?: () => void;
-  /** O microfone vai abrir: no texto, a voz do leitor precisa calar. */
-  onListen?: () => void;
+  /** No texto, a voz do leitor precisa calar: o microfone vai abrir ou a correção vai ser lida. */
+  onQuiet?: () => void;
   /** Trocáveis na prévia sem login. */
   correct?: typeof correctAnswerWithLlm; saveCard?: typeof createAnswerCard;
 }) {
@@ -53,7 +53,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
     const remote = remoteScoring(providers);
     if (!remote && !speechSupport().recognition) { setError('Este navegador não reconhece a voz. Digite a resposta.'); return; }
     setError(''); setListening(true);
-    onListen?.();
+    onQuiet?.();
     const ctl = listen({
       onDone: async heard => {
         stopListen.current = null; setListening(false);
@@ -148,7 +148,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
               )}
               {result.c.pt && <p className="muted">{result.c.pt}</p>}
               <div className="row">
-                <button className="btn quiet" onClick={() => browserSay(result.c.natural)}><Volume2 size={16} aria-hidden="true" />Ouvir</button>
+                <button className="btn quiet" onClick={() => { onQuiet?.(); browserSay(result.c.natural); }}><Volume2 size={16} aria-hidden="true" />Ouvir</button>
                 <button className="btn quiet" onClick={() => { setResult(null); setSaved(false); }}><RotateCcw size={16} aria-hidden="true" />Tentar de novo</button>
                 <button className="btn" onClick={makeCard} disabled={saved || Boolean(busy) || !result.c.pt}>{saved ? 'Card criado ✓' : 'Criar card'}</button>
                 <button className="btn primary" onClick={onContinue}>{onText ? 'Continuar' : 'Continuar o vídeo'}</button>
