@@ -15,6 +15,8 @@ export interface TextDoc {
   video?: VideoInfo;
   /** Só nas músicas (Music): artista, faixa, deslocamento da letra e melhor resultado por nível. */
   music?: MusicInfo;
+  /** Só nos livros (EPUB); cada parte é um capítulo ou um pedaço dele. */
+  book?: BookInfo;
 }
 
 export type LevelId = 'easy' | 'medium' | 'hard' | 'extreme';
@@ -28,6 +30,15 @@ export interface MusicInfo {
   /** Recorde de pontos por nível. */
   top?: Partial<Record<LevelId, number>>;
 }
+
+/** `chapters` e `sizes` têm um item por parte. */
+export interface BookInfo {
+  author: string; cover: string; chapters: string[];
+  toc: {title: string; depth: number; part: number; para: number}[];
+  sizes: {chars: number; paras: number}[];
+}
+/** Formatação de um parágrafo do livro; sem `b`, a marca é itálico. */
+export interface ParaFormat { para: number; kind?: 'h1' | 'h2' | 'h3' | 'quote' | 'li'; marks?: {s: number; e: number; b?: true}[] }
 
 export interface VideoInfo { id: string; lang: string; kind: string }
 /** Tempos (segundos) de cada frase de um parágrafo, alinhados com splitSentences. */

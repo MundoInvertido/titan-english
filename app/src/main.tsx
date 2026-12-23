@@ -16,6 +16,7 @@ import {startAudioQueue} from './data/audio-queue';
 import {Voice} from './screens/Voice';
 import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
+import {Books} from './screens/Books';
 import {Music} from './screens/Music';
 import {MusicPage} from './screens/MusicPage';
 import {Lessons} from './screens/Lessons';
@@ -91,6 +92,11 @@ function Workspace({user}: {user: User}) {
         const text = texts.find(t => t.id === param);
         const back = route === 'videos' ? <a href="#/videos">Voltar aos vídeos</a> : <a href="#/estudar">Voltar aos textos</a>;
         return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
+      })()}
+      {route === 'livros' && !param && <Books texts={texts} highlights={highlights} />}
+      {route === 'livros' && param && (() => {
+        const text = texts.find(t => t.id === param && t.book);
+        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">Livro não encontrado. <a href="#/livros">Voltar aos livros</a></p></section>;
       })()}
       {route === 'musicas' && !param && <Music texts={texts} highlights={highlights} />}
       {route === 'musicas' && param && (() => {

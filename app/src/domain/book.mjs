@@ -206,3 +206,11 @@ export function bookProgress(sizes, pos) {
   const here = sizes[pos.part];
   return Math.min(99, Math.floor((before + here.chars * (pos.para / Math.max(1, here.paras))) / total * 100));
 }
+
+/** O que a estante e o leitor precisam saber do livro sem carregar as partes. */
+export function bookInfo({author, parts, toc}, cover) {
+  return {
+    author, cover, chapters: parts.map(p => p.title), toc,
+    sizes: parts.map(p => ({chars: p.paragraphs.reduce((n, s) => n + s.length, 0), paras: p.paragraphs.length}))
+  };
+}

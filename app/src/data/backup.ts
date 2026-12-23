@@ -2,9 +2,11 @@ import {doc, getDocs, writeBatch, collection} from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {cardsCol, reviewsCol, audioDoc, saveSettings} from './cards';
 import {decksCol, deckDoc} from './decks';
-import {textsCol, textDoc, partsCol, highlightsCol, highlightDoc, type ParaTimes} from './texts';
+import {textsCol, textDoc, partsCol, highlightsCol, highlightDoc, type ParaFormat, type ParaTimes} from './texts';
 import {lessonsCol, lessonDoc} from './lessons';
-import {buildBackupJson, parseBackup} from './backup-format.mjs';
+import {buildBackupJson, packParts, parseBackup, unpackPart} from './backup-format.mjs';
+
+type PackedParts = {parts: string[][]; partTimes?: (ParaTimes[] | null)[]; partFormats?: (ParaFormat[] | null)[]};
 
 export async function downloadBackup(): Promise<{cards: number; reviews: number; audio: number}> {
   const [cards, reviews, audio, decks, texts, highlights, lessons] = await Promise.all([
@@ -12,9 +14,8 @@ export async function downloadBackup(): Promise<{cards: number; reviews: number;
     getDocs(textsCol()), getDocs(highlightsCol()), getDocs(lessonsCol())
   ]);
   const textList = await Promise.all(texts.docs.map(async d => {
-    const parts = (await getDocs(partsCol(d.id))).docs.map(p => p.data() as {n: number; paragraphs: string[]; times?: ParaTimes[]}).sort((a, b) => a.n - b.n);
-    const timed = parts.some(p => p.times);
-    return {...d.data(), id: d.id, parts: parts.map(p => p.paragraphs), ...(timed ? {partTimes: parts.map(p => p.times ?? null)} : {})};
+    const parts = (await getDocs(partsCol(d.id))).docs.map(p => p.data());
+    return {...d.data(), id: d.id, ...packParts(parts)};
   }));
   const json = buildBackupJson({
     cards: cards.docs.map(d => ({...d.data(), id: d.id})),
@@ -35,7 +36,7 @@ export async function downloadBackup(): Promise<{cards: number; reviews: number;
 }
 
 export async function readBackup(file: File) {
-  return parseBackup(await file.text()) as {cards: {id: string}[]; reviews: {id: string}[]; audio: {id: string; mp3: string}[]; decks: {id: string}[]; texts: {id: string; parts: string[][]; partTimes?: (ParaTimes[] | null)[]}[]; highlights: {id: string}[]; lessons: {id: string}[]; mode: 'restore' | 'import'};
+  return parseBackup(await file.text()) as {cards: {id: string}[]; reviews: {id: string}[]; audio: {id: string; mp3: string}[]; decks: {id: string}[]; texts: ({id: string} & PackedParts)[]; highlights: {id: string}[]; lessons: {id: string}[]; mode: 'restore' | 'import'};
 }
 
 export async function restoreBackup(data: Awaited<ReturnType<typeof readBackup>>, onProgress: (done: number, total: number) => void) {
@@ -44,12 +45,12 @@ export async function restoreBackup(data: Awaited<ReturnType<typeof readBackup>>
   const skip = data.mode === 'import' ? new Set((await getDocs(cardsCol())).docs.map(d => d.id)) : new Set<string>();
   const knownDecks = data.mode === 'import' ? new Set((await getDocs(decksCol())).docs.map(d => d.id)) : new Set<string>();
   for (const {id, ...d} of data.decks) if (!knownDecks.has(id)) ops.push(b => b.set(deckDoc(id), d));
-  const textParts: {id: string; parts: string[][]; partTimes?: (ParaTimes[] | null)[]}[] = []; // partes são grandes: lotes menores (limite de 10 MB por lote)
+  const textParts: ({id: string} & PackedParts)[] = []; // partes são grandes: lotes menores (limite de 10 MB por lote)
   const knownTexts = data.mode === 'import' ? new Set((await getDocs(textsCol())).docs.map(d => d.id)) : new Set<string>();
-  for (const {id, parts, partTimes, ...t} of data.texts) {
+  for (const {id, parts, partTimes, partFormats, ...t} of data.texts) {
     if (knownTexts.has(id)) continue;
     ops.push(b => b.set(textDoc(id), t));
-    textParts.push({id, parts, partTimes});
+    textParts.push({id, parts, partTimes, partFormats});
   }
   const knownHighlights = data.mode === 'import' ? new Set((await getDocs(highlightsCol())).docs.map(d => d.id)) : new Set<string>();
   for (const {id, ...h} of data.highlights) if (!knownHighlights.has(id)) ops.push(b => b.set(highlightDoc(id), h));
@@ -67,10 +68,10 @@ export async function restoreBackup(data: Awaited<ReturnType<typeof readBackup>>
     await batch.commit();
     onProgress(Math.min(ops.length, i + 200), ops.length);
   }
-  for (const {id, parts, partTimes} of textParts) {
-    for (let i = 0; i < parts.length; i += 5) {
+  for (const {id, ...packed} of textParts) {
+    for (let i = 0; i < packed.parts.length; i += 5) {
       const batch = writeBatch(db);
-      parts.slice(i, i + 5).forEach((paragraphs, k) => batch.set(doc(partsCol(id), String(i + k)), {n: i + k, paragraphs, ...(partTimes?.[i + k] ? {times: partTimes[i + k]} : {})}));
+      packed.parts.slice(i, i + 5).forEach((_, k) => batch.set(doc(partsCol(id), String(i + k)), unpackPart(packed, i + k)));
       await batch.commit();
     }
   }

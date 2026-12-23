@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildBackupJson, parseBackup} from '../src/data/backup-format.mjs';
+import {buildBackupJson, parseBackup, packParts, unpackPart} from '../src/data/backup-format.mjs';
 
 const data = {
   cards: [{id: 'c1', front: 'a **b**', back: 'x', srs: {due: '2026-01-01T00:00:00.000Z'}}],
@@ -63,4 +63,14 @@ test('backup antigo sem lessons traz lista vazia; novo preserva', () => {
   assert.deepEqual(parseBackup(buildBackupJson(data)).lessons, []);
   const back = parseBackup(buildBackupJson({...data, lessons: [{id: 'a1-greetings', status: 'seen'}]}));
   assert.deepEqual(back.lessons, [{id: 'a1-greetings', status: 'seen'}]);
+});
+
+test('partes de livro e de vídeo voltam iguais do backup; texto comum não ganha campos', () => {
+  const book = [{n: 1, paragraphs: ['b']}, {n: 0, paragraphs: ['a'], format: [{para: 0, kind: 'h1'}]}];
+  const packed = packParts(book);
+  assert.deepEqual(packed, {parts: [['a'], ['b']], partFormats: [[{para: 0, kind: 'h1'}], null]});
+  assert.deepEqual([0, 1].map(i => unpackPart(packed, i)), [book[1], book[0]]);
+  const video = [{n: 0, paragraphs: ['a'], times: [{t: [1]}]}];
+  assert.deepEqual(unpackPart(packParts(video), 0), video[0]);
+  assert.deepEqual(packParts([{n: 0, paragraphs: ['a']}]), {parts: [['a']]});
 });

@@ -770,3 +770,12 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 @media (min-width: 1101px) {
   .lib-groups { position: sticky; top: 80px; max-height: var(--side-max); overflow-y: auto; scrollbar-width: thin; }
 }
+
+/* Livros: estante */
+.book-shelf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 20px; }
+.book-shelf li { display: flex; flex-direction: column; min-width: 0; }
+.book-link { display: grid; gap: 4px; text-decoration: none; line-height: 1.35; overflow-wrap: anywhere; border-radius: var(--control-radius); }
+.book-link .muted { font-size: .88rem; }
+.book-cover { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--control-radius); background: var(--surface-raised); margin-bottom: 6px; }
+.book-cover-text { display: grid; place-items: center; padding: 14px; text-align: center; font-weight: 600; background: var(--theme-hero); overflow: hidden; }
+.book-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; font-size: .82rem; }

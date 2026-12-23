@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import {extractBlocks, buildBook, styledSegments, bookProgress} from '../src/domain/book.mjs';
+import {extractBlocks, buildBook, styledSegments, bookProgress, bookInfo} from '../src/domain/book.mjs';
 
 const body = html => new JSDOM(html).window.document.body;
 
@@ -118,4 +118,12 @@ test('progresso por caracteres; fim é 100', () => {
   assert.equal(bookProgress(z, {part: 1, para: 0}), 25);
   assert.equal(bookProgress(z, {part: 1, para: 2}), 100);
   assert.equal(bookProgress([], {part: 0, para: 0}), 0);
+});
+
+test('bookInfo resume o livro para a estante e o leitor', () => {
+  const {parts, toc} = buildBook([sec('a', ['12345', '678']), sec('b', ['9'])],
+    [{label: 'One', href: 'a', depth: 0}, {label: 'Two', href: 'b', depth: 0}]);
+  assert.deepEqual(bookInfo({author: 'Jane', parts, toc}, 'data:x'), {
+    author: 'Jane', cover: 'data:x', chapters: ['One', 'Two'], toc, sizes: [{chars: 8, paras: 2}, {chars: 1, paras: 1}]
+  });
 });
