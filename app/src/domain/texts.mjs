@@ -1,4 +1,5 @@
 // Textos e grifos: funções puras (sem Firestore).
+import {splitSentences} from './sentences.mjs';
 const byteLength = s => new TextEncoder().encode(s).length;
 
 /** Remove a sintaxe do Obsidian/Markdown e normaliza quebras de linha. */
@@ -86,4 +87,30 @@ export function segmentsOf(paragraph, highlights) {
   }
   if (pos < paragraph.length) out.push({text: paragraph.slice(pos)});
   return out.length ? out : [{text: paragraph}];
+}
+
+/**
+ * Contexto do grifo com até `max` letras: o parágrafo inteiro ou, se for longo, as frases em volta do trecho.
+ * Uma frase maior que o limite é cortada entre palavras, com o trecho dentro.
+ */
+export function contextAround(paragraph, start, end, max = 600) {
+  if (paragraph.length <= max) return paragraph;
+  const list = splitSentences(paragraph);
+  let a = Math.max(0, list.findIndex(s => start < s.end));
+  let b = a;
+  while (b + 1 < list.length && list[b].end < end) b++;
+  if (list[b].end - list[a].start > max) {
+    let s = Math.max(0, Math.min(start - Math.floor((max - (end - start)) / 2), paragraph.length - max));
+    if (end - start >= max) return paragraph.slice(start, start + max);
+    let e = s + max;
+    while (s > 0 && s < start && /\S/.test(paragraph[s - 1])) s++;
+    while (e < paragraph.length && e > end && /\S/.test(paragraph[e])) e--;
+    return paragraph.slice(s, e).trim();
+  }
+  for (let grew = true; grew;) {
+    grew = false;
+    if (a > 0 && list[b].end - list[a - 1].start <= max) { a--; grew = true; }
+    if (b + 1 < list.length && list[b + 1].end - list[a].start <= max) { b++; grew = true; }
+  }
+  return paragraph.slice(list[a].start, list[b].end);
 }

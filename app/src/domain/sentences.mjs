@@ -21,7 +21,7 @@ export function splitSentences(p) {
   const re = /[.!?]+["')\]”’]*(?=\s+["'(“‘]?[A-Z0-9])/g;
   for (let m; (m = re.exec(p));) {
     if (m[0].startsWith('.') && !m[0].startsWith('..')) {
-      const before = p.slice(0, m.index).match(/\S+$/)?.[0] ?? '';
+      const before = p.slice(Math.max(0, m.index - 40), m.index).match(/\S+$/)?.[0] ?? '';
       if (isAbbrev(before)) continue;
     }
     cuts.push(m.index + m[0].length);

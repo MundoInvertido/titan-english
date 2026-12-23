@@ -5,7 +5,7 @@ import {createDeck} from './decks';
 import type {Translation} from './gemini';
 import {translateWithLlm} from './llm';
 import type {ProvidersDoc} from './providers';
-import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight} from '../domain/texts.mjs';
+import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight, contextAround} from '../domain/texts.mjs';
 import {lessonTextId} from '../domain/lesson-highlights.mjs';
 
 export interface TextDoc {
@@ -118,13 +118,14 @@ export async function addHighlightTo(
   if (!addsHighlight(existing.filter(h => h.textId === textId), {part, para, start: sel.start, end: sel.end})) {
     throw new Error('Esse trecho já está grifado.');
   }
+  const context = contextAround(paragraph, sel.start, sel.end);
   const id = doc(highlightsCol()).id;
   const now = Date.now();
   await acked(setDoc(highlightDoc(id), {
-    textId, part, para, start: sel.start, end: sel.end, text: sel.text, context: paragraph.slice(0, 600), quick,
+    textId, part, para, start: sel.start, end: sel.end, text: sel.text, context, quick,
     status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
   }));
-  void translateInto(id, sel.text, paragraph, providers);
+  void translateInto(id, sel.text, context, providers);
   return id;
 }
 

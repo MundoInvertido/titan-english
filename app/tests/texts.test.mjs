@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight, segmentsOf} from '../src/domain/texts.mjs';
+import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight, segmentsOf, contextAround} from '../src/domain/texts.mjs';
 
 const bytes = s => new TextEncoder().encode(s).length;
 
@@ -57,4 +57,23 @@ test('segmentsOf cobre o parágrafo inteiro com e sem grifos', () => {
   const segs = segmentsOf(para, [{id: 'h', start: 4, end: 13}, ]);
   assert.deepEqual(segs, [{text: 'Put '}, {text: 'on an act', highlightId: 'h'}, {text: ' now'}]);
   assert.equal(segs.map(s => s.text).join(''), para);
+});
+
+test('contextAround: parágrafo curto inteiro; no longo, as frases em volta do trecho', () => {
+  assert.equal(contextAround('Short one. He gave up.', 14, 21), 'Short one. He gave up.');
+  const long = 'Some filler words go here. '.repeat(40) + 'She had to carry on alone. ' + 'More filler follows it. '.repeat(40).trim();
+  const at = long.indexOf('carry on');
+  const c = contextAround(long, at, at + 8);
+  assert.ok(c.length <= 600 && c.length > 400);
+  assert.ok(c.includes('She had to carry on alone.'));
+  assert.match(c, /^(Some|She)/);
+  assert.match(c, /\.$/);
+});
+
+test('contextAround: frase maior que o limite é cortada em palavras, com o trecho dentro', () => {
+  const long = 'word '.repeat(300) + 'carry on ' + 'tail '.repeat(300).trim();
+  const at = long.indexOf('carry on');
+  const c = contextAround(long, at, at + 8);
+  assert.ok(c.length <= 600 && c.includes('carry on'));
+  assert.match(c, /^word .* tail$/);
 });

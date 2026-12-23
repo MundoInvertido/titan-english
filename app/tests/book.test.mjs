@@ -127,3 +127,20 @@ test('bookInfo resume o livro para a estante e o leitor', () => {
     author: 'Jane', cover: 'data:x', chapters: ['One', 'Two'], toc, sizes: [{chars: 8, paras: 2}, {chars: 1, paras: 1}]
   });
 });
+
+test('arquivo final só com imagem não rouba o último parágrafo', () => {
+  const r = buildBook([sec('a', ['1', 'The end.']), sec('back', [])], [{label: 'One', href: 'a', depth: 0}, {label: 'Back Cover', href: 'back', depth: 0}]);
+  assert.deepEqual(r.parts.map(p => [p.title, p.paragraphs]), [['One', ['1', 'The end.']]]);
+  assert.deepEqual(r.toc[1], {title: 'Back Cover', depth: 0, part: 0, para: 1});
+});
+
+test('âncora perdida não muda o nome do capítulo', () => {
+  const r = buildBook([sec('a', ['1', '2'])], [{label: 'Chapter 1', href: 'a', depth: 0}, {label: 'Section 1.9', href: 'a#lost', depth: 1}, {label: 'Extra', href: 'a#gone', depth: 0}]);
+  assert.deepEqual(r.parts.map(p => p.title), ['Chapter 1']);
+  assert.equal(r.toc.length, 3);
+});
+
+test('livro sem sumário ganha um com os capítulos encontrados', () => {
+  const r = buildBook([sec('a', ['1']), sec('b', ['2'])], []);
+  assert.deepEqual(r.toc, [{title: 'Seção 1', depth: 0, part: 0, para: 0}, {title: 'Seção 2', depth: 0, part: 1, para: 0}]);
+});

@@ -74,3 +74,10 @@ test('progressOf dá a frase atual, o total e a porcentagem', () => {
   assert.deepEqual(progressOf(counts, {part: 2, para: 0, sent: 0}), {index: 4, total: 4, percent: 100});
   assert.deepEqual(progressOf([], {part: 0, para: 0, sent: 0}), {index: 0, total: 0, percent: 0});
 });
+
+test('parágrafo enorme é dividido sem travar', () => {
+  const p = 'He left. '.repeat(20000).trim();
+  const t = performance.now();
+  assert.equal(splitSentences(p).length, 20000);
+  assert.ok(performance.now() - t < 1000);
+});

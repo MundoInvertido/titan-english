@@ -108,7 +108,8 @@ const bytes = s => new TextEncoder().encode(s).length;
 /**
  * Capítulos do livro em partes de até maxBytes, e o sumário apontando para parte e parágrafo.
  * Um capítulo começa onde o sumário aponta para o início de um arquivo, ou onde um item de primeiro nível aponta
- * para o meio dele. Os outros itens só servem para navegar.
+ * para o meio dele. Os outros itens só servem para navegar, como os que apontam para depois do último texto (contracapa).
+ * Com a âncora perdida, o item vale o início do arquivo, mas não troca o nome do capítulo que já começa ali.
  * @param {Section[]} sections
  * @param {{label: string, href: string, depth: number}[]} toc
  */
@@ -126,13 +127,16 @@ export function buildBook(sections, toc, maxBytes = 250000) {
     const cut = href.indexOf('#');
     const file = starts.get(cut < 0 ? href : href.slice(0, cut));
     if (!file) continue;
-    const inside = (cut < 0 ? 0 : file.anchors[href.slice(cut + 1)]) ?? 0;
-    entries.push({title: label, depth, at: Math.min(file.at + inside, all.length - 1), breaks: !inside || !depth});
+    const anchor = cut < 0 ? '' : href.slice(cut + 1);
+    const lost = !!anchor && file.anchors[anchor] === undefined;
+    const inside = file.anchors[anchor] ?? 0;
+    const at = file.at + inside;
+    entries.push({title: label, depth, at: Math.min(at, all.length - 1), lost, breaks: at < all.length && (!depth || (!inside && !lost))});
   }
 
   // Título de cada capítulo pelo bloco em que começa; o item mais interno do sumário dá o nome.
   const titles = new Map();
-  for (const e of entries) if (e.breaks) titles.set(e.at, e.title);
+  for (const e of entries) if (e.breaks && !(e.lost && titles.has(e.at))) titles.set(e.at, e.title);
   if (!titles.size) {
     let n = 0;
     for (const s of sections) {
@@ -142,6 +146,7 @@ export function buildBook(sections, toc, maxBytes = 250000) {
     }
   }
   if (!titles.has(0)) titles.set(0, 'Início');
+  if (!entries.length) for (const [at, title] of [...titles].sort((a, b) => a[0] - b[0])) entries.push({title, depth: 0, at, lost: false, breaks: true});
 
   const parts = [];
   const where = []; // bloco → {part, para}

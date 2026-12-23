@@ -631,7 +631,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {!mine.length && <p className="muted">Nada grifado ainda.</p>}
           <ul className="hl-list">
             {mine.sort((a, b) => a.part - b.part || a.para - b.para || a.start - b.start).map(h => (
-              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.close(); setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
+              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.close(); if (text.book) goTo(h.part, h.para); else setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
             ))}
           </ul>
         </div>

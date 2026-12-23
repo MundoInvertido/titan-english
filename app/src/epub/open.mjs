@@ -19,6 +19,10 @@ const extract = (bytes, filter) => new Promise((resolve, reject) => {
   unzip(bytes, {filter: f => !f.name.endsWith('/') && filter(f.name)}, (error, files) => (error ? reject(error) : resolve(files)));
 });
 
+/** No HTML, <title/> ou <script/> engoliriam o resto do arquivo: abre e fecha as tags autofechadas que não são vazias. */
+const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+const closeTags = text => text.replace(/<([a-z][\w:.-]*)([^<>]*)\/>/gi, (tag, name, attrs) => (VOID.test(name) ? tag : `<${name}${attrs}></${name}>`));
+
 function decode(data) {
   const utf16 = data[0] === 0xFF && data[1] === 0xFE ? 'utf-16le' : data[0] === 0xFE && data[1] === 0xFF ? 'utf-16be' : 'utf-8';
   return new TextDecoder(utf16).decode(data);
@@ -77,7 +81,7 @@ export async function openEpub(bytes) {
     if (!data) continue;
     const text = decode(data);
     let doc = new DOMParser().parseFromString(text, 'application/xhtml+xml');
-    if (doc.querySelector('parsererror') || !doc.querySelector('body')) doc = new DOMParser().parseFromString(text, 'text/html');
+    if (doc.querySelector('parsererror') || !doc.querySelector('body')) doc = new DOMParser().parseFromString(closeTags(text), 'text/html');
     const body = doc.querySelector('body');
     if (body) sections.push({href: section.id, ...extractBlocks(body)});
   }

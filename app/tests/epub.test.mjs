@@ -73,3 +73,12 @@ test('arquivo que não é EPUB, ZIP qualquer e livro sem texto', async () => {
   const empty = page('<img src="x.png"/>');
   await assert.rejects(openEpub(epub({'OEBPS/c1.xhtml': empty, 'OEBPS/c 2.xhtml': empty})), /não tem texto/);
 });
+
+test('capítulo malformado com tags autofechadas não some nem vaza formatação', async () => {
+  for (const head of ['<title/>', '<script src="x.js"/>']) {
+    const b = await openEpub(epub({'OEBPS/c1.xhtml': `<html xmlns="http://www.w3.org/1999/xhtml"><head>${head}</head><body><p><i/><a id="x"/>a&nbsp;b<br/>c</p></body></html>`}));
+    assert.deepEqual(b.parts.map(p => p.title), ['Chapter 1', 'Chapter 2']);
+    assert.deepEqual(b.parts[0].paragraphs, ['a b c']);
+    assert.deepEqual(b.parts[0].format, []);
+  }
+});

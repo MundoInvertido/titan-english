@@ -1,4 +1,5 @@
 // Preparar: grifos viram cards. Funções puras.
+import {contextAround} from './texts.mjs';
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -16,7 +17,9 @@ export function sentenceOf(context, text) {
   const needle = norm(text);
   const sentences = ctx.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
   const found = needle && sentences.find(s => norm(s).includes(needle));
-  return (found ?? ctx).trim().slice(0, 300);
+  const s = (found ?? ctx).trim();
+  const at = Math.max(0, s.toLowerCase().indexOf(String(text ?? '').trim().toLowerCase()));
+  return at + String(text ?? '').length <= 300 ? s.slice(0, 300) : contextAround(s, at, at + String(text).length, 300);
 }
 
 /** Envolve a primeira ocorrência da expressão em ** (negrito do card). */

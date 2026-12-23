@@ -112,3 +112,8 @@ test('card de livro guarda o livro e o capítulo', () => {
   assert.equal(make(''), 'Livro: Emma');
   assert.equal(make(undefined), 'Texto: Emma');
 });
+
+test('sentenceOf: frase muito longa mantém a expressão', () => {
+  const s = sentenceOf('Word ' + 'word '.repeat(90) + 'and carry on then.', 'carry on');
+  assert.ok(s.length <= 300 && s.includes('carry on'));
+});
