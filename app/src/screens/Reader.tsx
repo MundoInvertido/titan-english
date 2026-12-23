@@ -14,6 +14,7 @@ import {GenerateLesson} from './GenerateLesson';
 import {AnswerVideo, type AnswerQuestion} from './AnswerVideo';
 import {stopsFor, readStopMode, replayTick, dueStop, nextStop, stopKey, contextBefore} from '../domain/answer.mjs';
 import {RepeatVideo} from './RepeatVideo';
+import {useTextPractice} from './TextPractice';
 import {questionWithLlm} from '../data/llm';
 import {showFromTop, sideScroll} from '../shell/side-scroll';
 import type {LessonDoc} from '../data/lessons';
@@ -78,7 +79,7 @@ function readSelection(root: HTMLElement): {pending?: Pending; crossed?: boolean
   return norm ? {pending: {para: Number(a.dataset.para), start: norm.start, end: norm.end, text: norm.text}} : {};
 }
 
-export function Reader({text, highlights, providers, lessons = [], load = loadParts}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; lessons?: LessonDoc[]; load?: (textId: string) => Promise<string[][]>}) {
+export function Reader({text, highlights, providers, lessons = [], load = loadParts, ask}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; lessons?: LessonDoc[]; load?: (textId: string) => Promise<string[][]>; ask?: typeof questionWithLlm}) {
   const [generating, setGenerating] = useState(false);
   const made = lessons.filter(l => !l.deleted && l.generated?.origin?.textId === text.id).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const [parts, setParts] = useState<string[][] | null>(null);
@@ -122,6 +123,21 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const sentsRef = useRef(sents);
   sentsRef.current = sents;
 
+  /** Até onde a barra fixa dos textos cobre a tela. */
+  const covered = () => root.current?.querySelector('.text-practice')?.getBoundingClientRect().bottom ?? 0;
+
+  /** A primeira frase do primeiro parágrafo visível. */
+  function firstVisible(): Pos | null {
+    const top = Math.max(80, covered());
+    const first = [...(root.current?.querySelectorAll<HTMLElement>('[data-para]') ?? [])].find(p => p.getBoundingClientRect().bottom > top);
+    return firstPos(sents.map(pt => pt.map(p => p.length)), part, Number(first?.dataset.para ?? 0));
+  }
+
+  // Repetir e responder nos textos. O player é criado uma vez: lê a função mais recente por ref.
+  const practice = useTextPractice({text, sents, parts, providers, highlights, player, speaking, playing, firstVisible, ask});
+  const sentenceEnd = useRef(practice.onSentenceEnd);
+  sentenceEnd.current = practice.onSentenceEnd;
+
   // Um player por leitor; para ao sair.
   useEffect(() => {
     const pl = new ReaderPlayer({
@@ -129,7 +145,8 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
       text: pos => sentsRef.current[pos.part]?.[pos.para]?.[pos.sent]?.text ?? '',
       onSentence: pos => { setSpeaking(pos); if (pos) setPart(pos.part); },
       onState: setPlaying,
-      onNotice: setNotice
+      onNotice: setNotice,
+      onSentenceEnd: pos => !text.video && sentenceEnd.current(pos)
     });
     player.current = pl;
     return () => { pl.stop(); player.current = null; };
@@ -153,29 +170,44 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     if (!range) return;
     if (reg && HL) reg.set('speaking', new HL(range));
     const r = range.getBoundingClientRect();
-    if (r.top < 150 || r.bottom > innerHeight - 110) scrollBy({top: r.top - innerHeight / 3, behavior: 'smooth'});
+    if (r.top < Math.max(150, covered()) || r.bottom > innerHeight - 110) scrollBy({top: r.top - innerHeight / 3, behavior: 'smooth'});
   }, [speaking, part, sents]);
+
+  // Frase marcada para praticar em silêncio.
+  const {marked} = practice;
+  useEffect(() => {
+    const reg = (globalThis.CSS as unknown as {highlights?: Map<string, unknown>})?.highlights;
+    const HL = (globalThis as unknown as {Highlight?: new (r: Range) => unknown}).Highlight;
+    reg?.delete('practice');
+    if (!marked || marked.part !== part || playing !== 'stopped') return;
+    const el = root.current?.querySelector<HTMLElement>(`[data-para="${marked.para}"]`);
+    const s = sents[marked.part]?.[marked.para]?.[marked.sent];
+    const range = el && s ? rangeIn(el, s.start, s.end) : null;
+    if (range && reg && HL) reg.set('practice', new HL(range));
+    return () => { reg?.delete('practice'); };
+  }, [marked, part, sents, playing, mine]);
 
   function listen() {
     if (!player.current) return;
     setNotice('');
-    const first = [...(root.current?.querySelectorAll<HTMLElement>('[data-para]') ?? [])].find(p => p.getBoundingClientRect().bottom > 80);
-    const pos = firstPos(sents.map(pt => pt.map(p => p.length)), part, Number(first?.dataset.para ?? 0));
+    practice.close();
+    practice.rearm();
+    const pos = firstVisible();
     if (pos) player.current.play(pos);
   }
 
   const counts = useMemo(() => sents.map(pt => pt.map(p => p.length)), [sents]);
   const prog = speaking ? progressOf(counts, speaking) : null;
   const active = playing !== 'stopped';
-  const step = (move: typeof nextPos) => { if (speaking) { const to = move(counts, speaking); if (to) player.current?.play(to); } };
-  const changePart = (n: number) => { player.current?.stop(); setPart(n); scrollTo(0, 0); };
+  const step = (move: typeof nextPos) => { if (speaking) { const to = move(counts, speaking); if (to) { practice.close(); player.current?.play(to); } } };
+  const stopVoice = () => { practice.close(); player.current?.stop(); };
+  const changePart = (n: number) => { stopVoice(); practice.clearMark(); setPart(n); scrollTo(0, 0); };
   const many = (parts?.length ?? 0) > 1;
 
   // Com o player ativo, tocar numa frase continua a leitura dali (sem atrapalhar a seleção para grifar).
-  // Num vídeo, com a voz parada, tocar numa frase leva o vídeo até ela.
+  // Num vídeo, com a voz parada, tocar numa frase leva o vídeo até ela; num texto, marca a frase para praticar.
   function jump(e: React.MouseEvent) {
     const video = Boolean(text.video) && playing === 'stopped';
-    if (!video && (playing === 'stopped' || !player.current)) return;
     if (getSelection()?.isCollapsed === false) return;
     if ((e.target as HTMLElement).closest('mark')) return;
     const hit = offsetAt(e.clientX, e.clientY);
@@ -183,7 +215,12 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     const para = Number(hit.para.dataset.para);
     const sent = sentenceAt(sents[part]?.[para] ?? [], hit.offset);
     if (sent < 0) return;
-    if (!video) { player.current?.play({part, para, sent}); return; }
+    if (!video) {
+      practice.close();
+      if (playing === 'stopped') practice.toggleMark({part, para, sent});
+      else player.current?.play({part, para, sent});
+      return;
+    }
     // Espera o duplo clique: se o toque virou seleção (para grifar), o vídeo não se mexe.
     if (e.detail > 1) { clearTimeout(jumpTimer.current); return; }
     clearTimeout(jumpTimer.current);
@@ -418,9 +455,9 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
             <button className="icon" aria-label="Frase anterior" title="Frase anterior" onClick={() => step(prevPos)}><SkipBack size={18} /></button>
             {playing === 'playing'
               ? <button className="icon listen-play" aria-label="Pausar" title="Pausar" onClick={() => player.current?.pause()}><Pause size={20} /></button>
-              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={() => player.current?.resume()}><Play size={20} /></button>}
+              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={() => { practice.close(); player.current?.resume(); }}><Play size={20} /></button>}
             <button className="icon" aria-label="Próxima frase" title="Próxima frase" onClick={() => step(nextPos)}><SkipForward size={18} /></button>
-            <button className="icon" aria-label="Parar" title="Parar" onClick={() => player.current?.stop()}><X size={18} /></button>
+            <button className="icon" aria-label="Parar" title="Parar" onClick={stopVoice}><X size={18} /></button>
             <span className="listen-progress" style={{width: `${prog?.percent ?? 0}%`}} />
           </div>
         )}
@@ -444,7 +481,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {many && <button className="icon" aria-label="Próxima parte" title="Próxima parte" disabled={part >= parts!.length - 1} onClick={() => changePart(part + 1)}><ChevronRight size={18} /></button>}
           <button className={'icon listen-speaker' + (active ? ' on' : '')} disabled={!parts} aria-pressed={active}
             aria-label={active ? 'Parar de ouvir' : 'Ouvir o texto'} title={active ? 'Parar de ouvir' : 'Ouvir o texto'}
-            onClick={() => active ? player.current?.stop() : listen()}><Volume2 size={18} /></button>
+            onClick={() => active ? stopVoice() : listen()}><Volume2 size={18} /></button>
           <button className={'icon' + (settingsOpen ? ' on' : '')} aria-label="Ajustes da leitura" title="Ajustes da leitura" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}><Settings2 size={18} /></button>
         </div>
       </div>
@@ -477,6 +514,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
             </div>
           </div>
         )}
+        {!text.video && practice.bar}
         {parts && paragraphs.length > 0 && (
           <p className="row reader-lesson" onClick={e => e.stopPropagation()}>
             {!generating && <button className="btn quiet" onClick={() => setGenerating(true)}><Sparkles size={16} aria-hidden="true" />Gerar lição</button>}
@@ -532,7 +570,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {!mine.length && <p className="muted">Nada grifado ainda.</p>}
           <ul className="hl-list">
             {mine.sort((a, b) => a.part - b.part || a.para - b.para || a.start - b.start).map(h => (
-              <li key={h.id}><button className="link" onClick={() => { setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
+              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.clearMark(); setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
             ))}
           </ul>
         </div>
@@ -563,6 +601,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
       )}
       {repeating && <RepeatVideo sentence={repeating.text} providers={providers} onReplay={replayRepeat} onContinue={continueRepeat} onClose={continueVideo} onHighlight={highlightRepeat} />}
       {asking && <AnswerVideo text={text} question={asking.q} error={asking.error} providers={providers} onReplay={replayQuestion} onContinue={continueVideo} />}
+      {!text.video && practice.panel}
       {hearing && <HearVideos query={hearing} onClose={() => setHearing(null)} />}
     </div>
   );
