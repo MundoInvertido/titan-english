@@ -5,6 +5,7 @@ dist/
 # Dados pessoais e material de estudo: nunca vão para o repositório.
 titan-import.json
 *.mp3
+*.epub
 # Teste/estudo descartável da etapa 1 (contém configuração própria).
 spike/
 # Regras com o e-mail do dono; o modelo app/firestore.rules.template é o que fica no repositório.
