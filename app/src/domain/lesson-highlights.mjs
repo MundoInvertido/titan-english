@@ -20,3 +20,12 @@ export function lessonGroups(highlights, deckId) {
     items: items.sort((a, b) => a.createdAt - b.createdAt)
   }));
 }
+
+/** Grifo pronto com as frases da lição, para o Preparar: a frase da pessoa na frente, se houver. */
+export function entryHighlight(entry) {
+  const examples = entry.senses.flatMap(s => s.examples);
+  const mine = Object.values(entry.moments)[0];
+  const rest = (mine ? examples : examples.slice(1)).map(({en, pt}) => ({en, pt}));
+  if (mine) return {text: mine.target, context: mine.sentence, translation: '', examples: rest};
+  return {text: examples.find(e => e.target)?.target ?? entry.phrase, context: examples[0].en, translation: examples[0].pt, examples: rest};
+}

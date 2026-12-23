@@ -20,6 +20,7 @@ import {Music} from './screens/Music';
 import {MusicPage} from './screens/MusicPage';
 import {Lessons} from './screens/Lessons';
 import {LessonPage} from './screens/LessonPage';
+import {EntryPage} from './screens/EntryPage';
 import {watchLessons, type LessonDoc} from './data/lessons';
 import {watchLessonStats, EMPTY_LESSON_STATS, type LessonStats} from './data/lesson-stats';
 import {normalizeSrsOptions, studyDay} from './domain/scheduler.mjs';
@@ -44,7 +45,7 @@ function Workspace({user}: {user: User}) {
   const [texts, setTexts] = useState<TextDoc[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
-  const [lessons, setLessons] = useState<LessonDoc[]>([]);
+  const [lessons, setLessons] = useState<LessonDoc[] | null>(null);
   const [lessonStats, setLessonStats] = useState<LessonStats>(EMPTY_LESSON_STATS);
   const migrated = useRef('');
   const live = useRef({cards, providers, settings, ready: false});
@@ -90,16 +91,21 @@ function Workspace({user}: {user: User}) {
       {(route === 'estudar' || route === 'videos') && param && (() => {
         const text = texts.find(t => t.id === param);
         const back = route === 'videos' ? <a href="#/videos">Voltar aos vídeos</a> : <a href="#/estudar">Voltar aos textos</a>;
-        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
+        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons ?? []} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
       })()}
       {route === 'musicas' && !param && <Music texts={texts} highlights={highlights} />}
       {route === 'musicas' && param && (() => {
         const text = texts.find(t => t.id === param && t.music);
         const tab = /\/estudar$/.test(location.hash) ? 'study' : /\/ajustar$/.test(location.hash) ? 'sync' : 'play';
-        return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} lessons={lessons} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
+        return text ? <MusicPage key={text.id} text={text} tab={tab} highlights={highlights} providers={providers} lessons={lessons ?? []} /> : <section className="card page-card"><p className="muted">Música não encontrada. <a href="#/musicas">Voltar às músicas</a></p></section>;
       })()}
-      {route === 'licoes' && !param && <Lessons states={lessons} game={game} />}
-      {route === 'licoes' && param && <LessonPage key={param} id={param} states={lessons} highlights={highlights} providers={providers} game={game} />}
+      {route === 'licoes' && !param && <Lessons states={lessons ?? []} game={game} />}
+      {route === 'licoes' && param && (() => {
+        const doc = lessons?.find(l => l.id === param && !l.deleted);
+        if (doc?.entry) return <EntryPage key={param} doc={doc} entry={doc.entry} lessons={lessons!} texts={texts} highlights={highlights} providers={providers} game={game} />;
+        if (doc?.generated) return <LessonPage key={param} id={param} states={lessons!} highlights={highlights} providers={providers} game={game} />;
+        return <section className="card page-card"><p className="muted">{lessons ? <>Esta lição não existe mais. <a href="#/licoes">Voltar às lições</a></> : 'Carregando a lição…'}</p></section>;
+      })()}
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
       {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} reviews={reviews} settings={settings} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}

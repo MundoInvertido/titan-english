@@ -3,10 +3,11 @@ import {collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc,
 import {db, currentUid} from '../firebase';
 import {createDeck} from './decks';
 import type {Translation} from './gemini';
+import type {Entry} from './lessons';
 import {translateWithLlm} from './llm';
 import type {ProvidersDoc} from './providers';
 import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight} from '../domain/texts.mjs';
-import {lessonTextId} from '../domain/lesson-highlights.mjs';
+import {entryHighlight, lessonTextId} from '../domain/lesson-highlights.mjs';
 
 export interface TextDoc {
   id: string; title: string; deckId: string; partCount: number;
@@ -136,6 +137,18 @@ export async function addLessonHighlight(
   }));
   void translateInto(id, sel.text, sentence, providers);
   return id;
+}
+
+/** Id do grifo que "Criar cards" faz: um por lição, para tocar de novo não duplicar. */
+export const entryHighlightId = (lessonId: string) => `lesson-${lessonId}`;
+
+/** "Criar cards" da lição de expressão: leva as frases prontas ao Preparar, sem pedir tradução. */
+export async function sendEntryToPrepare(lessonId: string, entry: Entry): Promise<void> {
+  const now = Date.now();
+  await acked(setDoc(highlightDoc(entryHighlightId(lessonId)), {
+    textId: lessonTextId(lessonId), lessonTitle: entry.phrase, part: 0, para: 0, start: 0, end: 0, quick: '',
+    ...entryHighlight(entry), status: 'done', createdAt: now, updatedAt: now, deleted: false
+  }));
 }
 
 async function translateInto(id: string, expression: string, context: string, providers: ProvidersDoc): Promise<void> {

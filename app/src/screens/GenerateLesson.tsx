@@ -14,7 +14,7 @@ const KIND: Record<string, string> = {phrasal: 'Phrasal verb', expression: 'Expr
 const PARALLEL = 2;
 
 interface Found { id: string; phrase: string; kind: 'phrasal' | 'expression'; points: Point[] }
-type State = {step: 'busy' | 'done'} | {step: 'error'; message: string};
+type State = {step: 'busy'} | {step: 'done'} | {step: 'error'; message: string};
 
 /** Painel "Gerar lição": a IA aponta expressões da parte aberta; cada uma que a pessoa escolher vira uma lição. */
 export function GenerateLesson({text, part, paragraphs, times, providers, lessons, onClose}: {
