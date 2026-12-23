@@ -48,7 +48,7 @@ export const questionStops = (parts, times) => sentenceStops(parts, times, isQue
 
 /** No modo "Em cada frase", frases mais curtas que isto não param o vídeo ("Yes.", "Amen."). */
 export const MIN_REPEAT_WORDS = 4;
-const wordCount = s => (s.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) || []).length;
+export const wordCount = s => (s.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) || []).length;
 
 /** Paradas do modo escolhido: só perguntas, ou toda frase com MIN_REPEAT_WORDS+ palavras. */
 export function stopsFor(parts, times, mode) {
