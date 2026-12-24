@@ -5,7 +5,7 @@ import '@fontsource/instrument-sans/latin-400.css';
 import '@fontsource/instrument-sans/latin-400-italic.css';
 import '@fontsource/instrument-sans/latin-700.css';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react';
-import {ALargeSmall, ArrowLeft, ChevronLeft, ChevronRight, Copy, Highlighter, List, MessageCircleQuestion, Mic, Pause, Play, Search, Settings2, SkipBack, SkipForward, Sparkles, Video, Volume2, X} from 'lucide-react';
+import {ALargeSmall, ArrowLeft, ChevronLeft, ChevronRight, Copy, Highlighter, List, MessageCircleQuestion, Mic, TextSelect, Pause, Play, Search, Settings2, SkipBack, SkipForward, Sparkles, Video, Volume2, X} from 'lucide-react';
 import {addHighlightTo, removeHighlight, saveReadPos, type Highlight, type ParaFormat, type ReadPos, type TextDoc} from '../data/texts';
 import {loadBookParts} from '../data/books';
 import type {ProvidersDoc} from '../data/providers';
@@ -23,7 +23,7 @@ import {GenerateLesson} from './GenerateLesson';
 import {HearVideos} from './HearVideos';
 import {HighlightDetails} from './HighlightDetails';
 import {QuickSense, useSense} from './QuickSense';
-import {rangeIn, readSelection, type Pending} from './reader-dom';
+import {offsetAt, rangeIn, readSelection, type Pending} from './reader-dom';
 import {useTextPractice} from './TextPractice';
 
 export type Prefs = ReturnType<typeof readPrefs>;
@@ -301,7 +301,45 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
 
   // O exercício abre no lugar do painel que o chamou.
   const practicing = Boolean(practice.panel);
-  useEffect(() => { if (practicing) { setSheet(null); setOpenId(null); } }, [practicing]);
+  const fromSheet = useRef(false);
+  useEffect(() => {
+    if (practicing) { fromSheet.current = sheet === 'practice'; setSheet(null); setOpenId(null); }
+    // Fechou o exercício sem seguir a leitura: volta a escolher a frase.
+    else if (fromSheet.current) { fromSheet.current = false; if (playing === 'stopped') setSheet('practice'); }
+  }, [practicing]); // eslint-disable-line
+
+  // Praticar: a frase escolhida com um toque (ou pelas setas do painel).
+  const [chosen, setChosen] = useState<Pos | null>(null);
+  const choosing = sheet === 'practice';
+  const startOf = (p: Pos) => sents[p.part]?.[p.para]?.[p.sent]?.start ?? 0;
+  const chosenText = chosen ? sents[chosen.part]?.[chosen.para]?.[chosen.sent]?.text ?? '' : '';
+  function inView(p: Pos) {
+    if (p.part !== part || !view.current) return false;
+    const rect = pointRect(p.para, startOf(p));
+    if (paged) return pageAt(rect) === page;
+    const v = view.current.getBoundingClientRect();
+    return !!rect && rect.top >= v.top - 2 && rect.bottom <= v.bottom;
+  }
+  function choose(to: Pos | null) {
+    if (!to) return;
+    if (playing === 'playing') player.current?.pause();
+    setChosen(to);
+  }
+  function chooseStep(move: typeof nextPos) {
+    const to = chosen && move(counts, chosen) as Pos | null;
+    if (!to) return;
+    choose(to);
+    if (!inView(to)) open(to.part, {para: to.para, offset: startOf(to)});
+  }
+  // Ao abrir o painel ou mudar de página, vale a primeira frase à vista.
+  useEffect(() => { if (choosing && !(chosen && inView(chosen))) setChosen(firstSentence()); }, [choosing, here]); // eslint-disable-line
+  useEffect(() => { if (choosing && speaking && playing === 'playing') setChosen(speaking); }, [choosing, speaking, playing]);
+  useEffect(() => {
+    const s = (choosing || practicing) && chosen?.part === part ? sents[part]?.[chosen.para]?.[chosen.sent] : null;
+    const el = s ? paraEl(chosen!.para) : null;
+    paint('chosen', el && s ? rangeIn(el, s.start, s.end) : null);
+    return () => paint('chosen', null);
+  }, [choosing, practicing, chosen, part, sents, mine]);
 
   const active = playing !== 'stopped';
   const prog = speaking ? progressOf(counts, speaking) : null;
@@ -374,6 +412,12 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
       setPending(null); setOpenId(id);
     } catch (e) { setMessage((e as Error).message); }
   }
+  /** Estende a seleção à frase toda, sem precisar arrastar. */
+  function wholeSentence() {
+    const at = pendingSentence(), el = at && paraEl(at.para), s = at && sents[part][at.para][at.sent];
+    const range = el && s ? rangeIn(el, s.start, s.end) : null;
+    if (range) { getSelection()?.removeAllRanges(); getSelection()?.addRange(range); }
+  }
   const pendingSentence = (): Pos | null => {
     const sent = pending ? sentenceAt(sents[part]?.[pending.para] ?? [], pending.start) : -1;
     return sent < 0 ? null : {part, para: pending!.para, sent};
@@ -387,11 +431,11 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
   // ---- Toque, gesto, roda e teclado
   const covered = Boolean(hearing) || practicing;
   const floating = Boolean(pending || crossed || opened || sheet);
-  const press = useRef({x: 0, y: 0, busy: false, swiped: false});
+  const press = useRef({x: 0, y: 0, busy: false, selecting: false, swiped: false});
   const clickTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(clickTimer.current), []);
   function onPointerDown(e: React.PointerEvent) {
-    press.current = {x: e.clientX, y: e.clientY, busy: floating, swiped: false};
+    press.current = {x: e.clientX, y: e.clientY, busy: floating, selecting: Boolean(pending || crossed || opened), swiped: false};
     setPressing(true);
   }
   function onPointerUp(e: React.PointerEvent) {
@@ -405,9 +449,16 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
     clearTimeout(clickTimer.current);
     if (press.current.swiped || e.detail > 1 || getSelection()?.isCollapsed === false) return;
     const target = e.target as HTMLElement;
+    if (choosing && !press.current.selecting && target.closest('[data-para]')) {
+      const hit = offsetAt(e.clientX, e.clientY);
+      const para = Number(hit?.para.dataset.para);
+      const sent = hit ? sentenceAt(sents[part]?.[para] ?? [], hit.offset) : -1;
+      if (sent >= 0) choose({part, para, sent});
+      return;
+    }
     const hl = target.closest<HTMLElement>('[data-hl]')?.dataset.hl;
     if (hl) { setSheet(null); setOpenId(hl); return; }
-    if (press.current.busy) { quiet(); setSheet(null); return; }
+    if (press.current.busy) { quiet(); if (!(choosing && press.current.selecting)) setSheet(null); return; }
     const {left, width} = stage.current!.getBoundingClientRect();
     const zone = tapZone(e.clientX - left, width);
     const act = () => {
@@ -436,7 +487,7 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
       return;
     }
     const target = e.target as HTMLElement;
-    if (drawer || sheet || target.closest('input, textarea, select') || (e.key === ' ' && target.closest('button, a'))) return;
+    if (drawer || (sheet && !choosing) || target.closest('input, textarea, select') || (e.key === ' ' && target.closest('button, a'))) return;
     if (e.shiftKey && e.key !== ' ') return; // Shift + setas ajusta a seleção.
     const dir = ['ArrowRight', 'PageDown'].includes(e.key) || (e.key === ' ' && !e.shiftKey) ? 1 : ['ArrowLeft', 'PageUp'].includes(e.key) || e.key === ' ' ? -1 : 0;
     if (!dir) {
@@ -559,8 +610,24 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
       )}
       {sheet === 'practice' && (
         <div className="bk-sheet low" role="dialog" aria-label="Praticar">
-          <h2>Praticar</h2>
-          {practice.bar}
+          <div className="bk-practice-head"><h2>Toque na frase que quer praticar</h2><button className="icon" aria-label="Fechar" title="Fechar" onClick={() => setSheet(null)}><X size={18} /></button></div>
+          <div className="bk-chosen">
+            <button className="icon" aria-label="Escolher a frase anterior" title="Frase anterior" onClick={() => chooseStep(prevPos)}><ChevronLeft size={20} /></button>
+            <p lang="en" aria-live="polite">{chosenText}</p>
+            <button className="icon" aria-label="Escolher a próxima frase" title="Próxima frase" onClick={() => chooseStep(nextPos)}><ChevronRight size={20} /></button>
+          </div>
+          <div className="bk-practice-go">
+            <button className="btn primary" disabled={!chosen} onClick={() => chosen && practice.openHere('repeat', chosen)}><Mic size={16} aria-hidden="true" />Repetir</button>
+            <button className="btn primary" disabled={!chosen} title="A IA faz uma pergunta sobre o parágrafo desta frase" onClick={() => chosen && practice.openHere('ask', chosen)}><MessageCircleQuestion size={16} aria-hidden="true" />Responder</button>
+          </div>
+          <label className="bk-setting">
+            <span className="muted">Pausar ao ouvir</span>
+            <select className="lib-select" value={practice.mode} onChange={e => practice.setMode(e.target.value as typeof practice.mode)}>
+              <option value="off">Desligado</option>
+              <option value="every">Em cada frase</option>
+              <option value="paragraphs">Perguntas por parágrafo</option>
+            </select>
+          </label>
         </div>
       )}
       {sheet === 'lesson' && (
@@ -590,6 +657,7 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
               {quick && <QuickSense quick={quick} quote={false} />}
               <div className="bk-actions">
                 <button className="btn primary" onClick={() => void mark()}><Highlighter size={16} aria-hidden="true" />Grifar</button>
+                {pending.text.length < (sents[part]?.[pending.para]?.[pendingSentence()?.sent ?? 0]?.text.length ?? 0) - 1 && <button className="btn quiet" onClick={wholeSentence}><TextSelect size={16} aria-hidden="true" />Frase inteira</button>}
                 <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) listen(at); }}><Volume2 size={16} aria-hidden="true" />Ouvir daqui</button>
                 <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) practice.openHere('repeat', at); }}><Mic size={16} aria-hidden="true" />Repetir</button>
                 <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) practice.openHere('ask', at); }}><MessageCircleQuestion size={16} aria-hidden="true" />Responder</button>

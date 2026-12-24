@@ -121,7 +121,7 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
         <MessageCircleQuestion size={16} aria-hidden="true" /><span>Responder aqui</span>
       </button>
     </div>
-    <p className="muted hint">{text.book ? 'Vale a frase que está sendo lida ou a primeira da página. Para outra, selecione um trecho dela e escolha Repetir ou Responder. Com Parar ligado, o Ouvir faz as pausas sozinho.' : 'Toque numa frase para escolher qual praticar.'}</p>
+    <p className="muted hint">Toque numa frase para escolher qual praticar.</p>
     </>
   );
 
@@ -140,6 +140,8 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
 
   return {
     bar, panel: view, marked, onSentenceEnd, close, openHere,
+    /** Quando a voz para sozinha (o seletor Parar). */
+    mode, setMode: change,
     /** Painel aberto em silêncio: a voz só tocou o trecho avulso, não há leitura para retomar. */
     silent: Boolean(panel && !panel.resume),
     /** Continuar do player: com painel aberto, é o Continuar do painel; senão, reler a frase abriria a mesma parada. */

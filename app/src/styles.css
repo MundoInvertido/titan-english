@@ -792,6 +792,7 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .bk-li { display: list-item; list-style: disc; margin: 0 0 .4em 1.4em; text-indent: 0; }
 .bk mark.hl { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 ::highlight(found) { background-color: var(--mark); }
+::highlight(chosen) { background-color: color-mix(in srgb, var(--accent) 24%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
 .bk-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
 .bk-chapters { justify-content: center; padding: 32px 16px 48px; }
 
@@ -833,12 +834,12 @@ mark.hl.on { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .bk-sheet.low { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
 .bk-sheet.wide { width: 440px; }
 .bk-sheet > * { min-width: 0; margin: 0; }
-/* Aqui há espaço: os nomes dos botões aparecem em qualquer largura. */
-.bk-sheet .text-practice { position: static; display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
-.bk-sheet .text-practice .btn { grid-row: 1; justify-self: stretch; justify-content: center; padding: 12px 8px; background: var(--soft); color: var(--accent); box-shadow: none; font-weight: 600; }
-.bk-sheet .text-practice .btn span { display: inline; }
-.bk-sheet .text-practice .video-stop { grid-column: 1 / -1; }
-.bk-sheet .text-practice .lib-select { flex: 1; width: auto; min-width: 0; }
+.bk-practice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bk-practice-head h2 { margin: 0; font-size: 1rem; }
+.bk-chosen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 6px 4px; border-radius: var(--control-radius); background: var(--surface-raised); }
+.bk-chosen p { margin: 0; min-height: 3em; max-height: 6em; overflow-y: auto; display: grid; align-content: safe center; text-align: center; line-height: 1.5; }
+.bk-practice-go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bk-sheet .bk-practice-go .btn { justify-self: stretch; justify-content: center; }
 .bk-sheet .btn { justify-self: start; }
 .bk-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .9rem; }
 .bk-setting .listen-rates button { padding: 6px 10px; }
