@@ -3,11 +3,11 @@ import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {answerCard, prefetchAudio, saveCardText, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
 import {moveCard, type Deck} from '../data/decks';
-import {reviewPreviews, intervalLabel} from '../domain/scheduler.mjs';
+import {reviewPreviews, intervalLabel, studyDay} from '../domain/scheduler.mjs';
 import type {ProvidersDoc} from '../data/providers';
 import {Speak} from './Speak';
 import {Lightbulb, RefreshCw, SlidersHorizontal, Sparkles, Video} from 'lucide-react';
-import {markAnswered, sessionNext, trainAnswer} from '../domain/custom-study.mjs';
+import {markAnswered, scopeCards, sessionNext, trainAnswer} from '../domain/custom-study.mjs';
 import {clearSession, loadSession, saveSession, useCustomSession, type CustomSession} from '../data/custom-study';
 import {CustomStudyDialog} from './CustomStudy';
 import {VideoPlayer} from './VideoPlayer';
@@ -15,6 +15,9 @@ import {explainCardWithLlm, tipsWithLlm} from '../data/llm';
 import {explainLabel, explainTarget} from '../domain/explain.mjs';
 import {cardAudio} from '../data/card-audio';
 import {CardPlayer} from './CardPlayer';
+import {StudyProgress} from './StudyProgress';
+import {dayProgress, durationLabel, sessionProgress} from '../domain/study-progress.mjs';
+import {studyTime, type TimeBucket} from '../data/study-time';
 
 interface Preview {key: AnswerKey; label: string; intervalMs: number}
 
@@ -113,6 +116,9 @@ function sessionUpcoming(s: CustomSession, cards: Card[]): Card[] {
   return s.cardIds.filter(id => !done.has(id)).map(id => live.get(id)).filter((c): c is Card => !!c);
 }
 
+const studiedLabel = (count: number, ms: number) =>
+  `${count === 1 ? '1 card estudado' : `${count} cards estudados`}${ms >= 1000 ? ` em ${durationLabel(ms)}` : ''}`;
+
 interface SessionStep {card: Card | null; remaining: number; waitUntil: number | null}
 
 export function Review({cards, reviews, settings, decks, deckId, providers, custom = false}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null; providers: ProvidersDoc; custom?: boolean}) {
@@ -124,7 +130,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
   const [revealed, setRevealed] = useState(false);
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState(false);
-  const [finished, setFinished] = useState<number | null>(null);
+  const [finished, setFinished] = useState<{count: number; ms: number} | null>(null);
   const busy = useRef(false);
   const options = useMemo(() => ({newLimit: settings.newLimit, reviewLimit: settings.reviewLimit}), [settings.newLimit, settings.reviewLimit]);
 
@@ -132,9 +138,18 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
   const queue: Card[] = useMemo(() => (custom ? [] : deckQueue(cards, deckId, decks, reviews, options, now)), [custom, cards, deckId, decks, reviews, options, now]);
   const step: SessionStep | null = useMemo(() => (custom && session ? sessionNext(session, cards, now) as SessionStep : null), [custom, session, cards, now]);
   const card = custom ? step?.card ?? undefined : queue.find(c => c.id === shownId) ?? queue[0];
+  const today = studyDay(now);
+  const scopeIds: string[] = useMemo(() => (custom ? session?.cardIds ?? [] : (scopeCards(cards, decks, deckId) as Card[]).map(c => c.id)), [custom, session, cards, decks, deckId]);
+  const progress = useMemo(() => (custom
+    ? session ? sessionProgress(session, cards, step?.remaining ?? 0) : {done: 0, left: 0}
+    : dayProgress(scopeIds, reviews, queue, today)), [custom, session, cards, step, scopeIds, reviews, queue, today]);
+  const bucket: TimeBucket = custom ? {slot: 'custom', key: session?.id ?? ''} : {slot: 'day', key: today};
   // Sessão terminada: guarda quantos foram estudados e apaga. Espera os cards carregarem para não apagar cedo.
   useEffect(() => {
-    if (custom && session && cards.length && step?.remaining === 0) { setFinished(session.answered.length); clearSession(); }
+    if (custom && session && cards.length && step?.remaining === 0) {
+      setFinished({count: session.answered.length, ms: studyTime({slot: 'custom', key: session.id}, session.cardIds)});
+      clearSession();
+    }
   }, [custom, session, cards.length, step?.remaining]);
   // Guarda no aparelho os áudios dos próximos 30 cards com áudio, para revisar sem internet.
   const upcomingCards = custom && session ? sessionUpcoming(session, cards) : queue;
@@ -192,7 +207,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
     if (finished !== null || !session) return (
       <>
         <p className="muted">{back}</p>
-        <h2>{finished !== null ? `Sessão concluída: ${finished === 1 ? '1 card estudado' : `${finished} cards estudados`}` : 'Nenhum estudo personalizado em andamento.'}</h2>
+        <h2>{finished !== null ? `Sessão concluída: ${studiedLabel(finished.count, finished.ms)}` : 'Nenhum estudo personalizado em andamento.'}</h2>
       </>
     );
     const minutes = step?.waitUntil ? Math.max(1, Math.ceil((step.waitUntil - now) / 60000)) : 0;
@@ -200,6 +215,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
       <>
         <p className="muted">{back} · {deckTitle}</p>
         <h2>{step && step.remaining > 0 ? `Volta em ${minutes} min` : 'Carregando…'}</h2>
+        {progress.done + progress.left > 0 && <p>{studiedLabel(progress.done, studyTime(bucket, scopeIds))} · {progress.left} {progress.left === 1 ? 'falta' : 'faltam'}</p>}
         <p className="muted">Os cards que você acabou de aprender voltam quando vencer o passo de aprendizado.</p>
         <button className="btn quiet" onClick={endSession}>Encerrar</button>
       </>
@@ -212,6 +228,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
       <>
         <p className="muted"><a className="quiet-link" href="#/revisar">← Baralhos</a>{deckTitle ? ` · ${deckTitle}` : ''}</p>
         <h2>Nada para revisar agora</h2>
+        {progress.done > 0 && <p>Hoje: {studiedLabel(progress.done, studyTime(bucket, scopeIds))}.</p>}
         <p className="muted">{upcoming ? `A próxima revisão é ${new Date(upcoming).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}.` : 'Importe seus cards em Ajustes ou grife algo na etapa Estudar.'}</p>
         {cards.length > 0 && <button className="btn primary" onClick={() => setDialog(true)}><SlidersHorizontal size={16} aria-hidden="true" />Estudo personalizado</button>}
         {dialog && <CustomStudyDialog scope={{deckId, title: deckTitle ?? 'Baralho'}} cards={cards} decks={decks} reviews={reviews} settings={settings} onClose={() => setDialog(false)} />}
@@ -221,8 +238,8 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
 
   return (
     <>
-      <div className="row" style={{justifyContent: 'space-between', marginBottom: 24}}>
-        <span className="muted">{back}{deckTitle ? ` · ${deckTitle}` : ''} · {custom ? `${step?.remaining ?? 0} restantes` : `${queue.length} para hoje`}
+      <div className="row" style={{justifyContent: 'space-between', marginBottom: 12}}>
+        <span className="muted">{back}{deckTitle ? ` · ${deckTitle}` : ''}
           {training && <span className="cs-tag">Só treinar</span>}</span>
         <span className="row" style={{gap: 12}}>
           <label className="row muted" style={{gap: 6}}>
@@ -231,6 +248,8 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
           {custom && <button className="btn quiet" onClick={endSession}>Encerrar</button>}
         </span>
       </div>
+
+      <StudyProgress done={progress.done} left={progress.left} bucket={bucket} cardId={card.id} scopeIds={scopeIds} />
 
       {settings.onlyListen && !revealed
         ? <p className="muted">Ouça e tente entender a frase.</p>
