@@ -25,6 +25,7 @@ import {LessonPage} from './screens/LessonPage';
 import {EntryPage} from './screens/EntryPage';
 import {watchLessons, type LessonDoc} from './data/lessons';
 import {watchLessonStats, EMPTY_LESSON_STATS, type LessonStats} from './data/lesson-stats';
+import {watchCardStats, type CardStats} from './data/card-stats';
 import {normalizeSrsOptions, studyDay} from './domain/scheduler.mjs';
 import {activeDays} from './domain/lesson-game.mjs';
 import {Review} from './screens/Review';
@@ -49,6 +50,7 @@ function Workspace({user}: {user: User}) {
   const [providers, setProviders] = useState<ProvidersDoc>(DEFAULT_PROVIDERS);
   const [lessons, setLessons] = useState<LessonDoc[] | null>(null);
   const [lessonStats, setLessonStats] = useState<LessonStats>(EMPTY_LESSON_STATS);
+  const [cardStats, setCardStats] = useState<CardStats | null>(null);
   const migrated = useRef('');
   const live = useRef({cards, providers, settings, ready: false});
   // A fila só começa depois que os Ajustes e os provedores chegam do banco: antes disso o uso do dia está vazio.
@@ -56,7 +58,7 @@ function Workspace({user}: {user: User}) {
   useEffect(() => startAudioQueue(() => live.current), []);
 
   useEffect(() => {
-    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings), watchLessons(setLessons), watchLessonStats(setLessonStats)];
+    const stops = [watchCards(setCards), watchDecks(setDecks), watchTexts(setTexts), watchHighlights(setHighlights), watchProviders(setProviders), watchRecentReviews(14, setReviews), watchSettings(setSettings), watchLessons(setLessons), watchLessonStats(setLessonStats), watchCardStats(setCardStats)];
     return () => stops.forEach(stop => stop());
   }, []);
 
@@ -117,7 +119,7 @@ function Workspace({user}: {user: User}) {
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
       {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} reviews={reviews} settings={settings} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' || param === 'personalizado' ? null : param} providers={providers} custom={param === 'personalizado'} /></section>}
+      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' || param === 'personalizado' ? null : param} providers={providers} custom={param === 'personalizado'} stats={cardStats} studyDays={game.studyDays} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
       {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /><Voice key={providers.voice ? 'voz' : 'sem-voz'} providers={providers} settings={settings} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}
