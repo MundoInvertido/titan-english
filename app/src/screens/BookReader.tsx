@@ -5,7 +5,7 @@ import '@fontsource/instrument-sans/latin-400.css';
 import '@fontsource/instrument-sans/latin-400-italic.css';
 import '@fontsource/instrument-sans/latin-700.css';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react';
-import {ALargeSmall, ArrowLeft, ChevronLeft, ChevronRight, Copy, Highlighter, List, Mic, Pause, Play, Search, Settings2, SkipBack, SkipForward, Sparkles, Video, Volume2, X} from 'lucide-react';
+import {ALargeSmall, ArrowLeft, ChevronLeft, ChevronRight, Copy, Highlighter, List, MessageCircleQuestion, Mic, Pause, Play, Search, Settings2, SkipBack, SkipForward, Sparkles, Video, Volume2, X} from 'lucide-react';
 import {addHighlightTo, removeHighlight, saveReadPos, type Highlight, type ParaFormat, type ReadPos, type TextDoc} from '../data/texts';
 import {loadBookParts} from '../data/books';
 import type {ProvidersDoc} from '../data/providers';
@@ -31,7 +31,7 @@ type Sentence = {start: number; end: number; text: string};
 /** De onde a página é derivada: um ponto do capítulo, ou o fim dele (ao voltar do capítulo seguinte). */
 type Anchor = {para: number; offset?: number} | 'end';
 type Box = {top: number; bottom: number; left: number; right: number};
-type Sheet = 'look' | 'voice' | 'lesson';
+type Sheet = 'look' | 'voice' | 'practice' | 'lesson';
 
 const PREFS = 'titan.bookReader';
 const RATES = [0.8, 1, 1.2];
@@ -299,7 +299,7 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
     player.current?.setOpenAI(openai && canOpenai ? voiceConfig(providers, 'openai') : null);
   }, [openai, canOpenai, providers]);
 
-  // A prática abre no lugar do painel de voz.
+  // O exercício abre no lugar do painel que o chamou.
   const practicing = Boolean(practice.panel);
   useEffect(() => { if (practicing) { setSheet(null); setOpenId(null); } }, [practicing]);
 
@@ -540,13 +540,14 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
             onChange={e => setDrag(Number(e.target.value))} onPointerUp={commitDrag} onKeyUp={commitDrag} onBlur={commitDrag} />
           <button className={'icon' + (active ? ' on' : '')} disabled={!parts} aria-pressed={active} aria-label={active ? 'Parar de ouvir' : 'Ouvir o livro'} title={active ? 'Parar de ouvir' : 'Ouvir o livro'}
             onClick={() => (active ? stopVoice() : listen())}><Volume2 size={20} /></button>
-          <button className="icon" aria-label="Voz e prática" title="Voz e prática" aria-expanded={sheet === 'voice'} disabled={!parts} onClick={() => toggleSheet('voice')}><Settings2 size={19} /></button>
+          <button className="icon" aria-label="Ajustes da voz" title="Ajustes da voz" aria-expanded={sheet === 'voice'} disabled={!parts} onClick={() => toggleSheet('voice')}><Settings2 size={19} /></button>
+          <button className="btn mark bk-practice" title="Repetir frases e responder perguntas" aria-expanded={sheet === 'practice'} disabled={!parts} onClick={() => toggleSheet('practice')}><Mic size={18} aria-hidden="true" />Praticar</button>
         </div>
       </div>
 
       {sheet === 'look' && <div className="bk-sheet" role="dialog" aria-label="Aparência"><BookSettings prefs={prefs} onChange={changePrefs} /></div>}
       {sheet === 'voice' && (
-        <div className="bk-sheet low" role="dialog" aria-label="Voz e prática">
+        <div className="bk-sheet low" role="dialog" aria-label="Ajustes da voz">
           <div className="bk-setting">
             <span className="muted">Velocidade</span>
             <div className="listen-rates" role="group" aria-label="Velocidade">
@@ -554,6 +555,11 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
             </div>
           </div>
           {canOpenai && <label className="prep-check"><input type="checkbox" checked={openai} onChange={e => { setNotice(''); setOpenai(e.target.checked); }} />Voz da OpenAI</label>}
+        </div>
+      )}
+      {sheet === 'practice' && (
+        <div className="bk-sheet low" role="dialog" aria-label="Praticar">
+          <h2>Praticar</h2>
           {practice.bar}
         </div>
       )}
@@ -585,7 +591,8 @@ export function BookReader({text, highlights, providers, lessons = [], load = lo
               <div className="bk-actions">
                 <button className="btn primary" onClick={() => void mark()}><Highlighter size={16} aria-hidden="true" />Grifar</button>
                 <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) listen(at); }}><Volume2 size={16} aria-hidden="true" />Ouvir daqui</button>
-                <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) practice.openHere('repeat', at); }}><Mic size={16} aria-hidden="true" />Praticar</button>
+                <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) practice.openHere('repeat', at); }}><Mic size={16} aria-hidden="true" />Repetir</button>
+                <button className="btn quiet" onClick={() => { const at = pendingSentence(); quiet(); if (at) practice.openHere('ask', at); }}><MessageCircleQuestion size={16} aria-hidden="true" />Responder</button>
                 <button className="btn quiet" onClick={() => hear(pending.text)}><Video size={16} aria-hidden="true" />Ouvir em vídeos</button>
                 {quick?.translation && <button className="btn quiet" onClick={() => void navigator.clipboard.writeText(quick.translation).catch(() => setMessage('Não consegui copiar.'))}><Copy size={16} aria-hidden="true" />Copiar tradução</button>}
               </div>

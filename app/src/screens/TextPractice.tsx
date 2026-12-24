@@ -121,7 +121,7 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
         <MessageCircleQuestion size={16} aria-hidden="true" /><span>Responder aqui</span>
       </button>
     </div>
-    <p className="muted hint">{text.book ? 'Para praticar outra frase, selecione um trecho dela e escolha Praticar.' : 'Toque numa frase para escolher qual praticar.'}</p>
+    <p className="muted hint">{text.book ? 'Vale a frase que está sendo lida ou a primeira da página. Para outra, selecione um trecho dela e escolha Repetir ou Responder. Com Parar ligado, o Ouvir faz as pausas sozinho.' : 'Toque numa frase para escolher qual praticar.'}</p>
     </>
   );
 
