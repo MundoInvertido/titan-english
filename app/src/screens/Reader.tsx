@@ -516,8 +516,8 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
           {message && <span className="error">{message}</span>}
         </div>
       )}
-      {repeating && <RepeatVideo sentence={repeating.text} providers={providers} onReplay={replayRepeat} onContinue={continueRepeat} onClose={continueVideo} onHighlight={highlightRepeat} />}
-      {asking && <AnswerVideo text={text} question={asking.q} error={asking.error} providers={providers} onReplay={replayQuestion} onContinue={continueVideo} />}
+      {repeating && <RepeatVideo sentence={repeating.text} providers={providers} onReplay={replayRepeat} onContinue={continueRepeat} onClose={continueVideo} onHighlight={highlightRepeat} onQuiet={() => setPauseVideo(n => n + 1)} />}
+      {asking && <AnswerVideo text={text} question={asking.q} error={asking.error} providers={providers} onReplay={replayQuestion} onContinue={continueVideo} onQuiet={() => setPauseVideo(n => n + 1)} />}
       {!text.video && practice.panel}
       {hearing && <HearVideos query={hearing} onClose={() => setHearing(null)} />}
     </div>

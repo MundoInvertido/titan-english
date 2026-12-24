@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalizeWords, compareSpeech, bestAlternative, encodeWav, buildFeedbackPrompt, parseFeedback, geminiAudioRequest
-} from '../src/domain/speech.mjs';
+  normalizeWords, compareSpeech, bestAlternative, encodeWav, buildFeedbackPrompt, parseFeedback, geminiAudioRequest, phraseAt} from '../src/domain/speech.mjs';
 
 test('normalizeWords tira marcação, pontuação e caixa', () => {
   assert.deepEqual(normalizeWords('She likes to **savor** every bite!'), ['she', 'likes', 'to', 'savor', 'every', 'bite']);
@@ -200,4 +199,14 @@ test('scoreBand e nearlyPerfect', () => {
   assert.equal(nearlyPerfect([{status: 'ok'}, {status: 'near'}]), true);
   assert.equal(nearlyPerfect([{status: 'near'}, {status: 'near'}]), false);
   assert.equal(nearlyPerfect([{status: 'ok'}, {status: 'miss'}]), false);
+});
+
+test('phraseAt: palavra ou expressão escolhida, sem a pontuação em volta', () => {
+  const words = '“Don’t worry — think on your feet,” she said. It cost 3.5 dollars.'.split(' ');
+  assert.equal(phraseAt(words, 0, 0), 'Don’t');
+  assert.equal(phraseAt(words, 3, 6), 'think on your feet');
+  assert.equal(phraseAt(words, 6, 3), 'think on your feet');
+  assert.equal(phraseAt(words, 1, 3), 'worry think');
+  assert.equal(phraseAt(words, 2, 2), '');
+  assert.equal(phraseAt(words, 10, 12), 'cost 3.5 dollars'.split(' ').slice(0).join(' '));
 });

@@ -5,7 +5,8 @@ import type {ProvidersDoc} from '../data/providers';
 import {correctAnswerWithLlm, type Correction} from '../data/llm';
 import {createAnswerCard} from '../data/answer';
 import {listen, remoteScoring, speechSupport, transcribe} from '../data/speech';
-import {browserSay} from '../data/browser-voice';
+import {browserSay, stopBrowserVoice} from '../data/browser-voice';
+import {HearWords} from './HearWords';
 import {changedWords} from '../domain/answer.mjs';
 
 export type AnswerQuestion = {en: string; pt?: string; t: number} | {pending: true; t: number};
@@ -40,7 +41,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
   // O leitor redesenha com frequência (nova função a cada vez): o Esc lê a mais recente por ref, e o microfone
   // só fecha quando o painel sai da tela.
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  closeRef.current = () => { stopBrowserVoice(); onClose(); };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     addEventListener('keydown', onKey);
@@ -98,17 +99,17 @@ export function AnswerVideo({text, question, error: questionError = '', provider
     <div className="card answer-panel" role="dialog" aria-labelledby={titleId} onClick={e => e.stopPropagation()}>
       <div className="answer-head">
         <h3 id={titleId}>Sua vez</h3>
-        <button className="icon" aria-label={onText ? 'Fechar e continuar a leitura' : 'Fechar e continuar o vídeo'} title="Fechar" onClick={onClose}><X size={18} /></button>
+        <button className="icon" aria-label={onText ? 'Fechar e continuar a leitura' : 'Fechar e continuar o vídeo'} title="Fechar" onClick={() => { stopBrowserVoice(); onClose(); }}><X size={18} /></button>
       </div>
       {!q && !questionError && <p className="muted" role="status">Criando uma pergunta sobre o {onText ? 'parágrafo' : 'trecho'}…</p>}
       {questionError && <p className="error" role="alert">{questionError}</p>}
-      {questionError && onText && <div className="row"><button className="btn primary" onClick={onContinue}>Continuar</button></div>}
+      {questionError && onText && <div className="row"><button className="btn primary" onClick={() => { stopBrowserVoice(); onContinue(); }}>Continuar</button></div>}
       {q && (
         <>
           <div className="answer-question">
-            <p className="en answer-q">{q.en}</p>
+            <HearWords words={q.en} className="answer-q" disabled={listening} onQuiet={onQuiet} />
             {q.pt && <p className="muted">{q.pt}</p>}
-            <button className="btn quiet" onClick={onReplay} disabled={onText && listening}><Play size={16} aria-hidden="true" />{onText ? 'Ouvir o trecho' : 'Ouvir no vídeo'}</button>
+            <button className="btn quiet" onClick={() => { stopBrowserVoice(); onReplay(); }} disabled={onText && listening}><Play size={16} aria-hidden="true" />{onText ? 'Ouvir o trecho' : 'Ouvir no vídeo'}</button>
           </div>
           {!result && (
             <form className="answer-form" onSubmit={e => { e.preventDefault(); void check(); }}>
@@ -136,9 +137,8 @@ export function AnswerVideo({text, question, error: questionError = '', provider
               ) : (
                 <>
                   <p className="muted">Um nativo diria</p>
-                  <p className="en answer-natural">{changedWords(result.answer, result.c.natural).map((w, i) => (
-                    <span key={i}>{w.changed ? <mark>{w.word}</mark> : w.word}{' '}</span>
-                  ))}</p>
+                  <HearWords className="answer-natural" onQuiet={onQuiet}
+                    words={changedWords(result.answer, result.c.natural).map(w => ({word: w.word, className: w.changed ? 'is-changed' : ''}))} />
                   {result.c.changes.length > 0 && (
                     <ul className="answer-changes">
                       {result.c.changes.map((ch, i) => (
@@ -153,7 +153,7 @@ export function AnswerVideo({text, question, error: questionError = '', provider
                 <button className="btn quiet" onClick={() => { onQuiet?.(); browserSay(result.c.natural); }}><Volume2 size={16} aria-hidden="true" />Ouvir</button>
                 <button className="btn quiet" onClick={() => { setResult(null); setSaved(false); }}><RotateCcw size={16} aria-hidden="true" />Tentar de novo</button>
                 <button className="btn" onClick={makeCard} disabled={saved || Boolean(busy) || !result.c.pt}>{saved ? 'Card criado ✓' : 'Criar card'}</button>
-                <button className="btn primary" onClick={onContinue}>{onText ? 'Continuar' : 'Continuar o vídeo'}</button>
+                <button className="btn primary" onClick={() => { stopBrowserVoice(); onContinue(); }}>{onText ? 'Continuar' : 'Continuar o vídeo'}</button>
               </div>
             </div>
           )}

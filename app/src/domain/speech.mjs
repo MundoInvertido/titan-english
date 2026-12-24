@@ -51,6 +51,13 @@ export function wordSimilarity(a, b) {
   return Math.round((1 - prev[y.length] / Math.max(x.length, y.length)) * 100) / 100;
 }
 
+/** Trecho da palavra `a` à `b` (em qualquer ordem) pronto para a voz: sem pontuação solta nem marcação. */
+export function phraseAt(words, a, b) {
+  return words.slice(Math.min(a, b), Math.max(a, b) + 1).join(' ')
+    .replace(/[—–]/g, ' ').replace(/[^\p{L}\p{N}'’\s.,-]/gu, '').replace(/[.,]+(?=\s|$)/g, '')
+    .replace(/(^|\s)['’-]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 const NEAR = 0.6;
 
 /** Nota = (certas + ½ quase) ÷ palavras do alvo. `words` traz a palavra como está na frase e o estado

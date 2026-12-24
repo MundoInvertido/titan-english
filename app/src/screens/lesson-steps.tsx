@@ -6,6 +6,7 @@ import {checkAnswer} from '../domain/lessons.mjs';
 import {textScore} from '../domain/lesson-session.mjs';
 import {browserSay} from '../data/browser-voice';
 import {correctWritingWithLlm, type WritingCheck, type WritingTask} from '../data/llm';
+import {HearWords} from './HearWords';
 import {Speak} from './Speak';
 
 /** `ok`: true acerto, false erro, null passo que não conta (ex.: a IA não respondeu). */
@@ -15,7 +16,7 @@ type Word = {word: string; status: string};
 
 /** As palavras esperadas, coloridas como no Falar: certa, quase, faltou. */
 function Words({words}: {words: Word[]}) {
-  return <p className="en speech-words">{words.map((w, i) => <span key={i}><span className={`speech-${w.status}`}>{w.word}</span> </span>)}</p>;
+  return <HearWords className="speech-words" words={words.map(w => ({word: w.word, className: `speech-${w.status}`}))} />;
 }
 
 function Verdict({ok, children}: {ok: boolean; children?: React.ReactNode}) {
@@ -146,9 +147,10 @@ export function SpeakStep({sentence, providers, stepId, onAnswer}: {sentence: st
   return (
     <>
       <p className="lesson-prompt">Leia em voz alta:</p>
-      <p className="en lesson-say">
-        {sentence} <button className="icon" aria-label="Ouvir a frase" title="Ouvir a frase" onClick={() => browserSay(sentence)}><Volume2 size={16} /></button>
-      </p>
+      <div className="lesson-say">
+        <HearWords words={sentence} hint />
+        <button className="btn quiet" onClick={() => browserSay(sentence)}><Volume2 size={16} aria-hidden="true" />Ouvir a frase</button>
+      </div>
       <Speak card={{id: stepId, front: sentence, ipa: '', pronunciation: ''}} providers={providers} revealed={false} hideText={false} cheer={false}
         onScore={s => { setBest(b => Math.max(b ?? 0, s)); onAnswer(s >= 70); }} />
       {best !== null && best < 70 && <p className="muted">Com 70% ou mais o passo conta como acerto. Tente de novo ou siga.</p>}
