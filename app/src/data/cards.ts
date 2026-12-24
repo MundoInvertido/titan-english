@@ -1,11 +1,12 @@
 import {
-  collection, doc, getDoc, onSnapshot, query, updateDoc, where, writeBatch, setDoc,
+  collection, doc, getDoc, getDocFromCache, onSnapshot, query, updateDoc, where, writeBatch, setDoc,
   onSnapshotsInSync, deleteField, type Unsubscribe
 } from 'firebase/firestore';
 import {db, currentUid} from '../firebase';
 import {scheduleAnswer, DEFAULT_SRS} from '../domain/scheduler.mjs';
 import {reconcile} from '../domain/reconcile.mjs';
 import {chunks} from '../domain/library.mjs';
+import {cardStatsDoc, cardXpPatch} from './card-stats';
 
 export type AnswerKey = 'veryHard' | 'hard' | 'medium' | 'easy' | 'veryEasy';
 
@@ -83,12 +84,13 @@ export function watchRecentReviews(days: number, cb: (r: ReviewLog[]) => void): 
 
 const randomHex = () => [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-export async function answerCard(card: Card, answer: AnswerKey, options: Partial<Settings> = {}, now = Date.now(), custom = false): Promise<void> {
+export async function answerCard(card: Card, answer: AnswerKey, options: Partial<Settings> = {}, now = Date.now(), custom = false, xp = 0): Promise<void> {
   const reviewId = `${card.id}_${now}_${randomHex()}`;
   const result = scheduleAnswer(card, answer, options, now, reviewId);
   const batch = writeBatch(db);
   batch.update(doc(cardsCol(), card.id), {srs: result.card.srs, updatedAt: now});
   batch.set(doc(reviewsCol(), reviewId), custom ? {...result.log, custom: true} : result.log);
+  if (xp > 0) batch.set(cardStatsDoc(), cardXpPatch(xp, result.log.day), {merge: true});
   await batch.commit();
 }
 
@@ -143,8 +145,16 @@ export async function redoAudio(id: string): Promise<void> {
   await batch.commit();
 }
 
+/** Áudio do card: o que já está no aparelho toca na hora (getDoc sozinho iria ao servidor toda vez); a versão do
+ * servidor é conferida por trás e vale na próxima vez, caso outro aparelho tenha refeito a voz. */
 export async function loadAudio(cardId: string): Promise<string | null> {
-  const snap = await getDoc(audioDoc(cardId));
+  const ref = audioDoc(cardId);
+  const local = await getDocFromCache(ref).catch(() => null);
+  if (local?.exists()) {
+    if (!prefetched.has(cardId)) getDoc(ref).then(() => prefetched.add(cardId), () => {});
+    return local.data().mp3 as string;
+  }
+  const snap = await getDoc(ref);
   return snap.exists() ? (snap.data().mp3 as string) : null;
 }
 

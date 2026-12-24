@@ -188,6 +188,7 @@ export class ReaderPlayer {
       onEnd: () => this.next(pos, gen),
       onError: err => {
         if (err === 'not-allowed' || err === 'unsupported') { this.o.onNotice('O navegador não deixou a voz falar. Toque em Ouvir de novo.'); this.stop(); }
+        else if (err === 'timeout') { this.o.onNotice('A voz do navegador não respondeu. Toque em Ouvir de novo.'); this.stop(); }
         else this.next(pos, gen);
       }
     });

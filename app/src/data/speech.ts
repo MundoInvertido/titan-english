@@ -83,7 +83,7 @@ export function listenContinuous(cb: {onResult: (key: string, text: string, fina
 }
 
 /** Reconhece e/ou grava uma fala. Fecha o microfone sempre. */
-export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void; onLevel?: (level: number) => void}, mode: ListenMode, maxMs = 15000): {stop: () => void} {
+export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) => void; onLevel?: (level: number) => void}, mode: ListenMode, maxMs = 15000): {stop: () => void; cancel: () => void} {
   const Ctor = mode === 'record' ? undefined : recognitionCtor();
   const wantsRecorder = mode !== 'recognize';
   let stopped = false, finished = false;
@@ -150,7 +150,15 @@ export function listen(cb: {onDone: (h: Heard) => void; onError: (msg: string) =
     if (rec) rec.stop();
     else stopRecorder();
   }
-  return {stop};
+  /** Desiste da fala e solta o microfone na hora, sem avisar ninguém. */
+  function cancel() {
+    stopped = finished = true;
+    clearTimeout(timer);
+    rec?.abort();
+    stopRecorder();
+    closeMic();
+  }
+  return {stop, cancel};
 }
 
 /** Só gravando: para sozinho depois de 1,3 s de silêncio que venha após alguma fala. */

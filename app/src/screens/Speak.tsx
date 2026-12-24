@@ -107,7 +107,7 @@ export function Speak({card, providers, revealed, hideText, cheer: cheerOn, onSc
   const [levels, setLevels] = useState<number[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [sessionBest, setSessionBest] = useState(0);
-  const control = useRef<{stop: () => void} | null>(null);
+  const control = useRef<{stop: () => void; cancel: () => void} | null>(null);
   const alive = useRef(true);
   const panel = useRef<HTMLDivElement>(null);
   const empty = normalizeWords(card.front).length === 0;
@@ -116,7 +116,8 @@ export function Speak({card, providers, revealed, hideText, cheer: cheerOn, onSc
   const linking = useMemo(() => findLinks(card.front), [card.front]);
   const joined = useMemo(() => chunks(card.front), [card.front]);
 
-  useEffect(() => () => { alive.current = false; control.current?.stop(); }, []);
+  // Ao trocar de card, solta o microfone na hora: ele não pode ouvir nem segurar o áudio do próximo.
+  useEffect(() => () => { alive.current = false; control.current?.cancel(); }, []);
   useEffect(() => () => { if (blobUrl) URL.revokeObjectURL(blobUrl); }, [blobUrl]);
   useEffect(() => (revealed ? watchAttempts(card.id, setAttempts) : undefined), [card.id, revealed]);
   useEffect(() => {

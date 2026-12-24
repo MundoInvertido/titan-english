@@ -1,6 +1,7 @@
 import {withSlashes} from '../domain/prepare.mjs';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {answerCard, prefetchAudio, saveCardText, saveSettings, type AnswerKey, type Card, type ReviewLog, type Settings} from '../data/cards';
+import {hideAnswered} from '../domain/answered.mjs';
 import {deckQueue, NO_DECK_TITLE, NO_DECK} from '../domain/decks.mjs';
 import {moveCard, type Deck} from '../data/decks';
 import {reviewPreviews, intervalLabel, studyDay} from '../domain/scheduler.mjs';
@@ -15,7 +16,13 @@ import {explainCardWithLlm, tipsWithLlm} from '../data/llm';
 import {explainLabel, explainTarget} from '../domain/explain.mjs';
 import {cardAudio} from '../data/card-audio';
 import {CardPlayer} from './CardPlayer';
-import {StudyProgress} from './StudyProgress';
+import {StudyProgress, type Toast} from './StudyProgress';
+import {CardSummary} from './CardSummary';
+import {sfx} from './music-sfx';
+import {addFinishBonus, type CardStats} from '../data/card-stats';
+import {answerXp, crossedMark} from '../domain/card-game.mjs';
+import {streakDays} from '../domain/lesson-game.mjs';
+import {levelFromXp} from '../domain/music-score.mjs';
 import {dayProgress, durationLabel, sessionProgress} from '../domain/study-progress.mjs';
 import {studyTime, type TimeBucket} from '../data/study-time';
 
@@ -119,68 +126,134 @@ function sessionUpcoming(s: CustomSession, cards: Card[]): Card[] {
 const studiedLabel = (count: number, ms: number) =>
   `${count === 1 ? '1 card estudado' : `${count} cards estudados`}${ms >= 1000 ? ` em ${durationLabel(ms)}` : ''}`;
 
+const SOUND_KEY = 'titan-cards-sound';
+
 interface SessionStep {card: Card | null; remaining: number; waitUntil: number | null}
 
-export function Review({cards, reviews, settings, decks, deckId, providers, custom = false}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null; providers: ProvidersDoc; custom?: boolean}) {
+export function Review({cards: allCards, reviews, settings, decks, deckId, providers, custom = false, stats, studyDays}: {cards: Card[]; reviews: ReviewLog[]; settings: Settings; decks: Deck[]; deckId: string | null; providers: ProvidersDoc; custom?: boolean; stats: CardStats | null; studyDays: string[]}) {
   const session = useCustomSession();
   const deckTitle = custom ? `Estudo personalizado · ${session?.title ?? ''}`
     : deckId === null ? 'Todos os baralhos' : deckId === NO_DECK ? NO_DECK_TITLE : decks.find(d => d.id === deckId && !d.deleted)?.title;
   const [now, setNow] = useState(Date.now());
   const [shownId, setShownId] = useState<string | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  /** Conta as respostas: o mesmo card, quando volta logo em seguida, é uma apresentação nova. */
+  const [turn, setTurn] = useState(0);
+  const [revealedView, setRevealedView] = useState('');
+  /** Respondidos que ainda não voltaram gravados do banco: id → updatedAt de quando foram respondidos. */
+  const [answered, setAnswered] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState(false);
-  const [finished, setFinished] = useState<{count: number; ms: number} | null>(null);
-  const busy = useRef(false);
+  const [finished, setFinished] = useState<{count: number; ms: number; train: boolean} | null>(null);
+  const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) !== '0');
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [reached, setReached] = useState(0);
+  const [party, setParty] = useState(false);
+  // Respostas dadas nesta tela: antes da primeira, a contagem só está carregando e nada é comemorado.
+  const given = useRef(0);
+  const answeredView = useRef('');
+  const cards = useMemo(() => hideAnswered(allCards, answered) as Card[], [allCards, answered]);
   const options = useMemo(() => ({newLimit: settings.newLimit, reviewLimit: settings.reviewLimit}), [settings.newLimit, settings.reviewLimit]);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const queue: Card[] = useMemo(() => (custom ? [] : deckQueue(cards, deckId, decks, reviews, options, now)), [custom, cards, deckId, decks, reviews, options, now]);
   const step: SessionStep | null = useMemo(() => (custom && session ? sessionNext(session, cards, now) as SessionStep : null), [custom, session, cards, now]);
   const card = custom ? step?.card ?? undefined : queue.find(c => c.id === shownId) ?? queue[0];
+  // Cada apresentação de card tem a sua chave; "revelado" vale só para ela, então o card seguinte já nasce fechado (e toca).
+  const view = card ? `${card.id}:${turn}` : '';
+  const revealed = !!view && revealedView === view;
+  const reveal = () => setRevealedView(view);
   const today = studyDay(now);
   const scopeIds: string[] = useMemo(() => (custom ? session?.cardIds ?? [] : (scopeCards(cards, decks, deckId) as Card[]).map(c => c.id)), [custom, session, cards, decks, deckId]);
   const progress = useMemo(() => (custom
     ? session ? sessionProgress(session, cards, step?.remaining ?? 0) : {done: 0, left: 0}
     : dayProgress(scopeIds, reviews, queue, today)), [custom, session, cards, step, scopeIds, reviews, queue, today]);
   const bucket: TimeBucket = custom ? {slot: 'custom', key: session?.id ?? ''} : {slot: 'day', key: today};
+  const streak = streakDays(studyDays, today) as number;
+  const play = (k: keyof typeof sfx) => { if (sound) sfx[k](); };
+  const say = (text: string, big = false) => setToast({text, big, n: Date.now()});
+  function toggleSound() { localStorage.setItem(SOUND_KEY, sound ? '0' : '1'); setSound(!sound); }
+
+  const total = progress.done + progress.left;
+  const ratio = total ? progress.done / total : 0;
+  useEffect(() => {
+    if (ratio <= reached) return;
+    const mark = given.current > 0 ? crossedMark(total, reached, ratio) as {text: string} | null : null;
+    if (mark) { say(mark.text, true); play('bonus'); }
+    setReached(ratio);
+  }, [ratio]); // eslint-disable-line
+
+  /** Festa do fim (uma por visita) e prêmio de terminar (um por dia; o Só treinar não dá XP). */
+  function celebrate(train: boolean) {
+    if (!given.current || party) return;
+    setParty(true); play('record');
+    if (!train && stats && stats.bonusDay !== today) addFinishBonus(today).catch(() => {});
+  }
+  // Com a última resposta ainda sendo gravada, espera: se ela falhar, o card volta.
+  useEffect(() => { if (!custom && !card && cards.length === allCards.length) celebrate(false); }, [custom, card, cards.length, allCards.length]); // eslint-disable-line
+
   // Sessão terminada: guarda quantos foram estudados e apaga. Espera os cards carregarem para não apagar cedo.
   useEffect(() => {
-    if (custom && session && cards.length && step?.remaining === 0) {
-      setFinished({count: session.answered.length, ms: studyTime({slot: 'custom', key: session.id}, session.cardIds)});
+    if (custom && session && cards.length && cards.length === allCards.length && step?.remaining === 0) {
+      setFinished({count: session.answered.length, ms: studyTime({slot: 'custom', key: session.id}, session.cardIds), train: session.train});
+      celebrate(session.train);
       clearSession();
     }
-  }, [custom, session, cards.length, step?.remaining]);
+  }, [custom, session, cards.length, allCards.length, step?.remaining]);
   // Guarda no aparelho os áudios dos próximos 30 cards com áudio, para revisar sem internet.
   const upcomingCards = custom && session ? sessionUpcoming(session, cards) : queue;
   const nextAudioIds = upcomingCards.filter(c => c.audio).slice(0, 30).map(c => c.id).join(',');
   useEffect(() => { if (nextAudioIds) void prefetchAudio(nextAudioIds.split(',')); }, [nextAudioIds]);
 
-  useEffect(() => { if (card && card.id !== shownId) { setShownId(card.id); setRevealed(false); } }, [card, shownId]);
+  useEffect(() => { if (card && card.id !== shownId) setShownId(card.id); }, [card, shownId]);
   // Toca sozinho ao abrir o card (Ajustes desliga); no Só ouvir, sempre. Ao sair da Revisão, para.
-  useEffect(() => { if (card && (settings.autoPlay || settings.onlyListen) && !revealed) void cardAudio.play(card); }, [card?.id, settings.onlyListen]); // eslint-disable-line
+  useEffect(() => { if (card && (settings.autoPlay || settings.onlyListen) && !revealed) void cardAudio.play(card); }, [view, settings.onlyListen]); // eslint-disable-line
   useEffect(() => () => cardAudio.stop(), []);
 
   const previews: Preview[] = useMemo(() => (card ? reviewPreviews(card, options, now) as unknown as Preview[] : []), [card, options, now]);
 
   async function answer(key: AnswerKey) {
-    if (!card || busy.current) return;
-    busy.current = true; setError('');
-    try {
-      await answerCard(card, key, options, Date.now(), custom);
-      if (custom) { const s = loadSession(); if (s) saveSession(markAnswered(s, card.id) as CustomSession); }
-      setRevealed(false); setShownId(null);
+    if (!card || answeredView.current === view) return;
+    answeredView.current = view;
+    const {id, updatedAt} = card;
+    const before = custom ? loadSession() : null;
+    const xp = answerXp(reviews, id, today);
+    given.current++;
+    if (xp) {
+      const level = stats ? levelFromXp(stats.xp + xp).level : 0;
+      if (stats && level > levelFromXp(stats.xp).level) { say(`Nível ${level}!`, true); play('perfect'); }
+      else say(`+${xp} XP`);
     }
-    catch (e) { setError((e as Error).message); }
-    finally { busy.current = false; }
+    const saving = answerCard(card, key, options, Date.now(), custom, xp);
+    // Passa ao próximo já: a gravação vale no aparelho, e esperar o servidor atrasaria (ou, sem internet, travaria) a revisão.
+    setError('');
+    setAnswered(a => ({...a, [id]: updatedAt}));
+    if (before) saveSession(markAnswered(before, id) as CustomSession);
+    next();
+    try { await saving; }
+    catch (e) {
+      setToast(null);
+      setError((e as Error).message);
+      if (before && !before.answered.includes(id)) {
+        const s = loadSession();
+        if (s?.id === before.id) saveSession({...s, answered: s.answered.filter(a => a !== id)});
+      }
+      setAnswered(({[id]: _, ...rest}) => rest);
+    }
+  }
+
+  function next() {
+    cardAudio.stop();
+    setTurn(t => t + 1);
+    setShownId(null);
   }
 
   /** Só treinar: nada vai para o banco. */
   function train(right: boolean) {
     const s = loadSession();
     if (!card || !s) return;
+    given.current++;
     saveSession(trainAnswer(s, card.id, right) as CustomSession);
-    setRevealed(false); setShownId(null);
+    next();
   }
 
   function endSession() {
@@ -192,7 +265,7 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('input, textarea, select, dialog')) return;
-      if (e.key === ' ' && card && !revealed) { e.preventDefault(); setRevealed(true); return; }
+      if (e.key === ' ' && card && !revealed) { e.preventDefault(); reveal(); return; }
       if (!revealed) return;
       if (training) { if (e.key === '1') train(false); else if (e.key === '2') train(true); return; }
       const index = '12345'.indexOf(e.key);
@@ -207,7 +280,8 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
     if (finished !== null || !session) return (
       <>
         <p className="muted">{back}</p>
-        <h2>{finished !== null ? `Sessão concluída: ${studiedLabel(finished.count, finished.ms)}` : 'Nenhum estudo personalizado em andamento.'}</h2>
+        <h2>{finished !== null ? 'Sessão concluída' : 'Nenhum estudo personalizado em andamento.'}</h2>
+        {finished && <CardSummary count={finished.count} ms={finished.ms} stats={finished.train ? null : stats} today={today} streak={streak} party={party} />}
       </>
     );
     const minutes = step?.waitUntil ? Math.max(1, Math.ceil((step.waitUntil - now) / 60000)) : 0;
@@ -227,8 +301,8 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
     return (
       <>
         <p className="muted"><a className="quiet-link" href="#/revisar">← Baralhos</a>{deckTitle ? ` · ${deckTitle}` : ''}</p>
-        <h2>Nada para revisar agora</h2>
-        {progress.done > 0 && <p>Hoje: {studiedLabel(progress.done, studyTime(bucket, scopeIds))}.</p>}
+        <h2>{progress.done > 0 ? 'Cards de hoje concluídos' : 'Nada para revisar agora'}</h2>
+        {progress.done > 0 && <CardSummary count={progress.done} ms={studyTime(bucket, scopeIds)} stats={stats} today={today} streak={streak} party={party} />}
         <p className="muted">{upcoming ? `A próxima revisão é ${new Date(upcoming).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})}.` : 'Importe seus cards em Ajustes ou grife algo na etapa Estudar.'}</p>
         {cards.length > 0 && <button className="btn primary" onClick={() => setDialog(true)}><SlidersHorizontal size={16} aria-hidden="true" />Estudo personalizado</button>}
         {dialog && <CustomStudyDialog scope={{deckId, title: deckTitle ?? 'Baralho'}} cards={cards} decks={decks} reviews={reviews} settings={settings} onClose={() => setDialog(false)} />}
@@ -249,16 +323,17 @@ export function Review({cards, reviews, settings, decks, deckId, providers, cust
         </span>
       </div>
 
-      <StudyProgress done={progress.done} left={progress.left} bucket={bucket} cardId={card.id} scopeIds={scopeIds} />
+      <StudyProgress done={progress.done} left={progress.left} bucket={bucket} cardId={card.id} scopeIds={scopeIds}
+        reached={Math.max(reached, ratio)} streak={streak} level={training || !stats ? null : levelFromXp(stats.xp).level} toast={toast} sound={sound} onSound={toggleSound} />
 
       {settings.onlyListen && !revealed
         ? <p className="muted">Ouça e tente entender a frase.</p>
         : <p className="en"><Marked text={card.front} /></p>}
       <CardPlayer card={card} title={settings.onlyListen && !revealed ? 'Ouça a frase' : deckTitle ?? 'Frase do card'} />
-      <Speak key={card.id} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} cheer={settings.speechCheer} />
+      <Speak key={view} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} cheer={settings.speechCheer} />
 
       {!revealed ? (
-        <div style={{marginTop: 32}}><button className="btn primary" onClick={() => setRevealed(true)}>Mostrar resposta</button></div>
+        <div style={{marginTop: 32}}><button className="btn primary" onClick={reveal}>Mostrar resposta</button></div>
       ) : (
         <>
           <hr />

@@ -15,6 +15,7 @@ const IDLE: CardAudioState = {status: 'idle', source: null, progress: 0, error: 
 
 const ERRORS: Record<string, string> = {
   'not-allowed': 'O navegador bloqueou o som. Toque no play para ouvir.',
+  timeout: 'A voz do navegador não respondeu. Toque no play para tentar de novo.',
   unsupported: 'Este navegador não tem voz para ler o card.'
 };
 
@@ -47,6 +48,17 @@ class CardAudio {
     else if (this.card && this.state.status === 'playing' && this.state.source === 'browser') this.speak(this.card, this.run);
   }
 
+  /** O navegador só libera o som depois de um toque na página: o primeiro toque, em qualquer lugar, toca o card que ficou esperando. */
+  private playOnGesture(card: Card, run: number) {
+    const events = ['click', 'keyup'];
+    const retry = () => {
+      events.forEach(e => removeEventListener(e, retry));
+      // Depois dos botões da tela: se o toque já mudou o áudio (play, Falar, outro card), não faz nada.
+      setTimeout(() => { if (run === this.run && this.state.status === 'idle') void this.play(card); });
+    };
+    events.forEach(e => addEventListener(e, retry));
+  }
+
   /** Toca o card do começo. */
   async play(card: Card) {
     this.silence();
@@ -68,7 +80,7 @@ class CardAudio {
           if (run !== this.run) return;
           this.audio = null;
           // Sem toque do usuário o navegador bloqueia: não troca de voz, só pede o toque.
-          if ((e as Error).name === 'NotAllowedError') { this.set({status: 'idle', error: ERRORS['not-allowed']}); return; }
+          if ((e as Error).name === 'NotAllowedError') { this.set({status: 'idle', error: ERRORS['not-allowed']}); this.playOnGesture(card, run); return; }
         }
       }
     }
@@ -82,7 +94,11 @@ class CardAudio {
       rate: browserRate(this.rate),
       onBoundary: i => { if (run === this.run && text.length) this.set({progress: i / text.length}); },
       onEnd: () => { if (run === this.run) this.set({status: 'idle', progress: 1}); },
-      onError: err => { if (run === this.run) this.set({status: 'idle', error: ERRORS[err] ?? 'A voz do navegador não conseguiu ler o card.'}); }
+      onError: err => {
+        if (run !== this.run) return;
+        this.set({status: 'idle', error: ERRORS[err] ?? 'A voz do navegador não conseguiu ler o card.'});
+        if (err === 'not-allowed') this.playOnGesture(card, run);
+      }
     });
   }
 
