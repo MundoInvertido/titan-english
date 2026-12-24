@@ -11,9 +11,12 @@ import {spotIn} from '../domain/quick-translate.mjs';
 import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight, contextAround} from '../domain/texts.mjs';
 import {entryHighlight, entryHighlightId, lessonTextId} from '../domain/lesson-highlights.mjs';
 
+/** `offset` só nos livros: a letra do parágrafo em que a página começa. */
+export interface ReadPos { part: number; para: number; offset?: number }
+
 export interface TextDoc {
   id: string; title: string; deckId: string; partCount: number;
-  readPos: {part: number; para: number}; createdAt: number; updatedAt: number; deleted: boolean;
+  readPos: ReadPos; createdAt: number; updatedAt: number; deleted: boolean;
   /** Só nos textos que vieram de um vídeo do YouTube. */
   video?: VideoInfo;
   /** Só nas músicas (Music): artista, faixa, deslocamento da letra e melhor resultado por nível. */
@@ -113,7 +116,7 @@ export async function createText(title: string, raw: string): Promise<string> {
   return id;
 }
 
-export const saveReadPos = (textId: string, readPos: {part: number; para: number}) =>
+export const saveReadPos = (textId: string, readPos: ReadPos) =>
   updateDoc(textDoc(textId), {readPos, updatedAt: Date.now()});
 
 /** Grava o grifo como "pending" e depois pede a tradução (uma tentativa). Devolve o id do grifo. */

@@ -95,10 +95,7 @@ function Workspace({user}: {user: User}) {
         return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons ?? []} /> : <section className="card page-card"><p className="muted">{route === 'videos' ? 'Vídeo não encontrado.' : 'Texto não encontrado.'} {back}</p></section>;
       })()}
       {route === 'livros' && !param && <Books texts={texts} highlights={highlights} />}
-      {route === 'livros' && param && (() => {
-        const text = texts.find(t => t.id === param && t.book);
-        return text ? <Reader key={text.id} text={text} highlights={highlights} providers={providers} lessons={lessons ?? []} /> : <section className="card page-card"><p className="muted">Livro não encontrado. <a href="#/livros">Voltar aos livros</a></p></section>;
-      })()}
+      {route === 'livros' && param && <section className="card page-card"><p className="muted">Livro não encontrado. <a href="#/livros">Voltar aos livros</a></p></section>}
       {route === 'musicas' && !param && <Music texts={texts} highlights={highlights} />}
       {route === 'musicas' && param && (() => {
         const text = texts.find(t => t.id === param && t.music);

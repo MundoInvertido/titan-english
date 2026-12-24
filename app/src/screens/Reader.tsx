@@ -1,12 +1,11 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ChevronLeft, ChevronRight, Copy, GraduationCap, Sparkles, ExternalLink, Highlighter, MessageCircleQuestion, Mic, Lock, LockOpen, Pause, Play, RefreshCw, Repeat, Settings2, SkipBack, SkipForward, Trash2, Video, Volume2, X} from 'lucide-react';
-import {addHighlightTo, loadParts, loadPartsWithTimes, removeHighlight, retranslate, saveReadPos, type Highlight, type ParaFormat, type ParaTimes, type TextDoc} from '../data/texts';
+import {ChevronLeft, ChevronRight, Copy, GraduationCap, Sparkles, Highlighter, MessageCircleQuestion, Mic, Lock, LockOpen, Pause, Play, Repeat, Settings2, SkipBack, SkipForward, Video, Volume2, X} from 'lucide-react';
+import {addHighlightTo, loadParts, loadPartsWithTimes, removeHighlight, saveReadPos, type Highlight, type ParaTimes, type TextDoc} from '../data/texts';
 import {sentenceAtTime, sentenceRange} from '../domain/video-text.mjs';
 import {VideoPlayer, type Seek} from './VideoPlayer';
-import {normalizeSelection} from '../domain/texts.mjs';
-import {styledSegments} from '../domain/book.mjs';
-import {loadBookParts} from '../data/books';
-import {BookToc} from './BookToc';
+import {segmentsOf} from '../domain/texts.mjs';
+import {offsetAt, rangeIn, readSelection, type Pending} from './reader-dom';
+import {HighlightDetails} from './HighlightDetails';
 import {spotIn} from '../domain/quick-translate.mjs';
 import {QuickSense, useSense, type Quick} from './QuickSense';
 import type {ProvidersDoc} from '../data/providers';
@@ -24,73 +23,14 @@ import {showFromTop, sideScroll} from '../shell/side-scroll';
 import type {LessonDoc} from '../data/lessons';
 
 const RATES = [0.8, 1, 1.2];
-/** Tamanhos da letra nos livros (rem). */
-const FONTS = [0.95, 1.05, 1.2, 1.35, 1.5];
-const BOOK_TAG = {h1: 'h2', h2: 'h3', h3: 'h4', quote: 'blockquote', li: 'p'} as const;
 type Sentence = {start: number; end: number; text: string};
 
-/** Range sobre o trecho [start, end) do texto de um parágrafo do leitor (atravessa spans e grifos). */
-function rangeIn(el: HTMLElement, start: number, end: number): Range | null {
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  let at = 0, began = false;
-  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
-    const len = n.data.length;
-    if (!began && start <= at + len) { range.setStart(n, start - at); began = true; }
-    if (began && end <= at + len) { range.setEnd(n, end - at); return range; }
-    at += len;
-  }
-  return null;
-}
-
-/** Offset, no texto do parágrafo, do ponto tocado; null se o navegador não sabe dizer. */
-function offsetAt(x: number, y: number): {para: HTMLElement; offset: number} | null {
-  const d = document as Document & {caretPositionFromPoint?: (x: number, y: number) => {offsetNode: Node; offset: number} | null};
-  const cp = d.caretPositionFromPoint?.(x, y);
-  const cr = cp ? null : document.caretRangeFromPoint?.(x, y);
-  const node = cp?.offsetNode ?? cr?.startContainer;
-  const off = cp?.offset ?? cr?.startOffset;
-  if (!node || off === undefined) return null;
-  const para = (node.nodeType === 1 ? node as Element : node.parentElement)?.closest<HTMLElement>('[data-para]');
-  if (!para) return null;
-  const before = document.createRange();
-  before.selectNodeContents(para);
-  before.setEnd(node, off);
-  return {para, offset: before.toString().length};
-}
-
-interface Pending {para: number; start: number; end: number; text: string}
-
-
-const googleUrl = (t: string) => `https://translate.google.com/?sl=en&tl=pt&op=translate&text=${encodeURIComponent(t)}`;
-const reversoUrl = (t: string) => `https://context.reverso.net/translation/english-portuguese/${encodeURIComponent(t)}`;
-
-/** Lê a seleção atual; só vale se começa e termina no mesmo parágrafo do leitor. */
-function readSelection(root: HTMLElement): {pending?: Pending; crossed?: boolean} {
-  const sel = getSelection();
-  if (!sel || sel.isCollapsed || !sel.rangeCount) return {};
-  const range = sel.getRangeAt(0);
-  const paraOf = (n: Node) => (n.nodeType === 1 ? (n as Element) : n.parentElement)?.closest<HTMLElement>('[data-para]') ?? null;
-  const a = paraOf(range.startContainer), b = paraOf(range.endContainer);
-  if (!a || !b || !root.contains(a) || !root.contains(b)) return {};
-  if (a !== b) return {crossed: true};
-  const before = document.createRange();
-  before.selectNodeContents(a);
-  before.setEnd(range.startContainer, range.startOffset);
-  const start = before.toString().length;
-  const end = start + range.toString().length;
-  const paragraph = a.textContent ?? '';
-  const norm = normalizeSelection(paragraph, start, end);
-  return norm ? {pending: {para: Number(a.dataset.para), start: norm.start, end: norm.end, text: norm.text}} : {};
-}
-
-export function Reader({text, highlights, providers, lessons = [], load = loadParts, loadBook = loadBookParts, ask}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; lessons?: LessonDoc[]; load?: (textId: string) => Promise<string[][]>; loadBook?: typeof loadBookParts; ask?: typeof questionWithLlm}) {
+export function Reader({text, highlights, providers, lessons = [], load = loadParts, ask}: {text: TextDoc; highlights: Highlight[]; providers: ProvidersDoc; lessons?: LessonDoc[]; load?: (textId: string) => Promise<string[][]>; ask?: typeof questionWithLlm}) {
   const [generating, setGenerating] = useState(false);
   const made = lessons.filter(l => !l.deleted && (l.generated?.origin?.textId === text.id || Object.values(l.entry?.moments ?? {}).some(m => m.textId === text.id)))
     .map(l => ({id: l.id, title: l.entry?.phrase ?? l.generated!.title})).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
   const [parts, setParts] = useState<string[][] | null>(null);
   const [times, setTimes] = useState<(ParaTimes[] | null)[]>([]);
-  const [formats, setFormats] = useState<ParaFormat[][]>([]);
   const [seek, setSeek] = useState<Seek | null>(null);
   const [looping, setLooping] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
@@ -125,8 +65,6 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const [openai, setOpenai] = useState(() => localStorage.getItem('titan.readerOpenAI') === '1');
   const canOpenai = openaiVoiceReady(providers);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [font, setFont] = useState(() => { const i = FONTS.indexOf(Number(localStorage.getItem('titan.readerFont'))); return i < 0 ? 1 : i; });
-  const changeFont = (i: number) => { setFont(i); localStorage.setItem('titan.readerFont', String(FONTS[i])); };
   const player = useRef<ReaderPlayer | null>(null);
   const sentsRef = useRef(sents);
   sentsRef.current = sents;
@@ -212,31 +150,6 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const stopVoice = () => { practice.close(); player.current?.stop(); };
   const changePart = (n: number) => { stopVoice(); setPart(n); scrollTo(0, 0); };
 
-  // Livros: o que as barras fixas cobrem no topo, para rolar até um parágrafo e para saber qual é o primeiro à vista.
-  const stuck = () => 64 + (root.current?.querySelector<HTMLElement>('.text-practice')?.offsetHeight ?? 0);
-  function scrollToPara(para: number) {
-    const el = para > 0 ? root.current?.querySelector(`[data-para="${para}"]`) : null;
-    scrollTo(0, el ? el.getBoundingClientRect().top + scrollY - stuck() - 8 : 0);
-  }
-  /** Item do sumário: muda de capítulo e, depois de desenhado, rola até o parágrafo. */
-  const jumpTo = useRef<number | null>(null);
-  function goTo(n: number, para: number) {
-    stopVoice();
-    if (n === part) { scrollToPara(para); return; }
-    jumpTo.current = para;
-    setPart(n);
-  }
-  // Mudou de capítulo (botão, sumário, grifo ou voz): a posição é gravada na hora, mesmo sem rolagem.
-  const savedPart = useRef(part);
-  useEffect(() => {
-    if (!text.book || !parts || savedPart.current === part) return;
-    savedPart.current = part;
-    const para = jumpTo.current ?? 0;
-    if (jumpTo.current !== null) scrollToPara(para);
-    jumpTo.current = null;
-    lastPos.current = `${part}:${para}`;
-    void saveReadPos(text.id, {part, para}).catch(() => {});
-  }, [part, parts]); // eslint-disable-line
   const many = (parts?.length ?? 0) > 1;
 
   // Com o player ativo, tocar numa frase continua a leitura dali (sem atrapalhar a seleção para grifar).
@@ -396,20 +309,17 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
 
   useEffect(() => {
     let alive = true;
-    const job = text.book
-      ? loadBook(text.id).then(r => { if (alive) { setFormats(r.formats); setParts(r.paragraphs); } })
-      : text.video && load === loadParts
+    const job = text.video && load === loadParts
       ? loadPartsWithTimes(text.id, text.music?.offset ?? 0).then(r => { if (alive) { setTimes(r.times); setParts(r.paragraphs); } })
       : load(text.id).then(p => { if (alive) setParts(p); });
     job.catch(e => setMessage((e as Error).message));
     return () => { alive = false; };
-  }, [text.id, text.video, Boolean(text.book), text.music?.offset, load, loadBook]); // eslint-disable-line
+  }, [text.id, text.video, text.music?.offset, load]); // eslint-disable-line
 
   // Retoma de onde parou, uma vez, quando as partes chegam.
   useEffect(() => {
     if (!parts || restored.current) return;
     restored.current = true;
-    if (text.book) { scrollToPara(text.readPos?.para ?? 0); return; }
     const target = root.current?.querySelector(`[data-para="${text.readPos?.para ?? 0}"]`);
     if (target && (text.readPos?.para ?? 0) > 0) target.scrollIntoView({block: 'start'});
   }, [parts, text.readPos]);
@@ -438,10 +348,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
       timer = window.setTimeout(() => {
         timer = undefined;
         const paras = [...(root.current?.querySelectorAll<HTMLElement>('[data-para]') ?? [])];
-        const top = text.book ? stuck() : 80;
-        // Fim do livro: vale o último parágrafo, para a estante chegar a 100%.
-        const ended = text.book && part === text.partCount - 1 && innerHeight + scrollY >= document.documentElement.scrollHeight - 8;
-        const first = ended ? paras.at(-1) : paras.find(p => p.getBoundingClientRect().bottom > top);
+        const first = paras.find(p => p.getBoundingClientRect().bottom > 80);
         if (!first) return;
         const key = `${part}:${first.dataset.para}`;
         if (key === lastPos.current) return;
@@ -471,19 +378,17 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     setHearing(text);
   }
   const paragraphs = parts?.[part] ?? [];
-  const formatOf = useMemo(() => new Map((formats[part] ?? []).map(f => [f.para, f])), [formats, part]);
-  const chapter = text.book?.chapters[part] ?? '';
-  const unit = text.book ? {prev: 'Capítulo anterior', next: 'Próximo capítulo'} : {prev: 'Parte anterior', next: 'Próxima parte'};
+  const unit = {prev: 'Parte anterior', next: 'Próxima parte'};
 
   return (
-    <div className={'reader' + (active ? ' listening' : '') + (text.book ? ' book' : '')} style={text.book ? {'--reader-font': `${FONTS[font]}rem`} as React.CSSProperties : undefined}>
+    <div className={'reader' + (active ? ' listening' : '')}>
       <div className="listen-dock" onMouseDown={e => e.preventDefault()}>
         {active && (
           <div className="listen-now">
             <span className="listen-art" aria-hidden="true"><Volume2 size={20} /></span>
             <div className="listen-title">
               <strong>{text.title}</strong>
-              <span>{many && speaking ? `${text.book ? text.book.chapters[speaking.part] : `Parte ${speaking.part + 1}`} · ` : ''}{prog ? `Frase ${prog.index} de ${prog.total}` : 'Preparando…'}{openai && canOpenai && !notice ? ' · OpenAI' : ''}</span>
+              <span>{many && speaking ? `Parte ${speaking.part + 1} · ` : ''}{prog ? `Frase ${prog.index} de ${prog.total}` : 'Preparando…'}{openai && canOpenai && !notice ? ' · OpenAI' : ''}</span>
             </div>
             <button className="icon" aria-label="Frase anterior" title="Frase anterior" onClick={() => step(prevPos)}><SkipBack size={18} /></button>
             {playing === 'playing'
@@ -501,12 +406,6 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
             <div className="listen-rates" role="group" aria-label="Velocidade">
               {RATES.map(r => <button key={r} className={r === rate ? 'on' : ''} aria-pressed={r === rate} onClick={() => setRate(r)}>{String(r).replace('.', ',')}×</button>)}
             </div>
-            {text.book && (
-              <div className="listen-rates" role="group" aria-label="Tamanho da letra">
-                <button aria-label="Diminuir a letra" title="Diminuir a letra" disabled={font === 0} onClick={() => changeFont(font - 1)}>A−</button>
-                <button aria-label="Aumentar a letra" title="Aumentar a letra" disabled={font === FONTS.length - 1} onClick={() => changeFont(font + 1)}>A+</button>
-              </div>
-            )}
             {canOpenai && <label className="prep-check"><input type="checkbox" checked={openai} onChange={e => { setNotice(''); setOpenai(e.target.checked); }} />Voz da OpenAI</label>}
             {active && <span className="muted hint">Toque numa frase do texto para ouvir dali.</span>}
           </div>
@@ -525,8 +424,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
         </div>
       </div>
       <div className="reader-text" ref={root} onClick={jump}>
-        <p className="muted">{text.book ? <a className="quiet-link" href="#/livros">← Livros</a> : text.music ? <a className="quiet-link" href="#/musicas">← Music</a> : text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>} · {text.title}{text.book ? (chapter && ` · ${chapter}`) : (parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
-        {text.book && parts && <BookToc toc={text.book.toc} part={part} onPick={goTo} />}
+        <p className="muted">{text.music ? <a className="quiet-link" href="#/musicas">← Music</a> : text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>} · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
         {text.video && (
           <div className="video-dock" onClick={e => e.stopPropagation()}>
             <VideoPlayer videoId={text.video.id} seek={seek} pause={pauseVideo} onPlayingChange={setVideoPlaying} onTime={onVideoTime} />
@@ -568,20 +466,13 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
         )}
         {generating && <GenerateLesson key={part} text={text} part={part} paragraphs={paragraphs} times={times} providers={providers} lessons={lessons} onClose={() => setGenerating(false)} />}
         {!parts && !message && <p className="muted">Carregando o texto…</p>}
-        {paragraphs.map((p, i) => {
-          const format = formatOf.get(i);
-          const Tag = format?.kind ? BOOK_TAG[format.kind] : 'p';
-          return (
-            <Tag key={`${part}:${i}`} data-para={i} className={'para' + (format?.kind ? ` para-${format.kind}` : '')}>
-              {styledSegments(p, mine.filter(h => h.part === part && h.para === i), format?.marks).map((s, k) => {
-                const words = s.strong ? <strong>{s.em ? <em>{s.text}</em> : s.text}</strong> : s.em ? <em>{s.text}</em> : s.text;
-                return s.highlightId
-                  ? <mark key={k} className={'hl ' + (s.highlightId === openId ? 'on' : '')} onClick={() => setOpenId(s.highlightId!)}>{words}</mark>
-                  : <span key={k}>{words}</span>;
-              })}
-            </Tag>
-          );
-        })}
+        {paragraphs.map((p, i) => (
+          <p key={`${part}:${i}`} data-para={i} className="para">
+            {segmentsOf(p, mine.filter(h => h.part === part && h.para === i)).map((s, k) => s.highlightId
+              ? <mark key={k} className={'hl ' + (s.highlightId === openId ? 'on' : '')} onClick={() => setOpenId(s.highlightId!)}>{s.text}</mark>
+              : <span key={k}>{s.text}</span>)}
+          </p>
+        ))}
         {parts && parts.length > 1 && (
           <div className="row">
             <button className="btn quiet" disabled={part === 0} onClick={() => changePart(part - 1)}>{unit.prev}</button>
@@ -593,36 +484,16 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
       <aside className="reader-side" ref={sideScroll}>
         {open ? (
           <div className="card hl-panel" key={open.id} ref={showFromTop}>
-            <h2>{open.text}</h2>
-            {open.status !== 'done' && open.quick && <p className="hl-translation">{open.quick}</p>}
-            {open.status === 'pending' && <p className="muted">Buscando o sentido e os exemplos…</p>}
-            {open.status === 'error' && (
-              <>
-                <p className="error" role="alert">{open.error || 'Não consegui traduzir.'}</p>
-                <button className="btn" onClick={() => void retranslate(open, providers)}><RefreshCw size={14} aria-hidden="true" />Traduzir de novo</button>
-              </>
-            )}
-            {open.status === 'done' && (
-              <>
-                <p className="hl-translation">{open.translation}</p>
-                <ul className="hl-examples">{open.examples.map((e, i) => <li key={i}><span>{e.en}</span><span className="muted">{e.pt}</span></li>)}</ul>
-              </>
-            )}
-            <div className="row hl-links">
-              <a className="btn quiet" href={googleUrl(open.text)} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Google Tradutor</a>
-              <a className="btn quiet" href={reversoUrl(open.text)} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Context Reverso</a>
-              <button className="btn quiet" onClick={() => hear(open.text)}><Video size={14} aria-hidden="true" />Ouvir em vídeos</button>
-              <button className="btn quiet" onClick={() => { void removeHighlight(open.id); setOpenId(null); }}><Trash2 size={14} aria-hidden="true" />Remover grifo</button>
-            </div>
+            <HighlightDetails open={open} providers={providers} onHear={hear} onRemove={() => { void removeHighlight(open.id); setOpenId(null); }} />
           </div>
         ) : <p className="muted">Selecione uma palavra ou expressão no texto e toque em Grifar. A tradução e os exemplos aparecem aqui.</p>}
 
         <div className="card">
-          <h3>Grifos deste {text.book ? 'livro' : 'texto'} ({mine.length})</h3>
+          <h3>Grifos deste texto ({mine.length})</h3>
           {!mine.length && <p className="muted">Nada grifado ainda.</p>}
           <ul className="hl-list">
             {mine.sort((a, b) => a.part - b.part || a.para - b.para || a.start - b.start).map(h => (
-              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.close(); if (text.book) goTo(h.part, h.para); else setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
+              <li key={h.id}><button className="link" onClick={() => { if (h.part !== part) practice.close(); setPart(h.part); setOpenId(h.id); }}>{h.text}</button>{h.status !== 'done' && <span className="muted"> · {h.status === 'pending' ? 'traduzindo' : 'sem tradução'}</span>}</li>
             ))}
           </ul>
         </div>

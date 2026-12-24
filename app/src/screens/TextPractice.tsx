@@ -65,10 +65,10 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
     return true;
   }
 
-  /** Repetir esta / Responder aqui: a frase falada, a marcada ou a primeira visível. */
-  function openHere(kind: Panel['kind']) {
+  /** Repetir esta / Responder aqui: a frase escolhida, a falada, a marcada ou a primeira visível. */
+  function openHere(kind: Panel['kind'], chosen?: Pos) {
     const spoken = playing === 'stopped' ? null : speaking;
-    const at = spoken ?? marked ?? firstVisible();
+    const at = chosen ?? spoken ?? marked ?? firstVisible();
     if (!at) return;
     player.current?.hold();
     if (kind === 'repeat') setPanel({kind, at, resume: spoken});
@@ -121,7 +121,7 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
         <MessageCircleQuestion size={16} aria-hidden="true" /><span>Responder aqui</span>
       </button>
     </div>
-    <p className="muted hint">Toque numa frase para escolher qual praticar.</p>
+    <p className="muted hint">{text.book ? 'Para praticar outra frase, selecione um trecho dela e escolha Praticar.' : 'Toque numa frase para escolher qual praticar.'}</p>
     </>
   );
 
@@ -139,7 +139,7 @@ export function useTextPractice({text, sents, parts, providers, highlights, play
   }
 
   return {
-    bar, panel: view, marked, onSentenceEnd, close,
+    bar, panel: view, marked, onSentenceEnd, close, openHere,
     /** Painel aberto em silêncio: a voz só tocou o trecho avulso, não há leitura para retomar. */
     silent: Boolean(panel && !panel.resume),
     /** Continuar do player: com painel aberto, é o Continuar do painel; senão, reler a frase abriria a mesma parada. */
