@@ -7,7 +7,8 @@ import {normalizeSelection} from '../domain/texts.mjs';
 import {styledSegments} from '../domain/book.mjs';
 import {loadBookParts} from '../data/books';
 import {BookToc} from './BookToc';
-import {quickTranslate} from '../domain/quick-translate.mjs';
+import {spotIn} from '../domain/quick-translate.mjs';
+import {QuickSense, useSense, type Quick} from './QuickSense';
 import type {ProvidersDoc} from '../data/providers';
 import {splitSentences, sentenceAt, firstPos, nextPos, prevPos, progressOf} from '../domain/sentences.mjs';
 import {ReaderPlayer, openaiVoiceReady, type PlayerState, type Pos} from '../data/reader-audio';
@@ -59,9 +60,7 @@ function offsetAt(x: number, y: number): {para: HTMLElement; offset: number} | n
 }
 
 interface Pending {para: number; start: number; end: number; text: string}
-interface Quick {text: string; translation: string; source: string; error: string}
 
-const quickCache = new Map<string, {translation: string; source: string}>();
 
 const googleUrl = (t: string) => `https://translate.google.com/?sl=en&tl=pt&op=translate&text=${encodeURIComponent(t)}`;
 const reversoUrl = (t: string) => `https://context.reverso.net/translation/english-portuguese/${encodeURIComponent(t)}`;
@@ -113,7 +112,6 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [hearing, setHearing] = useState<string | null>(null);
-  const [quick, setQuick] = useState<Quick | null>(null);
   const [locked, setLocked] = useState<Quick | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
@@ -428,21 +426,9 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     return () => document.removeEventListener('selectionchange', on);
   }, []);
 
-  // Tradução rápida da seleção: espera a seleção parar; resposta de seleção antiga é descartada.
-  const selected = pending?.text ?? '';
-  useEffect(() => {
-    if (!selected) { setQuick(null); return; }
-    const hit = quickCache.get(selected);
-    if (hit) { setQuick({text: selected, error: '', ...hit}); return; }
-    let alive = true;
-    setQuick({text: selected, translation: '', source: '', error: ''});
-    const timer = setTimeout(() => {
-      quickTranslate(selected)
-        .then(r => { quickCache.set(selected, r); if (alive) setQuick({text: selected, error: '', ...r}); })
-        .catch(e => { if (alive) setQuick({text: selected, translation: '', source: '', error: (e as Error).message}); });
-    }, 600);
-    return () => { alive = false; clearTimeout(timer); };
-  }, [selected]);
+  // Tradução rápida da seleção, no sentido que ela tem na frase.
+  const source = pending && parts?.[part]?.[pending.para];
+  const quick = useSense(pending && source ? spotIn(source, pending.start, pending.end) : null);
 
   // Posição de leitura: o primeiro parágrafo visível, salvo a cada 1,5 s no máximo.
   useEffect(() => {
@@ -471,8 +457,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
     if (!pending || !parts) return;
     setMessage('');
     try {
-      const id = await addHighlightTo(text.id, part, pending.para, pending.start, pending.end, parts[part][pending.para], highlights,
-        providers, quick?.text === pending.text ? quick.translation : '');
+      const id = await addHighlightTo(text.id, part, pending.para, pending.start, pending.end, parts[part][pending.para], highlights, providers);
       getSelection()?.removeAllRanges();
       setPending(null); setOpenId(id);
     } catch (e) { setMessage((e as Error).message); }
@@ -645,13 +630,7 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
 
       {(pending || locked || crossed || message) && (
         <div className="grifar-bar" role="status" onMouseDown={e => e.preventDefault()}>
-          {shown && (
-            <div className="quick">
-              <span className="grifar-text">“{shown.text}”</span>
-              <span className={shown.error ? 'error' : 'quick-translation'}>{shown.error || shown.translation || 'Traduzindo…'}</span>
-              {shown.source && <span className="muted hint">{shown.source === 'google' ? 'Google Tradutor' : 'MyMemory'}</span>}
-            </div>
-          )}
+          {shown && <QuickSense quick={shown} />}
           <div className="row">
             {shown?.translation && (
               <>

@@ -1,5 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Highlighter, Maximize2, Mic, MicOff, Minimize2, RotateCcw, Star, X} from 'lucide-react';
+import {SenseOf} from './QuickSense';
+import {spotIn} from '../domain/quick-translate.mjs';
 import {addHighlightTo, type Highlight, type TextDoc} from '../data/texts';
 import type {ProvidersDoc} from '../data/providers';
 import {listenContinuous} from '../data/speech';
@@ -144,7 +146,7 @@ export function MusicKaraoke({text, verses, starts, highlights, providers, onExi
                       {s.missed.map(m => {
                         const key = `${i}:${m.start}`;
                         return marked[key]
-                          ? <span key={key} className="muted">{m.word}: {marked[key]}</span>
+                          ? <span key={key} className="muted">{m.word}: {marked[key]}<SenseOf spot={spotIn(verses[i], m.start, m.end)} /></span>
                           : <button key={key} className="btn" onClick={() => void highlight(i, m)}><Highlighter size={16} aria-hidden="true" />{m.word}</button>;
                       })}
                     </span>

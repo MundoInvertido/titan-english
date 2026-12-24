@@ -1,7 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {Highlighter} from 'lucide-react';
+import {spotIn} from '../domain/quick-translate.mjs';
+import {normalizeSelection} from '../domain/texts.mjs';
+import {QuickSense, useSense} from './QuickSense';
 
-/** Frase em que se pode selecionar um trecho e grifar. `mark` destaca o alvo (lições geradas). */
+/** Frase em que se pode selecionar um trecho, ver o sentido dele e grifar. `mark` destaca o alvo (lições geradas). */
 export function Selectable({text, mark, onPick}: {text: string; mark?: string; onPick: (start: number, end: number) => Promise<void>}) {
   const box = useRef<HTMLSpanElement>(null);
   const [sel, setSel] = useState<{start: number; end: number} | null>(null);
@@ -26,6 +29,9 @@ export function Selectable({text, mark, onPick}: {text: string; mark?: string; o
     return () => document.removeEventListener('selectionchange', on);
   }, []);
 
+  const norm = sel && normalizeSelection(text, sel.start, sel.end);
+  const quick = useSense(norm ? spotIn(text, norm.start, norm.end) : null);
+
   const at = mark ? text.toLowerCase().indexOf(mark.toLowerCase()) : -1;
   return (
     <>
@@ -40,6 +46,7 @@ export function Selectable({text, mark, onPick}: {text: string; mark?: string; o
           finally { setBusy(false); }
         }}><Highlighter size={16} aria-hidden="true" />Grifar</button>
       )}
+      {sel && quick && <span className="lesson-quick"><QuickSense quick={quick} /></span>}
       {msg && <span className="muted lesson-msg" role="status">{msg}</span>}
     </>
   );

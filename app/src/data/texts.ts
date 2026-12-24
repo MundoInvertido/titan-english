@@ -6,6 +6,8 @@ import type {Translation} from './gemini';
 import type {Entry} from './lessons';
 import {translateWithLlm} from './llm';
 import type {ProvidersDoc} from './providers';
+import {knownSense, senseOf, type Spot} from './senses';
+import {spotIn} from '../domain/quick-translate.mjs';
 import {cleanText, splitParagraphs, splitParts, normalizeSelection, addsHighlight, contextAround} from '../domain/texts.mjs';
 import {entryHighlight, entryHighlightId, lessonTextId} from '../domain/lesson-highlights.mjs';
 
@@ -117,7 +119,7 @@ export const saveReadPos = (textId: string, readPos: {part: number; para: number
 /** Grava o grifo como "pending" e depois pede a tradução (uma tentativa). Devolve o id do grifo. */
 export async function addHighlightTo(
   textId: string, part: number, para: number, start: number, end: number, paragraph: string, existing: Highlight[],
-  providers: ProvidersDoc, quick = ''
+  providers: ProvidersDoc
 ): Promise<string> {
   const sel = normalizeSelection(paragraph, start, end);
   if (!sel) throw new Error('Selecione uma palavra ou expressão.');
@@ -125,12 +127,14 @@ export async function addHighlightTo(
     throw new Error('Esse trecho já está grifado.');
   }
   const context = contextAround(paragraph, sel.start, sel.end);
+  const spot = spotIn(paragraph, sel.start, sel.end);
   const id = doc(highlightsCol()).id;
   const now = Date.now();
   await acked(setDoc(highlightDoc(id), {
-    textId, part, para, start: sel.start, end: sel.end, text: sel.text, context, quick,
+    textId, part, para, start: sel.start, end: sel.end, text: sel.text, context, quick: knownSense(spot)?.translation ?? '',
     status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
   }));
+  void quickInto(id, spot);
   void translateInto(id, sel.text, context, providers);
   return id;
 }
@@ -146,12 +150,14 @@ export async function addLessonHighlight(
   if (!addsHighlight(existing.filter(h => h.textId === textId), {part: 0, para: exampleIndex, start: sel.start, end: sel.end})) {
     throw new Error('Esse trecho já está grifado.');
   }
+  const spot = spotIn(sentence, sel.start, sel.end);
   const id = doc(highlightsCol()).id;
   const now = Date.now();
   await acked(setDoc(highlightDoc(id), {
-    textId, lessonTitle, part: 0, para: exampleIndex, start: sel.start, end: sel.end, text: sel.text, context: sentence.slice(0, 600), quick: '',
+    textId, lessonTitle, part: 0, para: exampleIndex, start: sel.start, end: sel.end, text: sel.text, context: sentence.slice(0, 600), quick: knownSense(spot)?.translation ?? '',
     status: 'pending', translation: '', examples: [], createdAt: now, updatedAt: now, deleted: false
   }));
+  void quickInto(id, spot);
   void translateInto(id, sel.text, sentence, providers);
   return id;
 }
@@ -163,6 +169,12 @@ export async function sendEntryToPrepare(lessonId: string, entry: Entry): Promis
     textId: lessonTextId(lessonId), lessonTitle: entry.phrase, part: 0, para: 0, start: 0, end: 0, quick: '',
     ...entryHighlight(entry), status: 'done', createdAt: now, updatedAt: now, deleted: false
   }));
+}
+
+/** Grifo feito sem esperar a prévia (Music, Repita): guarda o sentido na frase enquanto a IA não responde. */
+async function quickInto(id: string, spot: Spot): Promise<void> {
+  if (knownSense(spot)) return;
+  try { await updateDoc(highlightDoc(id), {quick: (await senseOf(spot)).translation}); } catch { /* sem prévia: fica só a IA */ }
 }
 
 async function translateInto(id: string, expression: string, context: string, providers: ProvidersDoc): Promise<void> {

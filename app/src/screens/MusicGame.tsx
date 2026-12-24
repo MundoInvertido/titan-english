@@ -4,6 +4,8 @@ import {addHighlightTo, loadPartsWithTimes, type Highlight, type LevelId, type T
 import {addMusicXp, saveBest, saveOffset, saveTop, watchMusicXp} from '../data/music';
 import {sfx} from './music-sfx';
 import type {ProvidersDoc} from '../data/providers';
+import {SenseOf} from './QuickSense';
+import {spotIn} from '../domain/quick-translate.mjs';
 import {VideoPlayer, type Seek} from './VideoPlayer';
 import {MusicKaraoke} from './MusicKaraoke';
 import {buildBlanks, choicesFor, isRight, LEVELS, typedComplete, verseAt, waitHere, wordsIn} from '../domain/lyrics-game.mjs';
@@ -492,7 +494,7 @@ export function MusicGame({text, highlights, providers, load = loadPartsWithTime
                   const key = `${b.para}:${b.start}`;
                   return (
                     <li key={key}>
-                      <span className="text-title"><strong>{b.word}</strong><br /><span className="muted">{verses[b.para]}</span></span>
+                      <span className="text-title"><strong>{b.word}</strong><br /><span className="muted">{verses[b.para]}</span>{marked[key] && <SenseOf spot={spotIn(verses[b.para], b.start, b.end)} />}</span>
                       {marked[key] ? <span className="muted">{marked[key]}</span> : <button className="btn" onClick={() => void highlight(b)}><Highlighter size={16} aria-hidden="true" />Grifar</button>}
                     </li>
                   );
