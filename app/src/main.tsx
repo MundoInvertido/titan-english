@@ -17,6 +17,7 @@ import {Voice} from './screens/Voice';
 import {Providers} from './screens/Providers';
 import {Reader} from './screens/Reader';
 import {Books} from './screens/Books';
+import {BookReader} from './screens/BookReader';
 import {Music} from './screens/Music';
 import {MusicPage} from './screens/MusicPage';
 import {Lessons} from './screens/Lessons';
@@ -83,6 +84,10 @@ function Workspace({user}: {user: User}) {
   const lessonDays = useMemo(() => activeDays(lessonStats.days) as string[], [lessonStats.days]);
   const game = {stats: lessonStats, today, studyDays: [...reviews.map(r => r.day), ...lessonDays]};
   const needsBackup = cards.length > 0 && Date.now() - settings.lastBackupAt > MONTH;
+
+  // O livro ocupa a tela inteira, sem o menu nem o cabeçalho.
+  const reading = route === 'livros' && param ? texts.find(t => t.id === param && t.book) : undefined;
+  if (reading) return <BookReader key={reading.id} text={reading} highlights={highlights} providers={providers} lessons={lessons ?? []} />;
 
   return (
     <Shell route={route} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
