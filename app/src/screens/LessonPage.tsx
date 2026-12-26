@@ -66,7 +66,8 @@ export function LessonPage({state, lesson, highlights, providers, game}: {state:
 
   return (
     <section className="card page-card lesson-page">
-      <p className="muted"><a className="quiet-link" href="#/licoes">← Lessons</a> · {lesson.title}</p>
+      <p className="muted"><a className="quiet-link" href="#/licoes">← Lições</a></p>
+      <h2 className="entry-title">{lesson.title}</h2>
       <div className="row deck-head">
         <span className="home-card-label"><span>Lição antiga · {STATUS[state.status ?? 'seen']}</span></span>
         {!practicing && canPractice(lesson) && <button className="btn primary" onClick={() => setPracticing(true)}>Praticar</button>}

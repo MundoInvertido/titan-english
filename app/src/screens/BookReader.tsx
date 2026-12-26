@@ -4,6 +4,8 @@ import '@fontsource/literata/latin-700.css';
 import '@fontsource/instrument-sans/latin-400.css';
 import '@fontsource/instrument-sans/latin-400-italic.css';
 import '@fontsource/instrument-sans/latin-700.css';
+import '@fontsource/outfit/latin-400.css';
+import '@fontsource/outfit/latin-600.css';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react';
 import {ALargeSmall, ArrowLeft, ChevronLeft, ChevronRight, Copy, Highlighter, List, MessageCircleQuestion, Mic, TextSelect, Pause, Play, Search, Settings2, SkipBack, SkipForward, Sparkles, Video, Volume2, X} from 'lucide-react';
 import {addHighlightTo, removeHighlight, saveReadPos, type Highlight, type ParaFormat, type ReadPos, type TextDoc} from '../data/texts';

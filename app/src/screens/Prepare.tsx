@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {ExternalLink, PenLine, Plus, RefreshCw, Sparkles, Trash2, X} from 'lucide-react';
+import {ExternalLink, Plus, RefreshCw, Sparkles, Trash2, X} from 'lucide-react';
 import type {Example, Highlight, TextDoc} from '../data/texts';
 import {retranslate} from '../data/texts';
 import {createCards, dismissHighlight, videoMomentOf} from '../data/prepare';
@@ -172,21 +172,24 @@ function Item({h, text, providers, decks}: {h: Highlight; text: TextDoc; provide
   );
 }
 
+/** Grifos que ainda não viraram cards, por texto, Readest e lições. */
+export const prepareGroups = (texts: TextDoc[], highlights: Highlight[], lessonsDeck = '') => [
+  ...texts
+    .map(t => ({text: t, items: highlights.filter(h => h.textId === t.id && isPending(h)).sort((a, b) => a.createdAt - b.createdAt)}))
+    .filter(g => g.items.length),
+  ...(readestGroups(highlights) as {text: TextDoc; items: Highlight[]}[]),
+  ...(lessonGroups(highlights, lessonsDeck) as {text: TextDoc; items: Highlight[]}[])
+];
+
 export function Prepare({texts, highlights, providers, decks}: {texts: TextDoc[]; highlights: Highlight[]; providers: ProvidersDoc; decks: Deck[]}) {
   const lessonsDeck = decks.find(d => d.kind === 'lessons' && !d.deleted)?.id ?? '';
-  const groups = [
-    ...texts
-      .map(t => ({text: t, items: highlights.filter(h => h.textId === t.id && isPending(h)).sort((a, b) => a.createdAt - b.createdAt)}))
-      .filter(g => g.items.length),
-    ...(readestGroups(highlights) as {text: TextDoc; items: Highlight[]}[]),
-    ...(lessonGroups(highlights, lessonsDeck) as {text: TextDoc; items: Highlight[]}[])
-  ];
+  const groups = prepareGroups(texts, highlights, lessonsDeck);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
 
   return (
     <section className="card page-card">
       <div className="row deck-head">
-        <span className="home-card-label"><PenLine size={16} aria-hidden="true" /><span>{total} {total === 1 ? 'grifo para preparar' : 'grifos para preparar'}</span></span>
+        <span className="home-card-label"><span>{total} {total === 1 ? 'grifo para preparar' : 'grifos para preparar'}</span></span>
         <ImportReadest />
       </div>
       {total === 0 && <p className="muted">Nada para preparar. Grife expressões em <a href="#/estudar">Estudar</a> ou importe seus destaques do Readest, e eles aparecem aqui.</p>}

@@ -1,8 +1,10 @@
 import {useState} from 'react';
-import {BookOpen, Plus, Trash2, Video} from 'lucide-react';
+import {Plus, Trash2} from 'lucide-react';
 import {createText, deleteText, type Highlight, type TextDoc} from '../data/texts';
 import type {ProvidersDoc} from '../data/providers';
 import {AddVideo} from './AddVideo';
+
+export const grifos = (n: number) => `${n} ${n === 1 ? 'grifo' : 'grifos'}`;
 
 /** Lista de Estudar: `kind` separa os textos colados (#/estudar) dos vídeos (#/videos). */
 export function Study({kind, texts: all, highlights, providers}: {kind: 'text' | 'video'; texts: TextDoc[]; highlights: Highlight[]; providers: ProvidersDoc}) {
@@ -33,7 +35,6 @@ export function Study({kind, texts: all, highlights, providers}: {kind: 'text' |
     <section className="card page-card">
       <div className="row deck-head">
         <span className="home-card-label">
-          {kind === 'video' ? <Video size={16} aria-hidden="true" /> : <BookOpen size={16} aria-hidden="true" />}
           <span>{texts.length} {kind === 'video' ? (texts.length === 1 ? 'vídeo' : 'vídeos') : (texts.length === 1 ? 'texto' : 'textos')}</span>
         </span>
         {!adding && (
@@ -65,8 +66,7 @@ export function Study({kind, texts: all, highlights, providers}: {kind: 'text' |
         {texts.map(t => (
           <li key={t.id}>
             <a className="text-title" href={`${base}/${t.id}`}>{t.title}</a>
-            <span className="muted">{highlights.filter(h => h.textId === t.id).length} grifos</span>
-            <a className="btn" href={`${base}/${t.id}`}>Continuar</a>
+            <span className="muted">{grifos(highlights.filter(h => h.textId === t.id).length)}</span>
             <button className="icon" aria-label={`Apagar ${t.title}`} title={kind === 'video' ? 'Apagar vídeo' : 'Apagar texto'} onClick={() => remove(t)}><Trash2 size={16} /></button>
           </li>
         ))}

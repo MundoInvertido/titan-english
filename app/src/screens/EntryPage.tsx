@@ -152,7 +152,7 @@ export function EntryPage({doc, entry, lessons, texts, highlights, providers, ga
 
   return (
     <section className="card page-card lesson-page">
-      <p className="muted"><a className="quiet-link" href="#/licoes">← Lessons</a>
+      <p className="muted"><a className="quiet-link" href="#/licoes">← Lições</a>
         {entry.from && alive(entry.from) && <> · Veio de <a href={`#/licoes/${entry.from}`}>{lessons.find(l => l.id === entry.from)!.entry!.phrase}</a></>}</p>
       <h2 className="entry-title">{entry.phrase}</h2>
       <div className="row deck-head">

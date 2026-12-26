@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react';
-import {BookMarked, Plus, Trash2} from 'lucide-react';
+import {Plus, Trash2} from 'lucide-react';
 import {deleteText, type Highlight, type TextDoc} from '../data/texts';
 import {readBook, saveBook} from '../data/books';
 import {bookProgress} from '../domain/book.mjs';
@@ -34,7 +34,7 @@ export function Books({texts, highlights, read = readBook, save = saveBook}: {
   return (
     <section className="card">
       <div className="row deck-head">
-        <span className="home-card-label"><BookMarked size={16} aria-hidden="true" /><span>{books.length} {books.length === 1 ? 'livro' : 'livros'}</span></span>
+        <span className="home-card-label"><span>{books.length} {books.length === 1 ? 'livro' : 'livros'}</span></span>
         <button className="btn primary" disabled={Boolean(busy)} onClick={() => file.current?.click()}><Plus size={16} aria-hidden="true" />{busy || 'Adicionar livro'}</button>
         <input ref={file} type="file" hidden accept=".epub,application/epub+zip" aria-label="Arquivo EPUB"
           onChange={e => { const chosen = e.target.files?.[0]; e.target.value = ''; void add(chosen); }} />

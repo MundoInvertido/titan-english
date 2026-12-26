@@ -7,23 +7,23 @@ Site para estudar inglês por **texto** e por **vídeo do YouTube**, com o siste
 
 Fluxo em 3 etapas: **1 Estudar** (ler e grifar, em **Textos** ou **Vídeos** — duas entradas do menu) → **2 Preparar** (grifos viram cards) → **3 Revisar** (repetição espaçada).
 
-O visual, os menus e o dashboard replicam o Titan Study; só as cores do tema mudam. Não redesenhar.
+**Visual editorial próprio** (26/12, escolha do usuário; não replica mais o Titan Study). Página branca sem caixas, com fios finos; **Literata** (`--read`) nos títulos e no inglês, **Instrument Sans** (`--font`) na interface; petróleo (`--accent`) em links e estados; laranja (`--theme-button`) só na ação principal, nunca em opção escolhida; marca-texto (`--mark`) só em trecho grifado e na marca. Sete tamanhos de letra (`--t1` a `--t7`), sem tamanho avulso. Nas listas, a linha inteira abre o item. Menu: **Estudar** (Textos, Livros, Vídeos, Músicas, Lições), **Cards** (Preparar, Revisar, Biblioteca), **Conta** (Ajustes). No toque, botões de 44 px. **Início em painel** (26/12, pedido do usuário; é a exceção com caixas, `.tile`): revisão do dia com avanço, números, revisões por dia, próximos 7 dias, continuar estudando e grifos por preparar (`dashboardCharts` em `domain/dashboard.mjs`). **Player do card:** a faixa é a frase, um trecho por palavra (`phraseSegments`), com a expressão em marca-texto.
 
 ## 2. Onde está
 - Pasta: `D:\Sites_titan\Titan_english` (app em `app/`, docs em `docs/superpowers/`).
 - Site (Firebase Hosting): https://titan-english-85164.web.app — projeto `titan-english-85164`.
 - GitHub Pages: https://mundoinvertido.github.io/titan-english/ — repositório https://github.com/MundoInvertido/titan-english.git, branch `main` (o workflow publica no push).
 - Material de estudo do usuário: `G:\Meu Drive\Second brain\01 - ÁREAS\Desenvolvimento Pessoal\Inglês` (14 notas `.md`); áudios em `G:\Meu Drive\Second brain\08 - ARQUIVOS\Audios`.
-- Em 25/12, os dois lugares estão com o código até `1cd96a2`. O push publica só o GitHub Pages; o Firebase é um deploy à parte (item 4) e já ficou para trás uma vez. Confira com `git log` e `git status`: outra conversa pode ter avançado (ver item 7). Arquivos não versionados de propósito: `app/firestore.rules` (tem o e-mail do dono), `titan-import.json`, `spike/`.
+- Em 26/12, os dois lugares recebem o visual editorial com o Início em painel (commit "Visual editorial"). O push publica só o GitHub Pages; o Firebase é um deploy à parte (item 4) e já ficou para trás uma vez. Confira com `git log` e `git status`: outra conversa pode ter avançado (ver item 7). Arquivos não versionados de propósito: `app/firestore.rules` (tem o e-mail do dono), `titan-import.json`, `spike/`.
 
 ## 3. Pilha
-React 19 + TypeScript + Vite 8 (PWA), Firebase 13.5 (Auth Google, Firestore com cache persistente, App Check, AI Logic via `firebase/ai`), `ts-fsrs`, `lucide-react`, fonte Outfit, rotas por hash (`#/estudar/<textId>` para textos, `#/videos/<textId>` para vídeos, `#/revisar/<deckId|todos>`). Servidor da legenda na Cloudflare (pasta `worker/`, Wrangler; publicar com `npx.cmd wrangler deploy` na pasta `worker`, login OAuth já feito no PC com a conta nathan.nathanael).
+React 19 + TypeScript + Vite 8 (PWA), Firebase 13.5 (Auth Google, Firestore com cache persistente, App Check, AI Logic via `firebase/ai`), `ts-fsrs`, `lucide-react`, fontes Literata e Instrument Sans (Outfit só como opção do leitor de livros), rotas por hash (`#/estudar/<textId>` para textos, `#/videos/<textId>` para vídeos, `#/revisar/<deckId|todos>`). Servidor da legenda na Cloudflare (pasta `worker/`, Wrangler; publicar com `npx.cmd wrangler deploy` na pasta `worker`, login OAuth já feito no PC com a conta nathan.nathanael).
 
 Dados em `users/{uid}/`: `cards`, `reviews` (imutável), `audio`, `settings/main`, `settings/providers`, `decks`, `texts/{id}/parts/{n}`, `highlights`. Um vídeo é um texto com `video: {id, lang, kind}` e cada parte guarda `times: {t: number[]}[]` (segundo de cada frase, por parágrafo); card de vídeo guarda `video: {id, t}`. As regras são genéricas (só o dono, `reviews` só cria e lê), então coleções novas não exigem deploy de regras.
 
 ## 4. Comandos (em `app/`)
 ```powershell
-npm test            # node --test tests/*.test.mjs  (501 testes passando em 25/12)
+npm test            # node --test tests/*.test.mjs  (503 testes passando em 26/12)
 npx.cmd tsc --noEmit
 npx.cmd vite build
 npx.cmd -y firebase-tools deploy --only hosting --project titan-english-85164

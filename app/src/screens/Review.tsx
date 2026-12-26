@@ -333,7 +333,7 @@ export function Review({cards: allCards, reviews, settings, decks, deckId, provi
       <Speak key={view} card={card} providers={providers} revealed={revealed} hideText={settings.onlyListen && !revealed} cheer={settings.speechCheer} />
 
       {!revealed ? (
-        <div style={{marginTop: 32}}><button className="btn primary" onClick={reveal}>Mostrar resposta</button></div>
+        <div className="review-reveal"><button className="btn primary" onClick={reveal}>Mostrar resposta</button></div>
       ) : (
         <>
           <hr />

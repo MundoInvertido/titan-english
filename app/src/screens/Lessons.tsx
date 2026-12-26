@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {GraduationCap, Pencil, Trash2} from 'lucide-react';
+import {Pencil, Trash2} from 'lucide-react';
 import {deleteGenerated, renameGenerated, type LessonDoc} from '../data/lessons';
 import type {LessonGame} from '../data/lesson-stats';
 import {lastOpened} from '../domain/lessons.mjs';
@@ -59,7 +59,6 @@ export function Lessons({states: docs, game}: {states: LessonDoc[]; game: Lesson
     <section className="card page-card">
       <div className="row deck-head">
         <span className="home-card-label">
-          <GraduationCap size={16} aria-hidden="true" />
           <span>{entries.length} {entries.length === 1 ? 'lição' : 'lições'} · {practiced} {practiced === 1 ? 'praticada' : 'praticadas'}</span>
         </span>
         {last && <a className="btn primary" href={`#/licoes/${last.id}`}>Continuar: {last.entry?.phrase ?? last.generated!.title}</a>}

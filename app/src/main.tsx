@@ -1,8 +1,13 @@
 import {StrictMode, useEffect, useMemo, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import '@fontsource/outfit/400.css';
-import '@fontsource/outfit/500.css';
-import '@fontsource/outfit/600.css';
+import '@fontsource/instrument-sans/latin-400.css';
+import '@fontsource/instrument-sans/latin-500.css';
+import '@fontsource/instrument-sans/latin-600.css';
+import '@fontsource/instrument-sans/latin-700.css';
+import '@fontsource/literata/latin-400.css';
+import '@fontsource/literata/latin-500.css';
+import '@fontsource/literata/latin-600.css';
+import '@fontsource/literata/latin-700.css';
 import './styles.css';
 import {Shell, Soon, useRoute} from './shell/Shell';
 import {SyncBadge} from './shell/SyncBadge';
@@ -92,9 +97,9 @@ function Workspace({user}: {user: User}) {
   if (reading) return <BookReader key={reading.id} text={reading} highlights={highlights} providers={providers} lessons={lessons ?? []} />;
 
   return (
-    <Shell route={route} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
+    <Shell route={route} inside={!!param} email={user.email ?? ''} dark={dark} onToggleTheme={toggleTheme} onSignOut={() => void confirmSignOut()} status={<SyncBadge />}>
       {needsBackup && route !== 'ajustes' && <p className="notice">Faça um backup. <a href="#/ajustes">Abrir Ajustes</a></p>}
-      {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} lessonDays={lessonDays} />}
+      {route === 'inicio' && <Home cards={cards} reviews={reviews} settings={settings} lessonDays={lessonDays} texts={texts} highlights={highlights} xp={cardStats?.xp ?? 0} />}
       {(route === 'estudar' || route === 'videos') && !param && <Study key={route} kind={route === 'videos' ? 'video' : 'text'} texts={texts} highlights={highlights} providers={providers} />}
       {(route === 'estudar' || route === 'videos') && param && (() => {
         const text = texts.find(t => t.id === param);
@@ -119,7 +124,7 @@ function Workspace({user}: {user: User}) {
       {route === 'preparar' && <Prepare texts={texts} highlights={highlights} providers={providers} decks={decks ?? []} />}
       {route === 'biblioteca' && <Library cards={cards} decks={decks ?? []} providers={providers} reviews={reviews} settings={settings} />}
       {route === 'revisar' && !param && <Decks decks={decks ?? []} cards={cards} reviews={reviews} settings={settings} />}
-      {route === 'revisar' && param && <section className="card page-card"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' || param === 'personalizado' ? null : param} providers={providers} custom={param === 'personalizado'} stats={cardStats} studyDays={game.studyDays} /></section>}
+      {route === 'revisar' && param && <section className="card page-card review-page"><Review cards={cards} reviews={reviews} settings={settings} decks={decks ?? []} deckId={param === 'todos' || param === 'personalizado' ? null : param} providers={providers} custom={param === 'personalizado'} stats={cardStats} studyDays={game.studyDays} /></section>}
       {route === 'ajustes' && <section className="card page-card"><SettingsScreen user={user} settings={settings} cards={cards} /></section>}
       {route === 'ajustes' && <section className="card page-card"><Providers key={providers.updatedAt ? 'salvo' : 'vazio'} providers={providers} /><Voice key={providers.voice ? 'voz' : 'sem-voz'} providers={providers} settings={settings} /></section>}
       {route === 'importar' && <section className="card page-card"><ImportScreen cards={cards} /></section>}

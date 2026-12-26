@@ -211,7 +211,7 @@ export function Library({cards, decks, providers, reviews, settings}: {cards: Ca
             </div>
           )}
           {list.length > limit && <button className="btn quiet lib-more" onClick={() => setLimit(limit + PAGE)}>Mostrar mais ({list.length - limit})</button>}
-          <p className="muted hint">{list.length === 1 ? '1 card' : `${list.length} cards`} · Ctrl ou Shift + clique marca vários.</p>
+          <p className="muted hint">{list.length === 1 ? '1 card' : `${list.length} cards`} · Clique num card para ver e corrigir. Ctrl ou Shift + clique marca vários.</p>
         </div>
 
         <aside ref={sideScroll} className={'lib-panel' + (panelOpen ? ' open' : '')} aria-label="Card">
@@ -225,9 +225,7 @@ export function Library({cards, decks, providers, reviews, settings}: {cards: Ca
               deckTitle={deckTitle(open)} onClose={() => setOpenId(null)}
               onMove={d => void move([open.id], d)} onTrash={() => void trash([open.id])}
               onRestore={() => void restore([open.id])} onPurge={() => purge([open.id])} />
-          ) : (
-            <p className="muted lib-panel-empty">Escolha um card na tabela ou crie um novo.</p>
-          )}
+          ) : null}
         </aside>
       </div>
     </section>

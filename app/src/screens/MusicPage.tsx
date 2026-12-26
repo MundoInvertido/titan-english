@@ -16,9 +16,9 @@ export function MusicPage({text, tab, highlights, providers, lessons}: {text: Te
         <a className={'btn' + (tab === 'sync' ? ' primary' : '')} aria-current={tab === 'sync' ? 'page' : undefined} href={`${base}/ajustar`}>Ajustar versos</a>
       </nav>
       {tab === 'sync'
-        ? <section className="card page-card"><p className="muted"><a className="quiet-link" href="#/musicas">← Music</a> · {text.title}</p><MusicSync text={text} /></section>
+        ? <section className="card page-card"><p className="muted"><a className="quiet-link" href="#/musicas">← Músicas</a></p><h2 className="reader-title">{text.title}</h2><MusicSync text={text} /></section>
         : tab === 'play'
-        ? <section className="card page-card"><p className="muted"><a className="quiet-link" href="#/musicas">← Music</a> · {text.title}</p><MusicGame text={text} highlights={highlights} providers={providers} /></section>
+        ? <section className="card page-card"><p className="muted"><a className="quiet-link" href="#/musicas">← Músicas</a></p><h2 className="reader-title">{text.title}</h2><MusicGame text={text} highlights={highlights} providers={providers} /></section>
         : <Reader text={text} highlights={highlights} providers={providers} lessons={lessons} />}
     </>
   );

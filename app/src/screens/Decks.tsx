@@ -1,6 +1,6 @@
 import {pendingAudioCount} from '../domain/voice.mjs';
 import {useMemo, useState} from 'react';
-import {Layers, Pencil, Play, SlidersHorizontal, Trash2} from 'lucide-react';
+import {Pencil, Play, SlidersHorizontal, Trash2} from 'lucide-react';
 import {CustomStudyDialog, type CustomScope} from './CustomStudy';
 import {useCustomSession} from '../data/custom-study';
 import {sessionNext} from '../domain/custom-study.mjs';
@@ -32,7 +32,7 @@ export function Decks({decks, cards, reviews, settings}: {decks: Deck[]; cards: 
   return (
     <section className="card">
       <div className="row deck-head">
-        <span className="home-card-label"><Layers size={16} aria-hidden="true" /><span>{rows.length} {rows.length === 1 ? 'baralho' : 'baralhos'}</span></span>
+        <span className="home-card-label">{rows.length} {rows.length === 1 ? 'baralho' : 'baralhos'}</span>
         <span className="row" style={{gap: 8}}>
           <button className="btn quiet" onClick={() => setScope({deckId: null, title: 'Todos os baralhos'})}><SlidersHorizontal size={16} aria-hidden="true" />Estudo personalizado</button>
           <a className="btn primary" href="#/revisar/todos"><Play size={16} aria-hidden="true" />Estudar tudo</a>
@@ -48,13 +48,12 @@ export function Decks({decks, cards, reviews, settings}: {decks: Deck[]; cards: 
           <tbody>
             {rows.map(({deck, newCount, reviewCount, available: avail, total}) => (
               <tr key={deck.id}>
-                <td className="deck-title">{deck.title}</td>
+                <td className="deck-title"><a href={`#/revisar/${encodeURIComponent(deck.id)}`} title={`Estudar ${deck.title}`}>{deck.title}</a></td>
                 <td data-label="Novos">{newCount}</td>
                 <td data-label="A revisar">{reviewCount}</td>
-                <td data-label="Disponíveis" className="deck-available">{avail}</td>
+                <td data-label="Disponíveis" className={'deck-available' + (avail ? '' : ' none')}>{avail}</td>
                 <td data-label="Total">{total}</td>
                 <td className="deck-actions">
-                  <a className={'btn' + (avail ? '' : ' quiet')} href={`#/revisar/${encodeURIComponent(deck.id)}`}><Play size={14} aria-hidden="true" />Estudar</a>
                   <button className="icon" aria-label={`Estudo personalizado de ${deck.title}`} title="Estudo personalizado" onClick={() => setScope({deckId: deck.id, title: deck.title})}><SlidersHorizontal size={16} /></button>
                   {deck.id !== NO_DECK && <>
                     <button className="icon" aria-label={`Renomear ${deck.title}`} title="Renomear baralho" onClick={() => rename(deck)}><Pencil size={16} /></button>

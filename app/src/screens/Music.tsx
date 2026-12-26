@@ -1,10 +1,11 @@
 import {useEffect, useState} from 'react';
-import {Music as MusicIcon, Plus, Trash2} from 'lucide-react';
+import {Plus, Trash2} from 'lucide-react';
 import {deleteText, type Highlight, type TextDoc} from '../data/texts';
 import {watchMusicXp} from '../data/music';
 import {levelFromXp} from '../domain/music-score.mjs';
 import {LEVELS} from '../domain/lyrics-game.mjs';
 import {AddMusic} from './AddMusic';
+import {grifos} from './Study';
 
 /** Melhor resultado guardado, no nível mais difícil já jogado: "Difícil 85%". */
 function bestLabel(t: TextDoc): string {
@@ -34,7 +35,6 @@ export function Music({texts: all, highlights}: {texts: TextDoc[]; highlights: H
     <section className="card page-card">
       <div className="row deck-head">
         <span className="home-card-label">
-          <MusicIcon size={16} aria-hidden="true" />
           <span>{songs.length} {songs.length === 1 ? 'música' : 'músicas'}</span>
         </span>
         {!adding && <button className="btn primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Nova música</button>}
@@ -53,8 +53,7 @@ export function Music({texts: all, highlights}: {texts: TextDoc[]; highlights: H
         {songs.map(t => (
           <li key={t.id}>
             <a className="text-title" href={`#/musicas/${t.id}`}>{t.title}</a>
-            <span className="muted">{bestLabel(t) || `${highlights.filter(h => h.textId === t.id).length} grifos`}</span>
-            <a className="btn" href={`#/musicas/${t.id}`}>Jogar</a>
+            <span className="muted">{bestLabel(t) || grifos(highlights.filter(h => h.textId === t.id).length)}</span>
             <button className="icon" aria-label={`Apagar ${t.title}`} title="Apagar música" onClick={() => remove(t)}><Trash2 size={16} /></button>
           </li>
         ))}

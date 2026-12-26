@@ -385,15 +385,14 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
       <div className="listen-dock" onMouseDown={e => e.preventDefault()}>
         {active && (
           <div className="listen-now">
-            <span className="listen-art" aria-hidden="true"><Volume2 size={20} /></span>
             <div className="listen-title">
               <strong>{text.title}</strong>
               <span>{many && speaking ? `Parte ${speaking.part + 1} · ` : ''}{prog ? `Frase ${prog.index} de ${prog.total}` : 'Preparando…'}{openai && canOpenai && !notice ? ' · OpenAI' : ''}</span>
             </div>
             <button className="icon" aria-label="Frase anterior" title="Frase anterior" onClick={() => step(prevPos)}><SkipBack size={18} /></button>
             {playing === 'playing'
-              ? <button className="icon listen-play" aria-label="Pausar" title="Pausar" onClick={() => player.current?.pause()}><Pause size={20} /></button>
-              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={practice.resume}><Play size={20} /></button>}
+              ? <button className="icon listen-play" aria-label="Pausar" title="Pausar" onClick={() => player.current?.pause()}><Pause size={22} fill="currentColor" strokeWidth={0} /></button>
+              : <button className="icon listen-play" aria-label="Continuar" title="Continuar" onClick={practice.resume}><Play size={22} fill="currentColor" strokeWidth={0} /></button>}
             <button className="icon" aria-label="Próxima frase" title="Próxima frase" onClick={() => step(nextPos)}><SkipForward size={18} /></button>
             <button className="icon" aria-label="Parar" title="Parar" onClick={stopVoice}><X size={18} /></button>
             <span className="listen-progress" style={{width: `${prog?.percent ?? 0}%`}} />
@@ -424,7 +423,8 @@ export function Reader({text, highlights, providers, lessons = [], load = loadPa
         </div>
       </div>
       <div className="reader-text" ref={root} onClick={jump}>
-        <p className="muted">{text.music ? <a className="quiet-link" href="#/musicas">← Music</a> : text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>} · {text.title}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
+        <p className="muted">{text.music ? <a className="quiet-link" href="#/musicas">← Músicas</a> : text.video ? <a className="quiet-link" href="#/videos">← Vídeos</a> : <a className="quiet-link" href="#/estudar">← Textos</a>}{(parts?.length ?? 0) > 1 ? ` · parte ${part + 1} de ${parts!.length}` : ''}</p>
+        <h2 className="reader-title">{text.title}</h2>
         {text.video && (
           <div className="video-dock" onClick={e => e.stopPropagation()}>
             <VideoPlayer videoId={text.video.id} seek={seek} pause={pauseVideo} onPlayingChange={setVideoPlaying} onTime={onVideoTime} />
